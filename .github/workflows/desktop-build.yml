@@ -1,0 +1,37 @@
+name: XianyuShell Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xianyu-shell]
+    paths:
+      - 'xianyu/desktop/**'
+      - '.github/workflows/desktop-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r xianyu/desktop/requirements.txt pyinstaller
+      - name: Package desktop app
+        working-directory: xianyu/desktop
+        run: pyinstaller --noconfirm --onefile --windowed --name XianyuShell-PC main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XianyuShell-PC-${{ runner.os }}
+          path: xianyu/desktop/dist/*
+          if-no-files-found: error
