@@ -2,6 +2,10 @@ name: Import SukiSU Nova manager
 
 on:
   workflow_dispatch:
+  push:
+    branches: [xianyu-shell]
+    paths:
+      - '.github/workflows/import-manager.yml'
 
 permissions:
   contents: write
