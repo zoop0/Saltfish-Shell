@@ -55,6 +55,9 @@ class XianyuDesktop(QMainWindow):
         connect = QPushButton("连接")
         connect.clicked.connect(self.connect_wireless)
         row.addWidget(connect)
+        pair = QPushButton("配对码")
+        pair.clicked.connect(self.pair_wireless)
+        row.addWidget(pair)
         layout.addLayout(row)
 
         actions = QHBoxLayout()
@@ -130,6 +133,16 @@ class XianyuDesktop(QMainWindow):
         address = self.address.text().strip()
         if address:
             self.run_command(["connect", address], "ADB connect")
+
+    def pair_wireless(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+        address = self.address.text().strip()
+        if not address:
+            QMessageBox.information(self, "无线配对", "先输入设备显示的无线调试配对地址，例如 192.168.1.20:37123。")
+            return
+        code, ok = QInputDialog.getText(self, "无线调试配对", "输入手机显示的配对码：")
+        if ok and code.strip():
+            self.run_command(["pair", address, code.strip()], "ADB pair")
 
     def device_info(self) -> None:
         serial = self.selected_device()
