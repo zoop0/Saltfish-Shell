@@ -44,7 +44,8 @@ public final class UserService extends ICommandService.Stub {
         Future<String> output = null;
         try {
             process = new ProcessBuilder("sh", "-c", command).redirectErrorStream(true).start();
-            output = IO.submit(() -> readLimited(process.getInputStream()));
+            final InputStream processInput = process.getInputStream();
+            output = IO.submit(() -> readLimited(processInput));
             boolean finished = process.waitFor(safeTimeout, TimeUnit.MILLISECONDS);
             if (!finished) {
                 process.destroyForcibly();
