@@ -1,0 +1,3 @@
+-keep class com.xianyu.shell.UserService { *; }
+-keep interface com.xianyu.shell.ICommandService { *; }
+-keep class com.xianyu.shell.ICommandService$Stub { *; }
