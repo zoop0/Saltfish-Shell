@@ -20,7 +20,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
       - name: Verify imported Gradle project
         run: |
           test -f xianyu/android-manager/settings.gradle.kts
