@@ -1,0 +1,39 @@
+name: Import SukiSU Nova manager
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-sukisu-manager
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout XianyuShell branch
+        uses: actions/checkout@v4
+        with:
+          ref: xianyu-shell
+          fetch-depth: 0
+      - name: Fetch pinned upstream source
+        run: |
+          git clone https://github.com/SukiSU-Nova/SukiSU-Nova.git /tmp/sukisu
+          cd /tmp/sukisu
+          git checkout 1439545f12bffe0263690ba862139b70ee5f20cf
+      - name: Import manager project
+        run: |
+          mkdir -p xianyu/android-manager
+          rsync -a --delete /tmp/sukisu/manager/ xianyu/android-manager/
+          printf '%s\n' 'Upstream: https://github.com/SukiSU-Nova/SukiSU-Nova' 'Commit: 1439545f12bffe0263690ba862139b70ee5f20cf' 'Imported path: xianyu/android-manager/' 'Preserve upstream license and notice files.' > xianyu/android-manager/UPSTREAM_SOURCE.txt
+      - name: Commit imported source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add xianyu/android-manager
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "chore(android): import pinned SukiSU Nova manager baseline"
+          git push origin HEAD:xianyu-shell
