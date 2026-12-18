@@ -4,6 +4,8 @@ on:
   push:
     paths-ignore:
       - '.github/ISSUE_TEMPLATE'
+      - 'xianyu/**'
+      - '.github/workflows/**'
 
 jobs:
   build:
