@@ -1,0 +1,36 @@
+name: Android manager build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xianyu-shell]
+    paths:
+      - 'xianyu/android-manager/**'
+      - '.github/workflows/android-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Verify imported Gradle project
+        run: |
+          test -f xianyu/android-manager/settings.gradle.kts
+          test -f xianyu/android-manager/gradlew
+          chmod +x xianyu/android-manager/gradlew
+      - name: Build debug APK
+        working-directory: xianyu/android-manager
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xianyushell-android-debug
+          path: xianyu/android-manager/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
