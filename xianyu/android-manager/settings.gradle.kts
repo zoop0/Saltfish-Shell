@@ -20,7 +20,6 @@ dependencyResolutionManagement {
 rootProject.name = "KernelSU"
 include(":app")
 include(":ai-api")
-include(":shell-app")
 
 val aiEnabled = providers.gradleProperty("ai").orNull?.toBoolean() ?: true
 if (aiEnabled && file("ai/build.gradle.kts").isFile) {
