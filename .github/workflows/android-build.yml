@@ -5,8 +5,7 @@ on:
   push:
     branches: [xianyu-shell]
     paths:
-      - 'xianyu/android-manager/shell-app/**'
-      - 'xianyu/android-manager/settings.gradle.kts'
+      - 'xianyu/shell-app/**'
       - '.github/workflows/android-build.yml'
 
 permissions:
@@ -20,23 +19,21 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: 'platform-tools platforms;android-35 platforms;android-37 build-tools;37.0.0 ndk;29.0.14206865'
-      - name: Verify project
-        run: |
-          test -f xianyu/android-manager/gradlew
-          test -f xianyu/android-manager/shell-app/src/main/AndroidManifest.xml
-          chmod +x xianyu/android-manager/gradlew
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Build XianyuShell debug APK
-        working-directory: xianyu/android-manager
-        run: ./gradlew --no-daemon --stacktrace :shell-app:assembleDebug
+        working-directory: xianyu/shell-app
+        run: gradle --no-daemon --stacktrace assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: XianyuShell-Android-debug
-          path: xianyu/android-manager/shell-app/build/outputs/apk/debug/*.apk
+          path: xianyu/shell-app/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
