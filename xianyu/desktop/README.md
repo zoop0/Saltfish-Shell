@@ -1,20 +1,26 @@
 # XianyuShell Desktop
 
-桌面助手目标平台：Windows、macOS、Linux。
+Windows / macOS / Linux 桌面助手，使用 Python + PySide6 + Android Platform Tools。
 
-## 技术方向
+## 功能
 
-- Python 3.12+
-- PySide6 UI
-- Android Platform Tools（adb）
-- 通过 `../protocol/` 中的 JSON 契约与 Android 端保持语义一致
+- ADB 设备扫描和设备选择
+- 无线 ADB connect（输入已配对/已启用调试的设备地址）
+- 设备属性查询
+- ADB Shell 单条命令
+- APK 安装
+- 文件推送与拉取
+- 实时 Logcat 输出和任务停止
 
-## 首期功能范围
+## 运行
 
-设备发现与连接、设备信息、APK 安装、文件传输、受控命令终端、实时 stdout/stderr、任务取消、日志中心、无线调试配对引导。
+```bash
+python -m pip install -r requirements.txt
+python main.py
+```
 
-桌面端直接使用 ADB，不调用 Android Shizuku Binder。USB 与无线 ADB 连接均必须由用户主动建立和授权。
+请先安装 Google Android Platform Tools，并确保 `adb` 位于 PATH，或设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT`。
 
-## 当前状态
+桌面端通过 ADB 与设备通信，不直接调用 Shizuku Binder。ADB 命令仍受设备端 USB / 无线调试授权控制。无线连接前必须先在设备端完成系统配对与调试授权。
 
-目前为架构占位文档，桌面程序尚未实现或打包。
+当前桌面端为首期功能版；尚未包含无线配对码引导、设备端 Shizuku UserService RPC 通道、安装包自动签名和安装向导。
