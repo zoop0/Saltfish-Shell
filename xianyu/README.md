@@ -12,7 +12,7 @@
 
 ## 当前可构建应用
 
-Android APK 工程位于 `xianyu/shell-app/`。在 GitHub Actions 运行 **XianyuShell Android APK**，成功后下载 `XianyuShell-Android-debug` artifact。
+Android APK 工程位于 `xianyu/shell-app/`。推送该目录的更改到 `xianyu-shell` 分支会自动运行 **XianyuShell Android APK**，成功后在对应 Actions 运行记录的 Artifacts 区下载 `XianyuShell-Android-debug`。
 
 PC 程序位于 `xianyu/desktop/`。在 Actions 运行 **XianyuShell Desktop**，可分别生成 Windows、macOS、Linux 打包产物。
 
