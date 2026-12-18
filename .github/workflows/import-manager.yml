@@ -23,7 +23,7 @@ jobs:
         with:
           ref: xianyu-shell
           fetch-depth: 0
-      - name: Fetch pinned upstream source
+      - name: Fetch pinned upstream source (verified current main)
         run: |
           git clone https://github.com/SukiSU-Nova/SukiSU-Nova.git /tmp/sukisu
           cd /tmp/sukisu
