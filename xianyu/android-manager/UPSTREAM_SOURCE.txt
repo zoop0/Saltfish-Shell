@@ -1,0 +1,4 @@
+Upstream: https://github.com/SukiSU-Nova/SukiSU-Nova
+Commit: 1439545f12bffe0263690ba862139b70ee5f20cf
+Imported path: xianyu/android-manager/
+Preserve upstream license and notice files.
