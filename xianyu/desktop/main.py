@@ -1,0 +1,196 @@
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QProcess, Qt
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QMainWindow, QMessageBox, QPushButton, QTextEdit, QVBoxLayout, QWidget,
+)
+
+
+def adb_path() -> str | None:
+    found = shutil.which("adb")
+    if found:
+        return found
+    candidates = []
+    if os.environ.get("ANDROID_HOME"):
+        candidates.append(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb"))
+    if os.environ.get("ANDROID_SDK_ROOT"):
+        candidates.append(Path(os.environ["ANDROID_SDK_ROOT"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb"))
+    candidates.append(Path(__file__).resolve().parent / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb"))
+    return str(next((p for p in candidates if p.is_file()), "")) or None
+
+
+class XianyuDesktop(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("咸鱼Shell PC 助手")
+        self.resize(980, 700)
+        self.adb = adb_path()
+        self.process: QProcess | None = None
+
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        title = QLabel("咸鱼Shell · PC 助手")
+        title.setStyleSheet("font-size: 24px; font-weight: 700;")
+        layout.addWidget(title)
+        self.status = QLabel("ADB 未找到" if not self.adb else f"ADB: {self.adb}")
+        layout.addWidget(self.status)
+
+        row = QHBoxLayout()
+        self.devices = QComboBox()
+        self.devices.setMinimumWidth(260)
+        row.addWidget(self.devices, 2)
+        self.refresh_button = QPushButton("刷新设备")
+        self.refresh_button.clicked.connect(self.refresh_devices)
+        row.addWidget(self.refresh_button)
+        self.address = QLineEdit()
+        self.address.setPlaceholderText("无线 ADB 地址，例如 192.168.1.20:5555")
+        row.addWidget(self.address, 2)
+        connect = QPushButton("连接")
+        connect.clicked.connect(self.connect_wireless)
+        row.addWidget(connect)
+        layout.addLayout(row)
+
+        actions = QHBoxLayout()
+        for text, callback in [
+            ("设备信息", self.device_info), ("安装 APK", self.install_apk),
+            ("推送文件", self.push_file), ("拉取文件", self.pull_file),
+            ("启动 Logcat", self.start_logcat), ("停止任务", self.stop_process),
+        ]:
+            button = QPushButton(text)
+            button.clicked.connect(callback)
+            actions.addWidget(button)
+        layout.addLayout(actions)
+
+        command_row = QHBoxLayout()
+        self.command = QLineEdit()
+        self.command.setPlaceholderText("执行 ADB Shell 命令，例如：id")
+        command_row.addWidget(self.command, 1)
+        run = QPushButton("执行")
+        run.clicked.connect(self.run_shell)
+        command_row.addWidget(run)
+        layout.addLayout(command_row)
+
+        self.output = QTextEdit()
+        self.output.setReadOnly(True)
+        self.output.setStyleSheet("font-family: Consolas, monospace;")
+        layout.addWidget(self.output, 1)
+        self.setCentralWidget(root)
+
+        if self.adb:
+            self.refresh_devices()
+
+    def append(self, text: str) -> None:
+        self.output.append(text.rstrip())
+
+    def selected_device(self) -> str | None:
+        value = self.devices.currentData()
+        return str(value) if value else None
+
+    def run_command(self, args: list[str], label: str) -> None:
+        if not self.adb:
+            QMessageBox.warning(self, "ADB 不可用", "请安装 Android Platform Tools，并将 adb 加入 PATH。")
+            return
+        if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            QMessageBox.information(self, "任务运行中", "请先停止当前任务。")
+            return
+        self.process = QProcess(self)
+        self.process.setProgram(self.adb)
+        self.process.setArguments(args)
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.process.readyReadStandardOutput.connect(
+            lambda: self.append(bytes(self.process.readAllStandardOutput()).decode("utf-8", "replace"))
+        )
+        self.process.finished.connect(lambda code, _status: self.append(f"\n[{label}] exit={code}"))
+        self.append(f"$ adb {' '.join(args)}")
+        self.process.start()
+
+    def refresh_devices(self) -> None:
+        if not self.adb:
+            return
+        try:
+            result = subprocess.run([self.adb, "devices", "-l"], capture_output=True, text=True, timeout=12)
+            self.devices.clear()
+            for line in result.stdout.splitlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 2 and parts[1] == "device":
+                    self.devices.addItem(line, parts[0])
+            self.status.setText(f"检测到 {self.devices.count()} 台已授权设备")
+            self.append(result.stdout)
+        except Exception as exc:
+            self.append(f"设备扫描失败：{exc}")
+
+    def connect_wireless(self) -> None:
+        address = self.address.text().strip()
+        if address:
+            self.run_command(["connect", address], "ADB connect")
+
+    def device_info(self) -> None:
+        serial = self.selected_device()
+        if serial:
+            self.run_command(["-s", serial, "shell", "getprop"], "device properties")
+
+    def run_shell(self) -> None:
+        serial = self.selected_device()
+        command = self.command.text().strip()
+        if serial and command:
+            self.run_command(["-s", serial, "shell", "sh", "-c", command], "shell")
+
+    def install_apk(self) -> None:
+        serial = self.selected_device()
+        if not serial:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "选择 APK", "", "Android APK (*.apk)")
+        if path:
+            self.run_command(["-s", serial, "install", "-r", path], "install")
+
+    def push_file(self) -> None:
+        serial = self.selected_device()
+        if not serial:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "选择要推送的文件")
+        if not path:
+            return
+        remote, ok = self.ask_path("目标设备路径", "/sdcard/Download/")
+        if ok:
+            self.run_command(["-s", serial, "push", path, remote], "push")
+
+    def pull_file(self) -> None:
+        serial = self.selected_device()
+        if not serial:
+            return
+        remote, ok = self.ask_path("设备文件路径", "/sdcard/Download/")
+        if not ok:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "保存到电脑")
+        if path:
+            self.run_command(["-s", serial, "pull", remote, path], "pull")
+
+    def ask_path(self, title: str, default: str) -> tuple[str, bool]:
+        from PySide6.QtWidgets import QInputDialog
+        return QInputDialog.getText(self, title, title, text=default)
+
+    def start_logcat(self) -> None:
+        serial = self.selected_device()
+        if serial:
+            self.run_command(["-s", serial, "logcat", "-v", "time"], "logcat")
+
+    def stop_process(self) -> None:
+        if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.terminate()
+            if not self.process.waitForFinished(1500):
+                self.process.kill()
+            self.append("[已停止当前任务]")
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = XianyuDesktop()
+    window.show()
+    sys.exit(app.exec())
