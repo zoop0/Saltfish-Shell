@@ -1,11 +1,12 @@
-name: Android manager build
+name: XianyuShell Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [xianyu-shell]
     paths:
-      - 'xianyu/android-manager/**'
+      - 'xianyu/android-manager/shell-app/**'
+      - 'xianyu/android-manager/settings.gradle.kts'
       - '.github/workflows/android-build.yml'
 
 permissions:
@@ -16,24 +17,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
-      - name: Verify imported Gradle project
-        run: |
-          test -f xianyu/android-manager/settings.gradle.kts
-          test -f xianyu/android-manager/gradlew
-          chmod +x xianyu/android-manager/gradlew
-      - name: Build debug APK
-        working-directory: xianyu/android-manager
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
         with:
-          name: xianyushell-android-debug
-          path: xianyu/android-manager/**/build/outputs/apk/debug/*.apk
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-35 platforms;android-37 build-tools;37.0.0 ndk;29.0.14206865'
+      - name: Verify project
+        run: |
+          test -f xianyu/android-manager/gradlew
+          test -f xianyu/android-manager/shell-app/src/main/AndroidManifest.xml
+          chmod +x xianyu/android-manager/gradlew
+      - name: Build XianyuShell debug APK
+        working-directory: xianyu/android-manager
+        run: ./gradlew --no-daemon --stacktrace :shell-app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XianyuShell-Android-debug
+          path: xianyu/android-manager/shell-app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
