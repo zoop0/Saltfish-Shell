@@ -139,6 +139,7 @@ fun SaltfishHomeScreen(
     onServiceToggle: (Boolean) -> Unit,
     onSearch: () -> Unit,
     onAvatar: () -> Unit,
+    onThemeSelected: (String) -> Unit,
     onBottomAction: () -> Unit,
     onTabSelected: (HomeTab) -> Unit,
     selectedTab: HomeTab = HomeTab.HOME,
@@ -185,7 +186,24 @@ fun SaltfishHomeScreen(
                             Text("Beta", fontSize = 11.sp, color = theme.mutedTextColor)
                         }
                         Text("⌕", Modifier.clickable(onClick = onSearch).padding(10.dp), fontSize = 24.sp, color = theme.textColor)
-                        Text("●", Modifier.clickable(onClick = onAvatar).padding(10.dp), fontSize = 21.sp, color = theme.primaryColor)
+                        var themeMenuExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            Text("●", Modifier.clickable {
+                                if (catalog?.themes.orEmpty().size > 1) themeMenuExpanded = true else onAvatar()
+                            }.padding(10.dp), fontSize = 21.sp, color = theme.primaryColor)
+                            DropdownMenu(expanded = themeMenuExpanded, onDismissRequest = { themeMenuExpanded = false }) {
+                                catalog?.themes.orEmpty().forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.name) },
+                                        onClick = {
+                                            selectedThemeId = item.id
+                                            onThemeSelected(item.id)
+                                            themeMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 item {
@@ -229,7 +247,7 @@ private fun SaltfishBanner(running: Boolean, theme: SaltfishTheme, onToggle: () 
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, theme.bannerImage) {
         value = withContext(Dispatchers.IO) {
             theme.bannerImage?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                ?.let { url -> runCatching { URL(url).openStream().use(BitmapFactory::decodeStream) }.getOrNull() }
+                ?.let { url -> runCatching { URL(url).openStream().use { stream -> BitmapFactory.decodeStream(stream) } }.getOrNull() }
         }
     }
     Card(
