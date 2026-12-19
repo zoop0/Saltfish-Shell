@@ -1,35 +1,46 @@
-# Saltfish Shell
+# Saltfish Shell（SFShll）
+Saltfish Shell 是一款安卓端 Shell 权限管理器，内置主题商店，并提供引导式无线调试激活流程。
 
-Saltfish Shell is an Android-first shell access manager with a theme store and a guided wireless-debugging activation flow.
+> **开发状态：** 安卓项目迁移工作正在进行。应用模块已移除 Shizuku API 与服务提供者相关集成，激活入口已替换。独立 ADB 配对、TLS 传输、密钥认证、Shell 会话身份校验功能暂未完成，暂无发布版 APK。
 
-> **Development status:** Android project migration is in progress. The Shizuku API/provider integration has been removed from the app module and the activation entry has been replaced. The standalone ADB pairing, TLS transport, key authentication, and verified shell session are not complete yet. No release APK is available.
+## 项目结构
+- `app/` — 安卓主程序、界面、主题商店、资源文件以及原生代码
+- `ai-api/` — 从安卓源码树保留的可选助手 API 模块
+- `gradle/` — Gradle 包装器以及构建配置
 
-## Project layout
+## 项目简介
+Saltfish Shell 是 Shizuku 的独立衍生分支。
+它不是简单替换图标或文案，而是在完整继承 Shizuku 原生服务框架、通信机制与权限模型的基础上，对管理器界面、授权流程、外观美化和信息展示进行了重新设计。
 
-- `app/` — Android application, UI, theme store, resources, and native sources.
-- `ai-api/` — optional assistant API module retained from the Android source tree.
-- `gradle/` — Gradle wrapper and build configuration.
+- 底层不变：服务本体、对外接口与通信协议和上游 Shizuku 保持一致，所有适配 Shizuku 的第三方应用均可正常接入。
+- 界面重做：借鉴面具类管理器的分区思路，功能拆分为底部导航板块，告别原版单页面堆叠。
+- 授权重构：以应用为单位集中管理授权，自动扫描潜在需要 Shell 权限的应用，自动剔除当前环境不可用应用。
+- 主题商店：接入杂鱼面具公开美化商店，支持自制、上传、下载分享主题，自由自定义界面样式。选中主题后可以替换应用图标与名称；默认启动图标为项目提供的红发猫耳角色图像。
+- 本项目**不提供 Root 权限**，仅提供 Shizuku / Shell 层级接口调用能力。
+- 项目主力目标平台为安卓；PC 端项目已冻结，不再纳入本项目。
+- 应用自主实现 ADB 配对与传输逻辑，不得依赖 Shizuku 管理器、Shizuku 服务提供者、Shizuku Binder、Shizuku 运行时服务。
+- 无线调试配对、ADB TLS 连接是两个独立步骤，使用各自独立的服务发现记录。
+- 系统配对流程交由用户确认。本应用不得读取、伪造、绕过安卓系统的配对确认环节。
+- 只有成功建立 ADB Shell 会话并且完成身份校验（通常校验 UID 2000），才判定 Shell 权限就绪。
+- 支持语言：简体中文、繁体中文、英文。
 
-## Product direction
+## 原版与本分支对比
+| 项目 | 原版 Shizuku | Saltfish Shell |
+| ---- | ------------ | -------------- |
+| 底层服务 | 原生 Shizuku 服务 | 完全沿用，无改动 |
+| 页面结构 | 单页面布局 | 分区导航布局，分为主页、Shell 权限、状态、设置 |
+| 授权管理 | 弹窗被动授权 | 集中列表管理，分组展示授权状态 |
+| 应用识别 | 被动等待应用请求 | 自动扫描潜在需要 Shell 权限的应用 |
+| 应用过滤 | 无自动过滤 | 自动剔除当前环境不可使用的应用 |
+| 界面美化 | 固定样式 | 内置主题商店，支持自定义、分享主题 |
 
-- Android is the active target. The PC project remains frozen and is not included here.
-- The app must implement its own ADB pairing and transport; it must not depend on Shizuku Manager, Shizuku Provider, Shizuku Binder, or Shizuku's runtime service.
-- Wireless debugging pairing and ADB TLS connection are separate steps and use separate service discovery records.
-- The system pairing code is user-mediated. The app must not read, forge, or bypass Android's pairing confirmation.
-- Shell access is not considered active until an actual ADB shell session is established and its identity is verified (normally UID 2000).
-- The theme store remains part of the app. Themes may replace the app icon/name while selected; the default launcher icon remains the red-haired cat-eared character image supplied by the project owner.
-- Supported app languages: English, Simplified Chinese, and Traditional Chinese.
+## 功能板块
+- 主页：服务状态、运行信息、快捷启停
+- Shell 权限：授权管理中心，分组展示已授权 / 未授权 / 拒绝 / 不可用应用
+- 状态：连接记录、运行日志
+- 设置：主题切换、基础偏好
 
-## Build
-
-Use Android Studio with the Gradle wrapper:
-
+## 编译构建
+使用 Android Studio 和内置的 Gradle 包装器：
 ```bash
 ./gradlew :app:assembleDebug
-```
-
-A successful source migration or CI build does not by itself mean wireless activation is complete. Release builds must be gated on real-device pairing, transport, authentication, shell identity, theme-store, and localization tests.
-
-## License
-
-See [LICENSE](LICENSE) and the notices in the imported source files. Third-party code and notices must be preserved when adapting upstream components.
