@@ -98,7 +98,8 @@
                 <data android:scheme="file" />
                 <data android:mimeType="application/x-sukisu-theme" />
             </intent-filter>
-            <intent-filter>
+            <!-- content:// and file:// document URIs intentionally have no web host. -->
+            <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
