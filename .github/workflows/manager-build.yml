@@ -1,0 +1,49 @@
+name: Saltfish Shell Manager APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [xianyu-shell]
+    paths:
+      - 'xianyu/android-manager/**'
+      - '.github/workflows/manager-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saltfish-manager-build
+  cancel-in-progress: true
+
+jobs:
+  build-manager:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-37 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.22.1'
+
+      - name: Build original manager UI with Saltfish visual theme integration
+        working-directory: xianyu/android-manager
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug -Pai=false
+
+      - name: Upload manager APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaltfishShell-Manager-debug
+          path: xianyu/android-manager/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
