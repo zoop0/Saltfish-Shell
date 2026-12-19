@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
 }
 
-extra["androidMinSdkVersion"] = 24
+extra["androidMinSdkVersion"] = 29
 extra["androidTargetSdkVersion"] = 36
 extra["androidCompileSdkVersion"] = 37
 extra["androidCompileSdkVersionMinor"] = 2
