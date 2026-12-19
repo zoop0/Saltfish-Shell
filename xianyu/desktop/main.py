@@ -64,6 +64,8 @@ class XianyuDesktop(QMainWindow):
         for text, callback in [
             ("设备信息", self.device_info), ("安装 APK", self.install_apk),
             ("推送文件", self.push_file), ("拉取文件", self.pull_file),
+            ("Android 11+ 一键激活", self.activate_android11),
+            ("Android 10 及以下激活", self.activate_legacy),
             ("启动 Logcat", self.start_logcat), ("停止任务", self.stop_process),
         ]:
             button = QPushButton(text)
@@ -143,6 +145,57 @@ class XianyuDesktop(QMainWindow):
         code, ok = QInputDialog.getText(self, "无线调试配对", "输入手机显示的配对码：")
         if ok and code.strip():
             self.run_command(["pair", address, code.strip()], "ADB pair")
+
+    def android_sdk(self, serial: str) -> int | None:
+        try:
+            result = subprocess.run(
+                [self.adb, "-s", serial, "shell", "getprop", "ro.build.version.sdk"],
+                capture_output=True, text=True, timeout=10,
+            )
+            return int(result.stdout.strip()) if result.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+
+    def start_shizuku_for_device(self, serial: str, minimum_sdk: int | None) -> None:
+        sdk = self.android_sdk(serial)
+        if sdk is None:
+            QMessageBox.warning(self, "无法识别 Android 版本", "请确认设备已授权连接，然后刷新设备列表。")
+            return
+        if minimum_sdk == 30 and sdk < 30:
+            QMessageBox.warning(self, "Android 版本不匹配", "此入口仅适用于 Android 11 及以上设备。")
+            return
+        if minimum_sdk is None and sdk >= 30:
+            QMessageBox.warning(self, "Android 版本不匹配", "此入口用于 Android 10 及以下设备，请使用 Android 11+ 激活入口。")
+            return
+        if sdk < 30:
+            QMessageBox.information(
+                self, "旧版 Android 激活",
+                "已识别为 Android 10 及以下。请使用 USB 数据线连接，并在手机上允许 USB 调试授权。",
+            )
+        else:
+            QMessageBox.information(
+                self, "Android 11+ 激活",
+                "已识别为 Android 11 及以上。设备可通过 USB ADB 或已配对的无线 ADB 连接。",
+            )
+        self.run_command(
+            ["-s", serial, "shell", "sh", "/sdcard/Android/data/moe.shizuku.privileged.api/start.sh"],
+            f"Shizuku start (Android SDK {sdk})",
+        )
+        self.append("激活命令已提交。请返回手机端激活页；手机会自动检测 Shizuku Binder，再点击“连接 Shell”。")
+
+    def activate_android11(self) -> None:
+        serial = self.selected_device()
+        if not serial:
+            QMessageBox.information(self, "未选择设备", "请先连接并选择一台 Android 11 及以上设备。")
+            return
+        self.start_shizuku_for_device(serial, 30)
+
+    def activate_legacy(self) -> None:
+        serial = self.selected_device()
+        if not serial:
+            QMessageBox.information(self, "未选择设备", "请先通过 USB 连接并选择一台 Android 10 及以下设备。")
+            return
+        self.start_shizuku_for_device(serial, None)
 
     def device_info(self) -> None:
         serial = self.selected_device()
