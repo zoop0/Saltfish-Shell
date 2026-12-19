@@ -1489,6 +1489,7 @@ private fun ThemeStoreMaterial(
 
             state.items.isEmpty() && state.error -> ThemeStoreErrorMaterial(
                 unauthorized = state.unauthorized,
+                errorMessage = state.errorMessage,
                 onRetry = onRefresh,
                 onOpenSettings = onOpenSettings,
                 modifier = Modifier.padding(paddingValues),
@@ -2150,6 +2151,15 @@ private fun ThemeStoreConfigRequiredMaterial(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (!unauthorized && !errorMessage.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            MaterialText(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         MaterialTextButton(
             onClick = onOpenSettings,
@@ -2210,6 +2220,7 @@ private fun ThemeStoreMaintenanceMaterial(
 @Composable
 private fun ThemeStoreErrorMaterial(
     unauthorized: Boolean,
+    errorMessage: String?,
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
