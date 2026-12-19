@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
 }
 
-extra["androidMinSdkVersion"] = 30 // Android 11: native Wireless Debugging pairing is available from API 30
+extra["androidMinSdkVersion"] = 29 // Android 10 baseline; API 29 and below use the legacy terminal activation path
 extra["androidTargetSdkVersion"] = 36
 extra["androidCompileSdkVersion"] = 36
 extra["androidCompileSdkVersionMinor"] = 0
