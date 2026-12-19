@@ -1,5 +1,6 @@
 package com.sukisu.nova.ui.screen.home
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -194,14 +195,9 @@ fun HomePagerMiuix(
                                 AiFeatureBridge.HomeCard(onOpenChat = actions.onOpenAi)
                             }
                         }
-                        StatsRow(state = state, actions = actions)
                         InfoCard(
                             systemInfo = state.systemInfo,
                             showFullStatus = state.showFullStatus,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        SupportLinks(
-                            onOpenUrl = actions.onOpenUrl,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(
@@ -733,28 +729,10 @@ private fun InfoCard(
     val isSusfsSupported = susfsInfo.status == SusfsStatus.Supported
     val hookTypeLabel = rememberHookTypeLabel(manualHookText, inlineHookText, tracepointHookText, unknownHookText)
 
-    val systemRows = buildList {
-        add(customText(CustomTextKey.HOME_INFO_MANAGER_VERSION) to systemInfo.managerVersion)
-        add(customText(CustomTextKey.HOME_INFO_KERNEL) to systemInfo.kernelVersion)
-        if (showFullStatus) {
-            if (!systemInfo.kernelFullVersion.isNullOrBlank()) {
-                add(customText(CustomTextKey.HOME_INFO_KERNEL_FULL) to systemInfo.kernelFullVersion)
-            }
-            if (isSusfsSupported) {
-                add(stringResource(R.string.home_susfs_version) to susfsInfo.detail)
-            } else if (!hookTypeLabel.isNullOrBlank()) {
-                add(customText(CustomTextKey.HOME_INFO_HOOK_TYPE) to hookTypeLabel)
-            }
-            if (!systemInfo.zygiskImplementation.isNullOrBlank()) {
-                add(customText(CustomTextKey.HOME_INFO_ZYGISK) to systemInfo.zygiskImplementation)
-            }
-        }
-        add(customText(CustomTextKey.HOME_INFO_DEVICE_MODEL) to systemInfo.deviceModel)
-        add(customText(CustomTextKey.HOME_INFO_FINGERPRINT) to systemInfo.fingerprint)
-    }
-    val securityRows = listOf(
-        customText(CustomTextKey.HOME_INFO_SELINUX) to selinuxDisplay,
-        customText(CustomTextKey.HOME_INFO_SECCOMP) to seccompDisplay,
+    val systemRows = listOf(
+        stringResource(R.string.home_manager_version) to systemInfo.managerVersion,
+        stringResource(R.string.home_device_model) to systemInfo.deviceModel,
+        stringResource(R.string.home_android_version) to Build.VERSION.RELEASE,
     )
 
     Column(
@@ -762,7 +740,6 @@ private fun InfoCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SpecSheet(rows = systemRows)
-        SpecSheet(rows = securityRows)
     }
 }
 
