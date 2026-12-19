@@ -6,6 +6,7 @@ on:
     branches: [xianyu-shell]
     paths:
       - 'xianyu/android-manager/**'
+      - 'uapi/**'
       - '.github/workflows/manager-build.yml'
 
 permissions:
