@@ -49,8 +49,11 @@ class XianyuDesktop(QMainWindow):
         self.refresh_button = QPushButton("刷新设备")
         self.refresh_button.clicked.connect(self.refresh_devices)
         row.addWidget(self.refresh_button)
+        self.pair_address = QLineEdit()
+        self.pair_address.setPlaceholderText("配对地址，例如 192.168.1.20:37123")
+        row.addWidget(self.pair_address, 2)
         self.address = QLineEdit()
-        self.address.setPlaceholderText("无线 ADB 地址，例如 192.168.1.20:5555")
+        self.address.setPlaceholderText("连接地址，例如 192.168.1.20:5555")
         row.addWidget(self.address, 2)
         connect = QPushButton("连接")
         connect.clicked.connect(self.connect_wireless)
@@ -138,13 +141,14 @@ class XianyuDesktop(QMainWindow):
 
     def pair_wireless(self) -> None:
         from PySide6.QtWidgets import QInputDialog
-        address = self.address.text().strip()
+        address = self.pair_address.text().strip()
         if not address:
-            QMessageBox.information(self, "无线配对", "先输入设备显示的无线调试配对地址，例如 192.168.1.20:37123。")
+            QMessageBox.information(self, "无线配对", "先输入手机“使用配对码配对设备”页面显示的配对地址和端口。")
             return
         code, ok = QInputDialog.getText(self, "无线调试配对", "输入手机显示的配对码：")
         if ok and code.strip():
             self.run_command(["pair", address, code.strip()], "ADB pair")
+            self.append("配对成功后，请在“连接地址”中填写无线调试主页面显示的 IP 地址和连接端口，再点击“连接”。")
 
     def android_sdk(self, serial: str) -> int | None:
         try:
