@@ -151,7 +151,7 @@ object ThemeStoreDefaults {
         // Extra user-added sources remain isolated and never silently change host.
         if (!allowConfiguredDefaultFallback) return null
         return preferredBaseUrl()
-            .let(ThemeStoreRepository::normalizeBaseUrl)
+            .let { ThemeStoreRepository.normalizeBaseUrl(it) }
             ?.takeIf { it != normalized }
     }
 
