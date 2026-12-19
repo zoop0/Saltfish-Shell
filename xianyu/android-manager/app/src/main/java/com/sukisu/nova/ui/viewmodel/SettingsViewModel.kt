@@ -64,6 +64,70 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private fun ImportedTheme.forVisualOnly(dark: Boolean): ImportedTheme {
+    val variant = if (isAdaptive) {
+        if (dark) this.dark else light
+    } else {
+        null
+    }
+    val variantData = variant?.data
+    val source = data
+    val visualData = source.copy(
+        themeMode = variantData?.themeMode ?: source.themeMode,
+        miuixMonet = variantData?.miuixMonet ?: source.miuixMonet,
+        keyColor = variantData?.keyColor ?: source.keyColor,
+        colorStyle = variantData?.colorStyle ?: source.colorStyle,
+        colorSpec = variantData?.colorSpec ?: source.colorSpec,
+        cardBackgroundAlphaPercent = variantData?.cardBackgroundAlphaPercent ?: source.cardBackgroundAlphaPercent,
+        customBackgroundBlurPercent = variantData?.customBackgroundBlurPercent ?: source.customBackgroundBlurPercent,
+        customBackgroundScrimPercent = variantData?.customBackgroundScrimPercent ?: source.customBackgroundScrimPercent,
+        hasBackground = variantData?.hasBackground ?: source.hasBackground,
+        hasCardBackground = variantData?.hasCardBackground ?: source.hasCardBackground,
+        homeCardImageStyle = variantData?.homeCardImageStyle ?: source.homeCardImageStyle,
+        showHomeCardImageWithoutBackground = variantData?.showHomeCardImageWithoutBackground
+            ?: source.showHomeCardImageWithoutBackground,
+        hideHomeCardStatusText = null,
+        hideHomeCardDecoration = null,
+        homeCardStickerTransforms = null,
+        homeLayout = null,
+        homeStatusAlignment = null,
+        homeStatusScale = null,
+        homePillScale = null,
+        homeStatusWidthFraction = null,
+        uiMode = null,
+        enableFloatingBottomBar = null,
+        enableFloatingBottomBarBlur = null,
+        enableNavigationBadge = null,
+        enablePredictiveBack = null,
+        enableSwipeDismiss = null,
+        enableBlur = null,
+        enableProgressiveBlur = null,
+        pagerInterceptionMode = null,
+        pageScale = null,
+        moduleDescriptionMaxLines = null,
+        moduleSortEnabledFirst = null,
+        moduleSortActionFirst = null,
+        moduleSortWebUiFirst = null,
+        moduleSortZygiskFirst = null,
+        moduleSortMetamoduleFirst = null,
+        moduleSortNameOrder = null,
+        moduleSortManual = null,
+        customHomeTitle = null,
+        customTexts = null,
+        adaptive = false,
+        light = null,
+        dark = null,
+    )
+    return copy(
+        data = visualData,
+        backgroundPath = variant?.backgroundPath ?: backgroundPath,
+        cardBackgroundPath = variant?.cardBackgroundPath ?: cardBackgroundPath,
+        stickerPaths = emptyList(),
+        light = null,
+        dark = null,
+    )
+}
+
 private data class CurrentThemePayload(
     val data: ThemePackageData,
     val backgroundFile: File?,
@@ -754,6 +818,50 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
         }
     }
 
+    /**
+     * Restores the manager's factory appearance without changing its native pages or behavior.
+     * Used when a store theme cannot be loaded/applied and when the user resets store styling.
+     */
+    fun resetStoreAppearance(context: Context) {
+        viewModelScope.launch { resetStoreAppearanceNow(context) }
+    }
+
+    private suspend fun resetStoreAppearanceNow(context: Context) {
+        val stickers = _uiState.value.homeCardStickers
+        withContext(Dispatchers.IO) {
+            ThemeTrialManager.clear(context)
+            AdaptiveThemeStore.clear(repo)
+            ImageStorage.clearAdaptiveImages(context)
+            ImageStorage.clear(context)
+            ImageStorage.clearHomeCardImage(context)
+            ImageStorage.clearBottomBarIcons(context)
+            stickers.forEach { ImageStorage.deleteHomeCardSticker(context, it.path) }
+            AppearanceOverlayStore.clear(repo)
+
+            repo.themeMode = 0
+            repo.miuixMonet = false
+            repo.keyColor = 0
+            repo.colorStyle = PaletteStyle.TonalSpot.name
+            repo.colorSpec = ColorSpec.SpecVersion.SPEC_2025.name
+            repo.cardBackgroundAlphaPercent = ImageStorage.DEFAULT_CARD_ALPHA
+            repo.customBackgroundBlurPercent = ImageStorage.defaultBackgroundBlurPercent(context)
+            repo.customBackgroundScrimPercent = ImageStorage.DEFAULT_BACKGROUND_SCRIM
+            repo.customBackgroundUri = ""
+            repo.customBackgroundUpdatedAt = 0L
+            repo.useSystemWallpaper = false
+            repo.homeCardImagePath = ""
+            repo.homeCardStickers = emptyList()
+            repo.bottomBarIcons = emptyMap()
+            repo.appIconId = BuiltinAppIcons.DEFAULT_ID
+        }
+        BuiltinAppIcons.apply(
+            context = context,
+            icon = BuiltinAppIcons.find(BuiltinAppIcons.DEFAULT_ID),
+            dynamicColor = repo.appIconDynamicColor,
+        )
+        refresh()
+    }
+
     fun resetCustomAppearance() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { AppearanceOverlayStore.clear(repo) }
@@ -1175,16 +1283,45 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
         }
     }
 
-    fun confirmImportTheme(context: Context, options: ThemePackageOptions) {
+    fun confirmImportTheme(
+        context: Context,
+        options: ThemePackageOptions,
+        visualOnly: Boolean = false,
+    ) {
         val pending = _uiState.value.pendingImportTheme ?: return
         viewModelScope.launch {
             val rollbackPackage = runCatching {
                 withContext(Dispatchers.IO) { createCurrentThemePackage(context).getOrThrow() }
             }.getOrNull()
-            // Applying copies every extracted image and rewrites the appearance settings.
-            // Keeping it off the main thread avoids an ANR while a large package is promoted.
+            // Store themes are strictly visual: keep the stock screen hierarchy, navigation,
+            // component order, text content and interaction behavior untouched.
+            val importedForApply = if (visualOnly) pending.forVisualOnly(isEffectiveDarkMode(context)) else pending
+            if (visualOnly) {
+                val retained = importedForApply.temporaryFiles().toSet()
+                pending.temporaryFiles().filterNot { it in retained }.forEach { path ->
+                    runCatching { File(path).delete() }
+                }
+            }
+            val applyOptions = if (visualOnly) {
+                options.copy(
+                    stickers = false,
+                    homeCardDisplay = false,
+                    customTexts = false,
+                    customTextGroups = emptySet(),
+                    interfaceMode = false,
+                    interfaceSwitches = false,
+                    interactionBehavior = false,
+                    moduleDisplay = false,
+                )
+            } else {
+                options
+            }
+            // Applying copies selected visual assets and rewrites only the selected appearance
+            // settings. Keeping it off the main thread avoids an ANR while a package is promoted.
             val applied = runCatching {
-                withContext(Dispatchers.IO) { applyImportedTheme(context, pending, options, clearFirst = true) }
+                withContext(Dispatchers.IO) {
+                    applyImportedTheme(context, importedForApply, applyOptions, clearFirst = true)
+                }
             }
             if (applied.isFailure) {
                 AdaptiveThemeStore.clear(repo)
@@ -1203,13 +1340,18 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                         adaptiveThemeActive = false,
                     )
                 }
-                val rolledBack = rollbackPackage != null && runCatching {
-                    withContext(NonCancellable + Dispatchers.IO) {
-                        val restored = ThemePackageStorage.import(context, Uri.fromFile(rollbackPackage))
-                            .getOrNull() ?: return@withContext false
-                        applyImportedTheme(context, restored, ThemePackageOptions())
-                    }
-                }.isSuccess
+                val rolledBack = if (visualOnly) {
+                    withContext(NonCancellable) { resetStoreAppearanceNow(context) }
+                    true
+                } else {
+                    rollbackPackage != null && runCatching {
+                        withContext(NonCancellable + Dispatchers.IO) {
+                            val restored = ThemePackageStorage.import(context, Uri.fromFile(rollbackPackage))
+                                .getOrNull() ?: return@withContext false
+                            applyImportedTheme(context, restored, ThemePackageOptions())
+                        }
+                    }.isSuccess
+                }
                 rollbackPackage?.let { file -> runCatching { file.delete() } }
                 Toast.makeText(
                     ksuApp,
