@@ -134,7 +134,11 @@ fun ActivationScreen(onBack: () -> Unit) {
             openShizuku()
             return
         }
-        if (!permissionGranted) return
+        if (!permissionGranted) {
+            runCatching { Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST) }
+                .onFailure { bindError = it.message ?: "权限申请失败" }
+            return
+        }
         if (serviceUid >= 0 || binding) return
         binding = true
         bindError = ""
