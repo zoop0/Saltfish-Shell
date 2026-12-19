@@ -1,7 +1,6 @@
 package com.sukisu.nova.ui.viewmodel
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import android.os.Build
 import android.system.Os
@@ -63,7 +62,6 @@ import com.sukisu.nova.ui.util.listModules
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import com.sukisu.nova.ui.util.resolveDeviceName
 import com.sukisu.nova.ui.util.rootAvailable
-import rikka.shizuku.Shizuku
 
 class HomeViewModel(
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl()
@@ -255,13 +253,9 @@ class HomeViewModel(
         val managerUAPIVersion = Natives.managerUAPIVersion
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
         val isRootAvailable = rootAvailable()
-        val shellUid = runCatching {
-            if (Shizuku.pingBinder() &&
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-            ) {
-                Shizuku.getUid().takeIf { it == 0 || it == 2000 }
-            } else null
-        }.getOrNull()
+        // Shell access is granted only by Saltfish's own ADB transport.
+        // Until that transport reports an authenticated session, show no active UID.
+        val shellUid: Int? = null
         val managerVersion = getManagerVersion(ksuApp)
         val kernelFullVersion = if (isManager) Natives.getFullVersion() else null
         val isPreviewMode = !isManager && isRootAvailable
