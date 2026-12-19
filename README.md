@@ -1,50 +1,46 @@
-# Saltfish Shell (SFShll)
-基于 Shizuku 底层服务重构的全新 UI 定制分支：保留原版稳定的系统 API 代理能力，将管理器改造为类面具（Magisk / KSU）式分区导航，授权一目了然，并内置主题美化商店与应用自动扫描过滤。
+# Saltfish Shell
 
----
+**Saltfish Shell** is an Android-first shell permission and wireless ADB project.
 
-## 一、项目简介
-Saltfish Shell 是 Shizuku 的独立衍生分支。
-它不是简单替换图标或文案，而是在完整继承 Shizuku 原生服务框架、通信机制与权限模型的基础上，对管理器界面、授权流程、外观美化和信息展示进行了重新设计。
+> Development status: migration and standalone ADB implementation are in progress. This repository is not yet a release build, and no APK is currently published.
 
-- 底层不变：服务本体、对外接口与通信协议和上游 Shizuku 保持一致，所有适配 Shizuku 的第三方应用均可正常接入。
-- 界面重做：借鉴面具类管理器的分区思路，功能拆分为底部导航板块，告别原版单页面堆叠。
-- 授权重构：以应用为单位集中管理授权，自动扫描潜在需要Shell权限的应用，自动剔除当前环境不可用应用。
-- 主题商店：接入杂鱼面具公开美化商店，支持自制、上传、下载分享主题，自由自定义界面样式。
-- 本项目**不提供Root权限**，仅提供Shizuku/Shell层级接口调用能力。
+## Project direction
 
-## 二、原版与本分支对比
-| 项目 | 原版 Shizuku | Saltfish Shell |
-| ---- | ------------ | -------------- |
-| 底层服务 | 原生Shizuku服务 | 完全沿用，无改动 |
-| 页面结构 | 单页面布局 | 分区导航布局，分为主页、Shell权限、状态、设置 |
-| 授权管理 | 弹窗被动授权 | 集中列表管理，分组展示授权状态 |
-| 应用识别 | 被动等待应用请求 | 自动扫描潜在需要Shell权限的应用 |
-| 应用过滤 | 无自动过滤 | 自动剔除当前环境不可使用的应用 |
-| 界面美化 | 固定样式 | 内置主题商店，支持自定义、分享主题 |
+The Android application is the active development target. The PC project is intentionally frozen and is not part of the current migration.
 
-## 三、功能板块
-- 主页：服务状态、运行信息、快捷启停
-- Shell权限：授权管理中心，分组展示已授权/未授权/拒绝/不可用应用
-- 状态：连接记录、运行日志
-- 设置：主题切换、基础偏好
+The new implementation is intended to:
 
-## 四、使用说明
-1. 安装 Saltfish Shell
-2. 开启开发者选项，使用无线调试或ADB启动服务
-3. 进入Shell权限页面，等待自动扫描应用
-4. 按需给应用手动授权，不会自动授权
-5. 前往主题商店挑选或制作美化主题
+- Implement Android Wireless debugging pairing and ADB transport inside Saltfish Shell itself.
+- Avoid a runtime dependency on the Shizuku Manager, Shizuku Provider, or Shizuku Binder permission flow.
+- Verify the actual ADB shell connection and shell identity before showing activation as successful.
+- Keep the activation-method selection page and the user's specified vertical, step-by-step activation progress page.
+- Preserve the Theme Store and the existing app navigation and visual design requirements.
+- Support exactly three app locales: American English (`en`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`).
 
-## 五、下载
-最新版本下载地址：<!-- 在此填写下载网址 -->
+## Activation flow requirements
 
-## 六、注意事项
-- 底层完全兼容原版Shizuku，所有支持Shizuku的软件均可使用
-- 仅修改管理器UI与授权展示逻辑，不改动底层服务
-- 谨慎授权陌生应用，避免风险
-- 主题仅修改界面外观，不影响底层功能
+The Android activation UI will guide the user through wireless debugging checks, pairing-service discovery, pairing, ADB TLS connection, shell verification, and a second verification pass.
 
-## 七、免责声明
-本项目仅用于个人学习研究，禁止用于违规用途，使用风险由使用者自行承担。
-遵循上游Shizuku开源协议。
+Android requires user participation for system wireless-debugging pairing. Saltfish Shell will not pretend to read system pairing codes, bypass system confirmation, or report activation success without a verified shell session.
+
+## Branding and icon rules
+
+- Product name: **Saltfish Shell**.
+- The standard launcher icon is the red-haired cat-ear character on a white background supplied by the project owner.
+- The colorful “Saltfish Shell” artwork is a theme-provided replacement icon only; it must not replace the standard default icon.
+- A selected theme may provide an app icon and localized app label. Removing or switching a theme must restore the correct default or currently selected theme state.
+- Themes may change appearance, but must not change navigation layout, functionality, or interaction behavior.
+
+## Repository scope
+
+- Android: active development target.
+- PC: frozen; do not modify or migrate it during the Android implementation phase.
+- The original repository is retained separately and is not overwritten by this project.
+
+## Build and release status
+
+No verified APK release is available yet. Releases will be published only after the Android project has been migrated, the standalone activation flow has been implemented, and CI build and lint checks pass.
+
+## License
+
+See [LICENSE](LICENSE) and the applicable upstream notices for source components retained or adapted in this repository.
