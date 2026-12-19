@@ -302,7 +302,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             selected = wirelessFlow == "FIRST",
                             title = "普通无线调试（首次配对）",
                             subtitle = "第一次使用时进入 Shizuku 配对，输入系统显示的六位配对码",
-                            icon = { Icon(Icons.Default.Router, contentDescription = null) },
+                            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                             onClick = { wirelessFlow = "FIRST" },
                         )
                         if (wirelessFlow == "QUICK") {
@@ -348,14 +348,14 @@ fun ActivationScreen(onBack: () -> Unit) {
                         selected = computerFlow == "ANDROID11",
                         title = "Android 11 及以上",
                         subtitle = "电脑可通过 USB ADB 或已配对的无线 ADB 连接",
-                        icon = { Icon(Icons.Default.Computer, contentDescription = null) },
+                        icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                         onClick = { computerFlow = "ANDROID11" },
                     )
                     ModeCard(
                         selected = computerFlow == "LEGACY",
                         title = "Android 10 及以下专用",
                         subtitle = "使用 USB 数据线连接电脑，不依赖手机无线调试",
-                        icon = { Icon(Icons.Default.Computer, contentDescription = null) },
+                        icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                         onClick = { computerFlow = "LEGACY" },
                     )
                     val supportedChoice = if (computerFlow == "ANDROID11") {
