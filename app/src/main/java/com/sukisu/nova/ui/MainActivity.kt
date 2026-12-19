@@ -116,17 +116,17 @@ import com.sukisu.nova.ui.screen.extensions.VersionSpoofScreen
 import com.sukisu.nova.ui.screen.executemoduleaction.ExecuteModuleActionScreen
 import com.sukisu.nova.ui.screen.flash.FlashScreen
 import com.sukisu.nova.ui.screen.home.HomePager
+import com.sukisu.nova.ui.screen.home.ShellPermissionsPager
+import com.sukisu.nova.ui.screen.home.StatusPager
 import com.sukisu.nova.ui.screen.install.InstallScreen
 import com.sukisu.nova.ui.screen.kernelmodules.KernelModulesScreen
 import com.sukisu.nova.ui.screen.kpm.KpmScreen
-import com.sukisu.nova.ui.screen.module.ModulePager
 import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoDetailScreen
 import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoScreen
 import com.sukisu.nova.ui.screen.scriptrun.ScriptRunScreen
 import com.sukisu.nova.ui.screen.settings.SettingPager
 import com.sukisu.nova.ui.screen.settings.tools.ToolsScreen
 import com.sukisu.nova.ui.screen.sulog.SulogScreen
-import com.sukisu.nova.ui.screen.superuser.SuperUserPager
 import com.sukisu.nova.ui.screen.susfs.SuSFSScreen
 import com.sukisu.nova.ui.screen.template.AppProfileTemplateScreen
 import com.sukisu.nova.ui.screen.templateeditor.TemplateEditorScreen
@@ -728,8 +728,8 @@ fun MainScreen(
                     val isCurrentPage = page == settledPage
                     when (page) {
                         0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
-                        1 -> if (contentReady || isCurrentPage) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
-                        2 -> if (contentReady || isCurrentPage) ModulePager(bottomInnerPadding, isCurrentPage)
+                        1 -> if (contentReady || isCurrentPage) ShellPermissionsPager(navController, bottomInnerPadding, isCurrentPage)
+                        2 -> if (contentReady || isCurrentPage) StatusPager(bottomInnerPadding, isCurrentPage)
                         3 -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                     }
                 }
