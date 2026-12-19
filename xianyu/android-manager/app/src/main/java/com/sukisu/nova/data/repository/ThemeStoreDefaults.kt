@@ -87,7 +87,14 @@ object ThemeStoreDefaults {
         if (isMainlandChina() && !isVpnActive()) {
             MAINLAND_BASE_URLS
         } else {
-            listOf(INTERNATIONAL_BASE_URL)
+            // Do not make the international mirror a single point of failure.
+            // If it is unreachable from a carrier, ISP, or region, try the two
+            // public mainland mirrors before declaring the store unavailable.
+            listOf(
+                INTERNATIONAL_BASE_URL,
+                MAINLAND_PRIMARY_BASE_URL,
+                MAINLAND_SECONDARY_BASE_URL,
+            )
         }
 
     /**
