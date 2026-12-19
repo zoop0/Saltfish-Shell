@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -83,6 +85,8 @@ fun ActivationScreen(onBack: () -> Unit) {
     var binding by remember { mutableStateOf(false) }
     var bindError by remember { mutableStateOf("") }
     var rootStarting by remember { mutableStateOf(false) }
+    var showWirelessPrompt by rememberSaveable { mutableStateOf(false) }
+    var pendingOpenWirelessSettings by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val args = remember(context) {
@@ -130,6 +134,30 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    fun isDeveloperOptionsEnabled(): Boolean =
+        runCatching {
+            Settings.Global.getInt(
+                context.contentResolver,
+                Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+                0,
+            ) == 1
+        }.getOrDefault(false)
+
+    fun openWirelessDebugSettings() {
+        val intents = listOf(
+            Intent("com.android.settings.WIRELESS_DEBUGGING_SETTINGS"),
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+        )
+        val intent = intents.firstOrNull { candidate ->
+            candidate.resolveActivity(context.packageManager) != null
+        } ?: intents.last()
+        runCatching {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            bindError = it.message ?: "无法打开无线调试设置，请在系统设置中手动开启。"
+        }
+    }
+
     fun openShizuku() {
         val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
         if (launch != null) {
@@ -171,6 +199,23 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    // If Developer options were disabled, wait until the user enables them in
+    // system settings, then jump straight to the wireless debugging page.
+    LaunchedEffect(pendingOpenWirelessSettings) {
+        if (pendingOpenWirelessSettings) {
+            repeat(180) {
+                if (isDeveloperOptionsEnabled()) {
+                    pendingOpenWirelessSettings = false
+                    openWirelessDebugSettings()
+                    return@LaunchedEffect
+                }
+                delay(1000)
+            }
+            pendingOpenWirelessSettings = false
+            bindError = "尚未检测到开发者选项已开启。开启后再次点击“开启无线调试”即可继续。"
+        }
+    }
+
     // When the service appears, request permission automatically. Once granted,
     // bind the Shell identity service without requiring another tap.
     LaunchedEffect(binderReady, permissionGranted) {
@@ -197,6 +242,49 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
 
     val selectedMode = runCatching { ActivationMode.valueOf(mode) }.getOrDefault(ActivationMode.WIRELESS)
+
+    if (showWirelessPrompt) {
+        AlertDialog(
+            onDismissRequest = { showWirelessPrompt = false },
+            title = { Text("开启无线调试") },
+            text = {
+                Text(
+                    if (isDeveloperOptionsEnabled()) {
+                        "即将打开系统无线调试设置。请在系统页面确认开启无线调试；返回后应用会自动检测并继续。"
+                    } else {
+                        "当前尚未开启开发者选项。点“确定”后先进入开发者选项；开启后会自动跳转到无线调试页面。"
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showWirelessPrompt = false
+                        if (android.os.Build.VERSION.SDK_INT < 30) {
+                            bindError = "无线调试配对需要 Android 11 或更高版本。"
+                        } else if (isDeveloperOptionsEnabled()) {
+                            openWirelessDebugSettings()
+                        } else {
+                            pendingOpenWirelessSettings = true
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }.onFailure {
+                                pendingOpenWirelessSettings = false
+                                bindError = it.message ?: "无法打开开发者选项"
+                            }
+                        }
+                    }
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWirelessPrompt = false }) { Text("取消") }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -329,16 +417,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 Text("打开 Shizuku，开始首次配对")
                             }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                                }.onFailure {
-                                    bindError = it.message ?: "无法打开开发者选项"
-                                }
-                            },
+                        Button(
+                            onClick = { showWirelessPrompt = true },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("打开系统开发者选项 / 无线调试") }
+                        ) { Text("开启无线调试") }
                     }
                 }
 
