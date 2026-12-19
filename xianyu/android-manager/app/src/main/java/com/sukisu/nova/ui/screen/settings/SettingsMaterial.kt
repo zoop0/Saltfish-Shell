@@ -231,6 +231,17 @@ fun SettingPagerMaterial(
                             }
                         )
                     }
+                    add {
+                        SegmentedListItem(
+                            onClick = actions.onResetStoreTheme,
+                            headlineContent = { Text("恢复杂鱼面具原版外观") },
+                            supportingContent = { Text("清除主题覆盖，恢复出厂默认样式") },
+                            leadingContent = { IconTile(Icons.Filled.RestartAlt, "恢复杂鱼面具原版外观") },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            }
+                        )
+                    }
 
                 }
             )
