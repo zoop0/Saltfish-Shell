@@ -22,8 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -258,7 +256,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 } else {
                     "当前系统不支持无线调试启动，请使用电脑或 Root"
                 },
-                icon = { Icon(Icons.Default.Router, contentDescription = null) },
+                icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                 onClick = { mode = ActivationMode.WIRELESS.name },
             )
             ModeCard(
@@ -269,7 +267,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 } else {
                     "Android 10 及以下使用 USB ADB"
                 },
-                icon = { Icon(Icons.Default.Computer, contentDescription = null) },
+                icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
                 onClick = { mode = ActivationMode.COMPUTER.name },
             )
             ModeCard(
