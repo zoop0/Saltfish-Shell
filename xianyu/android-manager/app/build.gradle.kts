@@ -207,6 +207,8 @@ dependencies {
     // Stable bridge shared with the optional assistant AAR.
     implementation(project(":ai-api"))
     implementation(libs.androidx.exifinterface)
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     // The assistant itself is optional: a drop-in app/libs/ai.aar wins,
     // otherwise the :ai module is used when it is part of the build. Without
