@@ -1408,8 +1408,18 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                     // disabling the alias that is currently hosting the task on restore.
                     applyImportedTheme(
                         context,
-                        imported,
-                        ThemePackageOptions(appIcon = false),
+                        imported.forVisualOnly(isEffectiveDarkMode(context)),
+                        ThemePackageOptions(
+                            appIcon = false,
+                            stickers = false,
+                            homeCardDisplay = false,
+                            customTexts = false,
+                            customTextGroups = emptySet(),
+                            interfaceMode = false,
+                            interfaceSwitches = false,
+                            interactionBehavior = false,
+                            moduleDisplay = false,
+                        ),
                         clearFirst = true,
                     )
                 } catch (error: Exception) {
