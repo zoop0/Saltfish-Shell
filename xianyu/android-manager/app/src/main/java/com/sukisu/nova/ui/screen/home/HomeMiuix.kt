@@ -303,11 +303,12 @@ private fun StatusCard(
 ) {
     val onClick = {
         if (!state.isLateLoadMode) {
-            if (state.ksuVersion == null) actions.onOpenActivation()
+            if (state.isShellActive || state.ksuVersion == null) actions.onOpenActivation()
             else actions.onInstallClick()
         }
     }
     when {
+        state.isShellActive -> ShellActiveStatusCardMiuix(state = state, onClick = onClick)
         state.ksuVersion != null && state.homeLayout == HomeLayout.IMMERSIVE -> ImmersiveStatusCardMiuix(
             state = state,
             onClick = onClick,
@@ -320,6 +321,48 @@ private fun StatusCard(
             notInstalled = state.kernelVersion.isSupported(),
             onClick = onClick,
         )
+    }
+}
+
+@Composable
+private fun ShellActiveStatusCardMiuix(
+    state: HomeUiState,
+    onClick: () -> Unit,
+) {
+    val container = backgroundAwareColor(colorScheme.primaryContainer)
+    val content = colorScheme.onPrimaryContainer
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.defaultColors(color = container),
+        onClick = onClick,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 188.dp)
+                .padding(22.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusTag(
+                label = "SHELL",
+                contentColor = content,
+                backgroundColor = colorScheme.primary,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Shell 已启动",
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = content,
+                )
+                Text(
+                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
+                    fontSize = 14.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = content,
+                )
+            }
+        }
     }
 }
 
