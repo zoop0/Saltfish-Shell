@@ -1741,4 +1741,6 @@
     <string name="builtin_zygisk_opt_custom_linker_summary">使用內建 ELF 載入器載入模組，使其不進入系統連結器的 solist。模組無法這樣載入時會退回系統連結器。</string>
     <string name="builtin_zygisk_opt_lsplt">使用 LSPLT 進行 PLT Hook</string>
     <string name="builtin_zygisk_opt_lsplt_summary">關閉時使用 ByteHook，開啟時使用 LSPLT。</string>
+    <string name="shell_permissions">Shell 權限</string>
+    <string name="status">狀態</string>
 </resources>
