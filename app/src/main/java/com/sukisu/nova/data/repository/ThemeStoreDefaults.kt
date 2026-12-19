@@ -14,28 +14,21 @@ import java.util.TimeZone
  * waits for network health checks.
  */
 object ThemeStoreDefaults {
-    private const val INTERNATIONAL_BASE_URL = "https://themes.oddnexus.top/"
+    private const val INTERNATIONAL_BASE_URL = "https://theme.shirkneko.top/"
     private const val MAINLAND_PRIMARY_BASE_URL = "https://themes.neko.shirkneko.top:8443/"
-    private const val MAINLAND_SECONDARY_BASE_URL = "https://themes.zako.shirkneko.top:20005/"
-    private const val MAINLAND_TERTIARY_BASE_URL = "https://themes.shirkneko.top:41112/"
+    
 
-    /** First entry is the international mirror; the other three serve mainland China. */
+    /** Mirrors maintained by the SukiSU Nova theme-store service. */
     val BASE_URLS = listOf(
         INTERNATIONAL_BASE_URL,
         MAINLAND_PRIMARY_BASE_URL,
-        MAINLAND_SECONDARY_BASE_URL,
-        MAINLAND_TERTIARY_BASE_URL,
     )
 
     /**
-     * Mainland mirrors in failover order: primary, then secondary, then tertiary.
-     * The tertiary host is a home node behind a private root CA, so it only gets
-     * traffic when both public mirrors are down.
+     * Mainland mirror failover order published by the upstream project.
      */
     private val MAINLAND_BASE_URLS = listOf(
         MAINLAND_PRIMARY_BASE_URL,
-        MAINLAND_SECONDARY_BASE_URL,
-        MAINLAND_TERTIARY_BASE_URL,
     )
 
     /**
@@ -94,8 +87,6 @@ object ThemeStoreDefaults {
             listOf(
                 INTERNATIONAL_BASE_URL,
                 MAINLAND_PRIMARY_BASE_URL,
-                MAINLAND_SECONDARY_BASE_URL,
-                MAINLAND_TERTIARY_BASE_URL,
             )
         }
 
