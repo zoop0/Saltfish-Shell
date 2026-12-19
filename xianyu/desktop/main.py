@@ -185,7 +185,7 @@ class XianyuDesktop(QMainWindow):
             ["-s", serial, "shell", "sh", "/sdcard/Android/data/moe.shizuku.privileged.api/start.sh"],
             f"Shizuku start (Android SDK {sdk})",
         )
-        self.append("激活命令已提交。请返回手机端激活页；手机会自动检测 Shizuku Binder，再点击“连接 Shell”。")
+        self.append("激活命令已提交。手机端会自动检测 Shizuku Binder，并弹出本应用授权请求；授权后自动连接 Shell，无需重新配对。")
 
     def activate_android11(self) -> None:
         serial = self.selected_device()
