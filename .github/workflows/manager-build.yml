@@ -38,7 +38,11 @@ jobs:
           accept-android-sdk-licenses: true
           packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0 ndk;29.0.14206865 cmake;3.22.1'
 
-      - name: Build original manager UI with Saltfish visual theme integration
+      - name: Run unit tests and Android lint
+        working-directory: xianyu/android-manager
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug -Pai=false
+
+      - name: Build original manager UI with Saltfish activation flow
         working-directory: xianyu/android-manager
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug -Pai=false
 
