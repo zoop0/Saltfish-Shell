@@ -63,6 +63,7 @@ fun ThemeOptionsDialog(
     hasCustomColors: Boolean = false,
     hasImageEffects: Boolean = false,
     hasBottomBarIcons: Boolean = false,
+    visualOnly: Boolean = false,
     onUpload: ((ThemePackageOptions) -> Unit)? = null,
 ) {
     if (!show) return
@@ -120,7 +121,18 @@ fun ThemeOptionsDialog(
         customColors = customColors && hasCustomColors,
         imageEffects = imageEffects && hasImageEffects,
         bottomBarIcons = bottomBarIcons && hasBottomBarIcons,
-    )
+    ).let { selected ->
+        if (!visualOnly) selected else selected.copy(
+            stickers = false,
+            homeCardDisplay = false,
+            customTexts = false,
+            customTextGroups = emptySet(),
+            interfaceMode = false,
+            interfaceSwitches = false,
+            interactionBehavior = false,
+            moduleDisplay = false,
+        )
+    }
 
     when (if (forceMaterial) UiMode.Material else LocalUiMode.current) {
         UiMode.Miuix -> {
@@ -198,7 +210,7 @@ fun ThemeOptionsDialog(
                                     )
                                 }
                             }
-                            if (hasStickers) {
+                            if (!visualOnly && hasStickers) {
                                 item {
                                     MiuixOptionRow(
                                         title = stringResource(R.string.theme_opt_stickers),
@@ -207,7 +219,7 @@ fun ThemeOptionsDialog(
                                     )
                                 }
                             }
-                            item {
+                            if (!visualOnly) item {
                                 MiuixOptionRow(
                                     title = stringResource(R.string.theme_opt_home_card_display),
                                     checked = homeCardDisplay,
@@ -224,7 +236,7 @@ fun ThemeOptionsDialog(
                                     )
                                 }
                             }
-                            if (availableCustomTextGroups.isNotEmpty()) {
+                            if (!visualOnly && availableCustomTextGroups.isNotEmpty()) {
                                 item {
                                     MiuixOptionRow(
                                         title = stringResource(R.string.theme_opt_custom_texts),
@@ -255,29 +267,29 @@ fun ThemeOptionsDialog(
                                     )
                                 }
                             }
-                            item { OptionGroupLabel(stringResource(R.string.theme_opt_other)) }
-                            item {
+                            if (!visualOnly) item { OptionGroupLabel(stringResource(R.string.theme_opt_other)) }
+                            if (!visualOnly) item {
                                 MiuixOptionRow(
                                     title = stringResource(R.string.theme_opt_interface_mode),
                                     checked = interfaceMode,
                                     onCheckedChange = { interfaceMode = it },
                                 )
                             }
-                            item {
+                            if (!visualOnly) item {
                                 MiuixOptionRow(
                                     title = stringResource(R.string.theme_opt_interface_switches),
                                     checked = interfaceSwitches,
                                     onCheckedChange = { interfaceSwitches = it },
                                 )
                             }
-                            item {
+                            if (!visualOnly) item {
                                 MiuixOptionRow(
                                     title = stringResource(R.string.theme_opt_interaction),
                                     checked = interactionBehavior,
                                     onCheckedChange = { interactionBehavior = it },
                                 )
                             }
-                            item {
+                            if (!visualOnly) item {
                                 MiuixOptionRow(
                                     title = stringResource(R.string.theme_opt_module_display),
                                     checked = moduleDisplay,
@@ -390,14 +402,14 @@ fun ThemeOptionsDialog(
                                 onCheckedChange = { homeCardImage = it },
                             )
                         }
-                        if (hasStickers) {
+                        if (!visualOnly && hasStickers) {
                             MaterialCheckboxRow(
                                 title = stringResource(R.string.theme_opt_stickers),
                                 checked = stickers,
                                 onCheckedChange = { stickers = it },
                             )
                         }
-                        MaterialCheckboxRow(
+                        if (!visualOnly) MaterialCheckboxRow(
                             title = stringResource(R.string.theme_opt_home_card_display),
                             checked = homeCardDisplay,
                             onCheckedChange = { homeCardDisplay = it },
@@ -410,7 +422,7 @@ fun ThemeOptionsDialog(
                                 onCheckedChange = { appIcon = it },
                             )
                         }
-                        if (availableCustomTextGroups.isNotEmpty()) {
+                        if (!visualOnly && availableCustomTextGroups.isNotEmpty()) {
                             MaterialCheckboxRow(
                                 title = stringResource(R.string.theme_opt_custom_texts),
                                 checked = customTexts,
@@ -437,23 +449,23 @@ fun ThemeOptionsDialog(
                                 onCheckedChange = { bottomBarIcons = it },
                             )
                         }
-                        MaterialOptionGroupLabel(stringResource(R.string.theme_opt_other))
-                        MaterialCheckboxRow(
+                        if (!visualOnly) MaterialOptionGroupLabel(stringResource(R.string.theme_opt_other))
+                        if (!visualOnly) MaterialCheckboxRow(
                             title = stringResource(R.string.theme_opt_interface_mode),
                             checked = interfaceMode,
                             onCheckedChange = { interfaceMode = it },
                         )
-                        MaterialCheckboxRow(
+                        if (!visualOnly) MaterialCheckboxRow(
                             title = stringResource(R.string.theme_opt_interface_switches),
                             checked = interfaceSwitches,
                             onCheckedChange = { interfaceSwitches = it },
                         )
-                        MaterialCheckboxRow(
+                        if (!visualOnly) MaterialCheckboxRow(
                             title = stringResource(R.string.theme_opt_interaction),
                             checked = interactionBehavior,
                             onCheckedChange = { interactionBehavior = it },
                         )
-                        MaterialCheckboxRow(
+                        if (!visualOnly) MaterialCheckboxRow(
                             title = stringResource(R.string.theme_opt_module_display),
                             checked = moduleDisplay,
                             onCheckedChange = { moduleDisplay = it },
