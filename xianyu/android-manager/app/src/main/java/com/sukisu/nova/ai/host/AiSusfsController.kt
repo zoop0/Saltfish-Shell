@@ -391,7 +391,7 @@ object AiSusfsController {
     }
 
     @TargetApi(Build.VERSION_CODES.Q)
-    private fun addAppPathsApi29(packageName: String): Boolean =
+    private suspend fun addAppPathsApi29(packageName: String): Boolean =
         SuSFSManager.addAppPaths(ksuApp, packageName)
 
     private fun ensureAvailable() {
