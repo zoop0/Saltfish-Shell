@@ -303,7 +303,8 @@ private fun StatusCard(
 ) {
     val onClick = {
         if (!state.isLateLoadMode) {
-            actions.onInstallClick()
+            if (state.ksuVersion == null) actions.onOpenActivation()
+            else actions.onInstallClick()
         }
     }
     when {
