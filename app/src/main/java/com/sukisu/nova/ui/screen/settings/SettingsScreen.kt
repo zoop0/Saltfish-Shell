@@ -1,24 +1,31 @@
 package com.sukisu.nova.ui.screen.settings
 
-import androidx.activity.compose.LocalActivity
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
-import com.sukisu.nova.ui.viewmodel.MainActivityViewModel
-import com.sukisu.nova.ui.viewmodel.MainPagerConfig
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
 
 @Composable
@@ -28,85 +35,72 @@ fun SettingPager(
     isCurrentPage: Boolean = true,
 ) {
     val context = LocalContext.current
-    val viewModel = viewModel<SettingsViewModel>()
-    val activityOwner = LocalActivity.current as? ViewModelStoreOwner
-    val mainViewModel: MainActivityViewModel = if (activityOwner != null) {
-        viewModel(viewModelStoreOwner = activityOwner)
-    } else {
-        viewModel()
-    }
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pageRequest by mainViewModel.pageRequest.collectAsStateWithLifecycle()
-    val sectionRequest = pageRequest?.takeIf {
-        it.page == MainPagerConfig.LAST_PAGE_INDEX && isCurrentPage
-    }
-    val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
-    val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
+    val settings = viewModel<SettingsViewModel>()
 
-    LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) {
-            viewModel.refresh()
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("外观与主题", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Button(onClick = { navigator.push(Route.ThemeStore()) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("打开主题商店")
+                }
+                OutlinedButton(onClick = { navigator.push(Route.ColorPalette()) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("自定义外观")
+                }
+            }
         }
-    }
 
-    LifecycleResumeEffect(Unit) {
-        if (initialResumeHandled.value && latestIsCurrentPage) {
-            viewModel.refresh()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("语言", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { settings.setLanguage(context, "en") }, modifier = Modifier.weight(1f)) {
+                        Text("English")
+                    }
+                    OutlinedButton(onClick = { settings.setLanguage(context, "zh-CN") }, modifier = Modifier.weight(1f)) {
+                        Text("简体中文")
+                    }
+                    OutlinedButton(onClick = { settings.setLanguage(context, "zh-TW") }, modifier = Modifier.weight(1f)) {
+                        Text("繁體中文")
+                    }
+                }
+            }
         }
-        initialResumeHandled.value = true
-        onPauseOrDispose { }
-    }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("界面风格", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { settings.setUiMode(UiMode.Material.value) }, modifier = Modifier.weight(1f)) {
+                        Text("Material")
+                    }
+                    OutlinedButton(onClick = { settings.setUiMode(UiMode.Miuix.value) }, modifier = Modifier.weight(1f)) {
+                        Text("Miuix")
+                    }
+                }
+            }
+        }
 
-    val actions = SettingsScreenActions(
-        onSetCheckUpdate = viewModel::setCheckUpdate,
-        onSetCheckCiUpdate = viewModel::setCheckCiUpdate,
-        onSetCheckModuleUpdate = viewModel::setCheckModuleUpdate,
-        onSetAutoDeleteModuleZip = viewModel::setAutoDeleteModuleZip,
-        onSetAutoDeleteUpdateApk = viewModel::setAutoDeleteUpdateApk,
-        onOpenTheme = { navigator.push(Route.ColorPalette()) },
-        onOpenThemeStore = { navigator.push(Route.ThemeStore()) },
-        onResetStoreTheme = { viewModel.resetStoreAppearance(context) },
-        onSetUiModeIndex = { index ->
-            viewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)
-        },
-        onOpenProfileTemplate = { navigator.push(Route.AppProfileTemplate) },
-        onSetLanguage = { tag -> viewModel.setLanguage(context, tag) },
-        onSetSuCompatMode = viewModel::setSuCompatMode,
-        onSetKernelUmountEnabled = viewModel::setKernelUmountEnabled,
-        onSetSelinuxHideEnabled = viewModel::setSelinuxHideEnabled,
-        onSetAvcSpoofEnabled = viewModel::setAvcSpoofEnabled,
-        onSetMountHideEnabled = viewModel::setMountHideEnabled,
-        onSetSulogEnabled = viewModel::setSulogEnabled,
-        onSetAdbRootEnabled = viewModel::setAdbRootEnabled,
-        onSetShellSuAdbOnlyEnabled = viewModel::setShellSuAdbOnlyEnabled,
-        onSetDefaultUmountModules = viewModel::setDefaultUmountModules,
-        onSetEnableWebDebugging = viewModel::setEnableWebDebugging,
-        onSetAutoJailbreak = viewModel::setAutoJailbreak,
-        onSetBuiltinZygisk = viewModel::setBuiltinZygisk,
-        onDismissBuiltinZygiskFailure = viewModel::dismissBuiltinZygiskFailure,
-        onSetUseSoftReboot = viewModel::setUseSoftReboot,
-        onOpenAbout = { navigator.push(Route.About) },
-        onOpenTools = { navigator.push(Route.Tool) },
-        onOpenSusfsConfig = { navigator.push(Route.SuSFS()) },
-        onOpenExtensions = { navigator.push(Route.Extensions) },
-        onOpenBuiltinZygisk = { navigator.push(Route.BuiltinZygisk) },
-    )
-
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> SettingPagerMiuix(
-            uiState = uiState,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-            sectionRequest = sectionRequest,
-            onSectionConsumed = { token -> mainViewModel.consumePageRequest(token) },
-        )
-        UiMode.Material -> SettingPagerMaterial(
-            uiState = uiState,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-            sectionRequest = sectionRequest,
-            onSectionConsumed = { token -> mainViewModel.consumePageRequest(token) },
-        )
+        OutlinedButton(onClick = { navigator.push(Route.About) }, modifier = Modifier.fillMaxWidth()) {
+            Text("关于 Saltfish Shell")
+        }
     }
 }
