@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,7 +54,12 @@ import androidx.compose.ui.unit.dp
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.shell.ICommandService
 import com.sukisu.nova.shell.ShellIdentityService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.sukisu.nova.ui.util.getRootShell
+import com.topjohnwu.superuser.ShellUtils
 import rikka.shizuku.Shizuku
 
 private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -73,6 +79,8 @@ fun ActivationScreen(onBack: () -> Unit) {
     var permissionGranted by remember { mutableStateOf(false) }
     var binding by remember { mutableStateOf(false) }
     var bindError by remember { mutableStateOf("") }
+    var rootStarting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val args = remember(context) {
         Shizuku.UserServiceArgs(
@@ -321,14 +329,47 @@ fun ActivationScreen(onBack: () -> Unit) {
                 ActivationMode.ROOT -> {
                     Text("Root 启动", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "此方式需要设备本身已经 Root。点击打开 Shizuku，在其 Root 启动区域启动服务；返回本页后即可自动检测并连接。",
+                        "设备需要已经 Root，并且已安装、至少打开过一次 Shizuku。程序会检查 Root UID，再调用 Shizuku 官方启动脚本；启动后自动申请本应用权限并连接。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("打开 Root 启动服务")
+                    Button(
+                        onClick = {
+                            if (rootStarting) return@Button
+                            rootStarting = true
+                            scope.launch {
+                                val output = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val shell = getRootShell()
+                                        val uid = ShellUtils.fastCmd(shell, "id -u").trim()
+                                        if (uid != "0") {
+                                            "当前 Shell UID=$uid，不是 Root。请确认设备已 Root 并授予本应用 Root 权限。"
+                                        } else {
+                                            val script = "/sdcard/Android/data/moe.shizuku.privileged.api/start.sh"
+                                            val exists = ShellUtils.fastCmd(shell, "[ -f $script ] && echo yes || echo no").trim()
+                                            if (exists != "yes") {
+                                                "没有找到 Shizuku 启动脚本。请先安装并打开 Shizuku 一次，再返回重试。"
+                                            } else {
+                                                ShellUtils.fastCmd(shell, "sh $script 2>&1").ifBlank { "启动命令已执行，请等待服务连接。" }
+                                            }
+                                        }
+                                    }.getOrElse { "Root 启动失败：${it.message ?: it.javaClass.simpleName}" }
+                                }
+                                rootStarting = false
+                                bindError = output
+                                refreshStatus()
+                                Toast.makeText(context, output, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        enabled = !rootStarting,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (rootStarting) "正在启动 Root 服务……" else "一键 Root 启动")
+                    }
+                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("打开 Shizuku（安装或初始化启动脚本）")
                     }
                     OutlinedButton(onClick = { refreshStatus(); requestOrBind() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("已启动，连接 Shell")
+                        Text("服务已启动，连接 Shell")
                     }
                 }
             }
