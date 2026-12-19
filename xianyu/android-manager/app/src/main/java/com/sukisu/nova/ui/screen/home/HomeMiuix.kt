@@ -534,7 +534,9 @@ private fun InactiveStatusCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = if (notInstalled) {
+                    text = if (state.ksuVersion == null) {
+                        "咸鱼 Shell 尚未启动，点击卡片选择激活方式"
+                    } else if (notInstalled) {
                         customText(CustomTextKey.HOME_STATUS_INSTALL_HINT)
                     } else {
                         stringResource(R.string.home_unsupported_reason)
@@ -544,12 +546,12 @@ private fun InactiveStatusCard(
                 )
             }
             Text(
-                text = stringResource(if (notInstalled) R.string.home_not_installed else R.string.home_unsupported),
+                text = if (state.ksuVersion == null) "Shell 尚未启动" else stringResource(if (notInstalled) R.string.home_not_installed else R.string.home_unsupported),
                 modifier = Modifier.padding(vertical = 12.dp),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
             )
-            if (notInstalled) {
+            if (notInstalled && state.ksuVersion != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(
                         text = customText(CustomTextKey.HOME_BTN_INSTALL),
