@@ -427,7 +427,10 @@ class ThemeStoreViewModel(application: Application) : AndroidViewModel(applicati
         // another mirror would hide the real error.
         if (first.second.exceptionOrNull() is ThemeStoreUnauthorizedException) return first
         var previousBase = source.baseUrl
-        var nextBase = ThemeStoreDefaults.fallbackBaseUrl(previousBase)
+        var nextBase = ThemeStoreDefaults.fallbackBaseUrl(
+            previousBase,
+            allowConfiguredDefaultFallback = source.id == "default",
+        )
         var best = first
         while (nextBase != null) {
             // Mark only the mirror that just failed so the next launch starts from
@@ -440,7 +443,10 @@ class ThemeStoreViewModel(application: Application) : AndroidViewModel(applicati
             }
             if (best.second.isSuccess.not() && attempt.second.isSuccess) best = attempt
             previousBase = nextBase
-            nextBase = ThemeStoreDefaults.fallbackBaseUrl(nextBase)
+            nextBase = ThemeStoreDefaults.fallbackBaseUrl(
+                nextBase,
+                allowConfiguredDefaultFallback = source.id == "default",
+            )
         }
         return best
     }
