@@ -66,6 +66,7 @@ fun SettingPager(
         onSetAutoDeleteUpdateApk = viewModel::setAutoDeleteUpdateApk,
         onOpenTheme = { navigator.push(Route.ColorPalette()) },
         onOpenThemeStore = { navigator.push(Route.ThemeStore()) },
+        onResetStoreTheme = { viewModel.resetStoreAppearance(context) },
         onSetUiModeIndex = { index ->
             viewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)
         },
