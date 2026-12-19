@@ -150,9 +150,7 @@ import com.sukisu.nova.ui.util.rememberBlurBackdrop
 import com.sukisu.nova.ui.util.rememberContentReady
 import com.sukisu.nova.ui.viewmodel.MainActivityViewModel
 import com.sukisu.nova.ui.viewmodel.MainPagerConfig
-import com.sukisu.nova.ui.viewmodel.ModuleViewModel
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
-import com.sukisu.nova.ui.viewmodel.SuperUserViewModel
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -189,9 +187,6 @@ class MainActivity : ComponentActivity() {
         } else {
             ThemeTrialManager.cleanupOrphan(this)
         }
-
-        val isManager = Natives.isManager
-        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) install()
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
