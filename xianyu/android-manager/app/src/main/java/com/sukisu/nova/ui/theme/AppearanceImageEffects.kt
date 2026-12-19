@@ -40,7 +40,9 @@ fun Modifier.appearanceImageEffects(
         0f
     }
     val shader = remember(sharpen) {
-        if (sharpen > 0f) {
+        // Lint cannot infer the SDK guard from the derived `sharpen` value above.
+        // Keep the API 33 check next to RuntimeShader construction as well.
+        if (sharpen > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { SharpenShader() }.getOrNull()
         } else {
             null
