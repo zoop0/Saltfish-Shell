@@ -81,6 +81,9 @@
     <string name="reboot_download">重启到 Download</string>
     <string name="reboot_edl">重启到 EDL</string>
     <string name="about">关于</string>
+    <string name="about_author">作者</string>
+    <string name="about_developer">研发</string>
+    <string name="about_support">支持</string>
     <string name="about_contributors">主要贡献者</string>
     <string name="about_contributors_hint">拖动浏览，双指缩放，点击头像打开主页。</string>
     <string name="about_wordmark_hint">每个字符都来自贡献者的名字，双指放大查看。</string>
@@ -144,7 +147,7 @@
     <string name="home_click_to_learn_kernelsu">了解如何安装 SukiSU 以及如何开发模块</string>
     <string name="home_support_title">支持开发</string>
     <string name="home_support_content">SukiSU 将保持免费开源，向开发者捐赠以表示支持</string>
-    <string name="about_source_code"><![CDATA[在 %1$s 查看源码<br/>加入我们的 %2$s 频道<br/><br/>图标以特别的形式授权，怡子曰曰绘制，版权明风OuO所有。矢量化图标由本项目提供。]]></string>
+    <string name="about_source_code"><![CDATA[在 %1$s 查看源码<br/>加入 QQ 群 %2$s<br/><br/>图标以特别的形式授权，怡子曰曰绘制，版权明风OuO所有。矢量化图标由本项目提供。]]></string>
     <string name="profile_default">默认</string>
     <string name="profile_template">模板</string>
     <string name="profile_custom">自定义</string>
