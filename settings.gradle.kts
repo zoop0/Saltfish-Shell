@@ -29,7 +29,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Saltfish Shell"
+rootProject.name = "saltfish-shell"
 include(":app")
 include(":ai-api")
 
