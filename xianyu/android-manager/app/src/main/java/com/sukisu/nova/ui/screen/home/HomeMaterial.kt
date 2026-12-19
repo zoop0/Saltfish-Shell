@@ -276,7 +276,8 @@ private fun StatusCard(
     val ksuActive = state.ksuVersion != null
     val onClick = {
         if (!state.isLateLoadMode) {
-            actions.onInstallClick()
+            if (state.ksuVersion == null) actions.onOpenActivation()
+            else actions.onInstallClick()
         }
     }
     if (ksuActive && state.homeLayout == HomeLayout.IMMERSIVE) {
