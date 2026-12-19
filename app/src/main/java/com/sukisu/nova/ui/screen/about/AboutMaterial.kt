@@ -156,27 +156,18 @@ fun AboutScreenMaterial(
                 }
             }
             item {
+                Text(
+                    text = stringResource(R.string.about_project_team),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
+                )
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.about_author)) },
-                            supportingContent = { Text("小涵") },
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.about_developer)) },
-                            supportingContent = { Text("楠风科技") },
-                        )
-                    }
-                    item {
-                        SegmentedListItem(
-                            headlineContent = { Text(stringResource(R.string.about_support)) },
-                            supportingContent = { Text("NN科技工作室") },
-                        )
-                    }
+                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_author)) }, supportingContent = { Text("小涵") }) }
+                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_developer)) }, supportingContent = { Text("楠风科技") }) }
+                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_support)) }, supportingContent = { Text("NH科技工作室") }) }
                 }
             }
             item {
