@@ -134,13 +134,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             openShizuku()
             return
         }
-        if (!permissionGranted) {
-            runCatching { Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST) }
-                .onFailure {
-                    bindError = it.message ?: "权限申请失败"
-                }
-            return
-        }
+        if (!permissionGranted) return
         if (serviceUid >= 0 || binding) return
         binding = true
         bindError = ""
@@ -158,9 +152,13 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
-    // Once the user grants Shizuku permission, bind automatically; no second tap is needed.
+    // When the service appears, request permission automatically. Once granted,
+    // bind the Shell identity service without requiring another tap.
     LaunchedEffect(binderReady, permissionGranted) {
-        if (binderReady && permissionGranted && serviceUid < 0 && !binding) {
+        if (binderReady && !permissionGranted) {
+            runCatching { Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST) }
+                .onFailure { bindError = it.message ?: "权限申请失败" }
+        } else if (binderReady && permissionGranted && serviceUid < 0 && !binding) {
             binding = true
             bindError = ""
             runCatching { Shizuku.bindUserService(args, connection) }
