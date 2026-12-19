@@ -539,7 +539,7 @@ private fun SimpleAppItem(
                 colorScheme.surfaceColorAtElevation(3.dp)
             }
         ),
-        content = { Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
+        headlineContent = { Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
         supportingContent = {
             Text(
                 app.displayIdentifier,
