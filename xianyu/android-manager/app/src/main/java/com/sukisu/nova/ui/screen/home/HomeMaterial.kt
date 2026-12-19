@@ -276,11 +276,13 @@ private fun StatusCard(
     val ksuActive = state.ksuVersion != null
     val onClick = {
         if (!state.isLateLoadMode) {
-            if (state.ksuVersion == null) actions.onOpenActivation()
+            if (state.isShellActive || state.ksuVersion == null) actions.onOpenActivation()
             else actions.onInstallClick()
         }
     }
-    if (ksuActive && state.homeLayout == HomeLayout.IMMERSIVE) {
+    if (state.isShellActive) {
+        ShellActiveStatusCard(state = state, onClick = onClick)
+    } else if (ksuActive && state.homeLayout == HomeLayout.IMMERSIVE) {
         ImmersiveStatusCardMaterial(state = state, onClick = onClick)
     } else if (ksuActive) {
         ActiveStatusCard(state = state, onClick = onClick)
@@ -291,6 +293,48 @@ private fun StatusCard(
             notInstalled = state.kernelVersion.isSupported(),
             onClick = onClick,
         )
+    }
+}
+
+@Composable
+private fun ShellActiveStatusCard(
+    state: HomeUiState,
+    onClick: () -> Unit,
+) {
+    val container = backgroundAwareColor(MaterialTheme.colorScheme.primaryContainer)
+    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = container,
+        contentColor = content,
+        shape = HeroShape,
+        onClick = onClick,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 188.dp)
+                .padding(22.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusTag(
+                label = "SHELL",
+                contentColor = content,
+                backgroundColor = MaterialTheme.colorScheme.primary,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Shell 已启动",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Black,
+                )
+                Text(
+                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+        }
     }
 }
 
