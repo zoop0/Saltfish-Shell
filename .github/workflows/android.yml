@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [master, android-rebuild]
+    branches: [master, android-rebuild, android-rebuild-ci]
   pull_request:
   workflow_dispatch:
 
