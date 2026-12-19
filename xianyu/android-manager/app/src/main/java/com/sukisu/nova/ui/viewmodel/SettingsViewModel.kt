@@ -834,6 +834,7 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             ImageStorage.clearAdaptiveImages(context)
             ImageStorage.clear(context)
             ImageStorage.clearHomeCardImage(context)
+            ImageStorage.clearHomeCardSticker(context)
             ImageStorage.clearBottomBarIcons(context)
             stickers.forEach { ImageStorage.deleteHomeCardSticker(context, it.path) }
             AppearanceOverlayStore.clear(repo)
@@ -841,6 +842,7 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             repo.themeMode = 0
             repo.miuixMonet = false
             repo.keyColor = 0
+            repo.extractColorFromBackground = false
             repo.colorStyle = PaletteStyle.TonalSpot.name
             repo.colorSpec = ColorSpec.SpecVersion.SPEC_2025.name
             repo.cardBackgroundAlphaPercent = ImageStorage.DEFAULT_CARD_ALPHA
@@ -850,8 +852,22 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             repo.customBackgroundUpdatedAt = 0L
             repo.useSystemWallpaper = false
             repo.homeCardImagePath = ""
+            repo.hideHomeCardStatusText = false
+            repo.hideHomeCardDecoration = false
             repo.homeCardStickers = emptyList()
+            repo.homeLayout = HomeLayout.CLASSIC.value
+            repo.homeStatusAlignment = HomeStatusAlignment.START.value
+            repo.homeStatusScale = HomeStatusStyle.SCALE_DEFAULT
+            repo.homePillScale = HomeStatusStyle.PILL_SCALE_DEFAULT
+            repo.homeStatusWidthFraction = HomeStatusStyle.WIDTH_DEFAULT
+            repo.homeCardImageStyle = HomeCardImageStyle.BANNER.value
+            repo.showHomeCardImageWithoutBackground = false
             repo.bottomBarIcons = emptyMap()
+            repo.enableBlur = false
+            repo.enableProgressiveBlur = false
+            repo.enableFloatingBottomBar = false
+            repo.enableFloatingBottomBarBlur = false
+            repo.enableNavigationBadge = true
             repo.appIconId = BuiltinAppIcons.DEFAULT_ID
         }
         BuiltinAppIcons.apply(
