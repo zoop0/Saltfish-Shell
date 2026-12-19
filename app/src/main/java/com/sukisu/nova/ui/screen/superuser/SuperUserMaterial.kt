@@ -539,15 +539,17 @@ private fun SimpleAppItem(
                 colorScheme.surfaceColorAtElevation(3.dp)
             }
         ),
-        headlineContent = { Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
-        supportingContent = {
-            Text(
-                app.displayIdentifier,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
-            )
+        content = {
+            Column {
+                Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1)
+                Text(
+                    app.displayIdentifier,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1
+                )
+            }
         },
         leadingContent = {
             AppIconImage(
