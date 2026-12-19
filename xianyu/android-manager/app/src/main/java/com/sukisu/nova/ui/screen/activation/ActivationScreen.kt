@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +84,8 @@ fun ActivationScreen(onBack: () -> Unit) {
     var computerExpanded by rememberSaveable { mutableStateOf(false) }
     var computerMethod by rememberSaveable { mutableStateOf("TERMINAL") }
     var showPcToolPrompt by rememberSaveable { mutableStateOf(false) }
+    val currentMode by rememberUpdatedState(mode)
+    val currentWirelessFlow by rememberUpdatedState(wirelessFlow)
     val activationPrefs = remember(context) { context.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE) }
     var wirelessPaired by remember { mutableStateOf(activationPrefs.getBoolean("wireless_paired", false)) }
     var serviceUid by remember { mutableIntStateOf(-1) }
@@ -111,7 +114,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 runCatching {
                     val uid = ICommandService.Stub.asInterface(binder).shellUid
                     serviceUid = uid
-                    if (uid == 2000 && mode == ActivationMode.WIRELESS.name) {
+                    if (uid == 2000 && currentMode == ActivationMode.WIRELESS.name && currentWirelessFlow == "FIRST") {
                         activationPrefs.edit().putBoolean("wireless_paired", true).apply()
                         wirelessPaired = true
                     }
