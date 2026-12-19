@@ -39,7 +39,7 @@ fun AboutScreen() {
     val htmlString = stringResource(
         id = R.string.about_source_code,
         "<b><a href=\"https://git.zako.shirkneko.top:20004/shirkneko/SukiSU\">GitHub</a></b>",
-        "<b><a href=\"https://t.me/SukiKSU\">Telegram</a></b>",
+        "<b><a href=\"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=832577003&card_type=group&source=external\">QQ 群 832577003</a></b>",
     )
     val state = AboutUiState(
         title = customText(CustomTextKey.PAGE_ABOUT),
