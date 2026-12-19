@@ -282,20 +282,17 @@ fun ActivationScreen(onBack: () -> Unit) {
                         onClick = { requestOrBind() },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("已配对快捷启动 / 连接") }
+                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("首次配对：打开 Shizuku")
+                    }
                     OutlinedButton(
                         onClick = {
-                            openShizuku()
-                            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                                runCatching {
-                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                                }
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("首次配对：打开 Shizuku 和无线调试设置") }
-                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("打开 Shizuku 启动服务")
-                    }
+                    ) { Text("打开系统开发者 / 无线调试设置") }
                 }
 
                 ActivationMode.COMPUTER -> {
@@ -311,6 +308,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Text(ADB_START_COMMAND, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("检查 / 安装 Shizuku 配套服务")
                     }
                     Button(
                         onClick = {
