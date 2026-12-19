@@ -2151,15 +2151,6 @@ private fun ThemeStoreConfigRequiredMaterial(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!unauthorized && !errorMessage.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
-            MaterialText(
-                text = errorMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
         Spacer(Modifier.height(8.dp))
         MaterialTextButton(
             onClick = onOpenSettings,
@@ -2239,6 +2230,15 @@ private fun ThemeStoreErrorMaterial(
             ),
             style = MaterialTheme.typography.titleMedium,
         )
+        if (!unauthorized && !errorMessage.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            MaterialText(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         MaterialTextButton(
             onClick = onOpenSettings,
