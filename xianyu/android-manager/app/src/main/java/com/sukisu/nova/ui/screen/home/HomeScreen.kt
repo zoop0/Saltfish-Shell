@@ -134,6 +134,7 @@ fun HomePager(
     )
     val actions = HomeActions(
         onInstallClick = { navigator.push(Route.Install()) },
+        onOpenActivation = { navigator.push(Route.Activation) },
         onSuperuserClick = { mainPagerState.animateToPage(BottomBarDestination.SuperUser.ordinal) },
         onModuleClick = { mainPagerState.animateToPage(BottomBarDestination.Module.ordinal) },
         onOpenUrl = uriHandler::openUri,
