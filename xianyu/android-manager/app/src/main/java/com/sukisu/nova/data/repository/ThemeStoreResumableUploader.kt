@@ -262,7 +262,8 @@ internal class ThemeStoreResumableUploader(
                                 break
                             } catch (error: Exception) {
                                 synchronized(lock) { progress.remove(index); report(true) }
-                                val rejected = error is ThemeUploadHttpException && !error.retryable
+                                // Edge ingress is an optional optimization: even a rejected ticket or redirect must fall back to the authenticated primary. Primary 4xx responses remain terminal.
+                                val rejected = route.ticket == null && error is ThemeUploadHttpException && !error.retryable
                                 val abort = error is CancellationException ||
                                     error is ThemeStoreUnauthorizedException
                                 fault = !(rejected || abort)
