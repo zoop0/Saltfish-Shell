@@ -442,8 +442,15 @@ fun ThemeStoreScreen(
         }
     }
 
+    LaunchedEffect(state.error, state.loaded) {
+        if (state.loaded && state.error) {
+            settingsViewModel.resetStoreAppearance(context)
+        }
+    }
+
     LaunchedEffect(state.downloadFailed) {
         if (state.downloadFailed) {
+            settingsViewModel.resetStoreAppearance(context)
             Toast.makeText(context, R.string.theme_store_download_failed, Toast.LENGTH_SHORT).show()
             viewModel.clearDownloadError()
         }
@@ -453,8 +460,9 @@ fun ThemeStoreScreen(
         show = settingsUiState.showThemeImportDialog,
         theme = settingsUiState.pendingImportTheme,
         onDismissRequest = settingsViewModel::dismissImportThemeDialog,
-        onConfirm = { options -> settingsViewModel.confirmImportTheme(context, options) },
+        onConfirm = { options -> settingsViewModel.confirmImportTheme(context, options, visualOnly = true) },
         forceMaterial = true,
+        visualOnly = true,
     )
 
     if (showAccountPicker) {
