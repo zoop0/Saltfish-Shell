@@ -179,6 +179,7 @@ data class ThemeStoreUiState(
     val failedSources: Int = 0,
     val unauthorized: Boolean = false,
     val error: Boolean = false,
+    val errorMessage: String? = null,
     val needsConfig: Boolean = false,
     val downloadingKey: String? = null,
     val downloadTrial: Boolean = false,
@@ -340,6 +341,7 @@ class ThemeStoreViewModel(application: Application) : AndroidViewModel(applicati
                 loading = !hasItems,
                 refreshing = hasItems,
                 error = false,
+                errorMessage = null,
                 unauthorized = false,
                 failedSources = 0,
                 needsConfig = false,
@@ -395,6 +397,13 @@ class ThemeStoreViewModel(application: Application) : AndroidViewModel(applicati
                     failedSources = failures,
                     unauthorized = unauthorized,
                     error = successes.isEmpty(),
+                    errorMessage = if (successes.isEmpty() && !unauthorized) {
+                        results.mapNotNull { it.second.exceptionOrNull()?.message }
+                            .distinct()
+                            .take(3)
+                            .joinToString(" · ") { it.replace(Regex("\\s+"), " ").take(180) }
+                            .takeIf { it.isNotBlank() }
+                    } else null,
                     needsConfig = false,
                 )
             }
@@ -491,6 +500,7 @@ class ThemeStoreViewModel(application: Application) : AndroidViewModel(applicati
                 failedSources = 0,
                 unauthorized = false,
                 error = false,
+                errorMessage = null,
                 needsConfig = false,
                 downloadingKey = null,
                 downloadFailed = false,
