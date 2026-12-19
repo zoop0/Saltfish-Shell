@@ -1,57 +1,43 @@
 package com.sukisu.nova.ui.screen.home
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.sukisu.nova.R
-import com.sukisu.nova.magica.MagicaService
-import com.sukisu.nova.ui.LocalMainPagerState
-import com.sukisu.nova.ui.LocalUiMode
-import com.sukisu.nova.ui.UiMode
-import com.sukisu.nova.ui.component.bottombar.BottomBarDestination
-import com.sukisu.nova.ui.component.dialog.rememberConfirmDialog
-import com.sukisu.nova.ui.component.dialog.rememberLoadingDialog
-import com.sukisu.nova.ui.util.CustomTextKey
-import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
-import com.sukisu.nova.ui.util.rootAvailable
-import com.sukisu.nova.ui.viewmodel.HomeViewModel
-import kotlin.time.Duration.Companion.milliseconds
-import androidx.core.net.toUri
 
 @Composable
 fun HomePager(
@@ -59,157 +45,185 @@ fun HomePager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
-    val viewModel = viewModel<HomeViewModel>()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-    val loadingDialog = rememberLoadingDialog()
-    val scope = rememberCoroutineScope()
-    val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
+    val versionName = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
+    }.getOrDefault("—")
 
-    // The ViewModel starts the first probe; only later foreground resumes need another one.
-    LifecycleResumeEffect(viewModel) {
-        viewModel.onResume(latestIsCurrentPage)
-        onPauseOrDispose { }
-    }
-
-    // Switching back to this tab must still refresh counts changed elsewhere; the ViewModel
-    // already probed once on creation, so skip the selection that coincides with it.
-    val skipInitialSelection = remember { mutableStateOf(isCurrentPage) }
-    LaunchedEffect(isCurrentPage) {
-        if (!isCurrentPage) return@LaunchedEffect
-        if (skipInitialSelection.value) skipInitialSelection.value = false else viewModel.refresh()
-    }
-
-    val resources = LocalResources.current
-
-    LaunchedEffect(uiState.error, isCurrentPage) {
-        if (isCurrentPage && uiState.content != null && uiState.error != null) {
-            Toast.makeText(
-                context,
-                "${resources.getString(R.string.operation_failed)}: ${uiState.error}",
-                Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
-
-    val state = uiState.content
-    if (state == null) {
-        HomeLoadingContent(uiState, bottomInnerPadding, viewModel::refresh)
-        return
-    }
-
-    var pendingCiInstall by rememberSaveable { mutableStateOf(false) }
-    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            if (pendingCiInstall) viewModel.installCiUpdate() else viewModel.installReleaseUpdate()
-        }
-    }
-    val startUpdate: (Boolean) -> Unit = { isCi ->
-        scope.launch {
-            val hasRoot = withContext(Dispatchers.IO) { rootAvailable() }
-            val installsBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                !context.packageManager.canRequestPackageInstalls()
-            when {
-                !hasRoot && installsBlocked -> {
-                    Toast.makeText(context, R.string.ci_update_install_permission, Toast.LENGTH_LONG).show()
-                    context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        "package:${context.packageName}".toUri()))
-                }
-                Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED -> {
-                    pendingCiInstall = isCi
-                    storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                }
-                else -> if (isCi) viewModel.installCiUpdate() else viewModel.installReleaseUpdate()
-            }
-        }
-    }
-
-    val mainPagerState = LocalMainPagerState.current
-    val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
-    val themeStoreConfirmContent = stringResource(R.string.theme_store_open_confirm)
-    val themeStoreConfirmDialog = rememberConfirmDialog(
-        onConfirm = { navigator.push(Route.ThemeStore()) }
-    )
-    val actions = HomeActions(
-        onInstallClick = { navigator.push(Route.Install()) },
-        onOpenActivation = { navigator.push(Route.Activation) },
-        onSuperuserClick = { mainPagerState.animateToPage(BottomBarDestination.SuperUser.ordinal) },
-        onModuleClick = { mainPagerState.animateToPage(BottomBarDestination.Module.ordinal) },
-        onOpenUrl = uriHandler::openUri,
-        onCiUpdateClick = { startUpdate(true) },
-        onReleaseUpdateClick = { startUpdate(false) },
-        onOpenVersionSpoof = { navigator.push(Route.VersionSpoof) },
-        onOpenAi = { navigator.push(Route.AiAssistant) },
-        onOpenThemeStore = {
-            themeStoreConfirmDialog.showConfirm(
-                title = themeStoreTitle,
-                content = themeStoreConfirmContent,
-            )
-        },
-        onJailbreakClick = {
-            loadingDialog.showLoading()
-            context.startService(Intent(context, MagicaService::class.java))
-            // Manager will be force-stopped and restarted by late-load on success.
-            // If that doesn't happen within timeout, jailbreak likely failed.
-            scope.launch(Dispatchers.IO) {
-                delay(30_000.milliseconds)
-                withContext(Dispatchers.Main) {
-                    loadingDialog.hide()
-                    Toast.makeText(context, R.string.jailbreak_timeout, Toast.LENGTH_LONG).show()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = bottomInnerPadding + 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Saltfish Shell", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    Text(
+                        "BETA",
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
-        },
-    )
+            IconButton(onClick = { navigator.push(Route.ThemeStore()) }) {
+                Icon(Icons.Rounded.Search, contentDescription = "搜索主题")
+            }
+            IconButton(onClick = { navigator.push(Route.About) }) {
+                Icon(Icons.Rounded.AccountCircle, contentDescription = "关于")
+            }
+        }
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> HomePagerMiuix(
-            state = state,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Icon(
+                            Icons.Rounded.PowerSettingsNew,
+                            contentDescription = null,
+                            modifier = Modifier.padding(11.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Shell 服务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("尚未激活", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(
+                    "连接 Android 无线调试，建立并验证独立的 ADB Shell 会话。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Button(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Wifi, contentDescription = null)
+                    Text("  开始激活")
+                }
+            }
+        }
 
-        UiMode.Material -> HomePagerMaterial(
-            state = state,
-            actions = actions,
-            bottomInnerPadding = bottomInnerPadding,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                onClick = { navigator.push(Route.ThemeStore()) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("主题商店", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("浏览并应用外观主题", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Card(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                onClick = { navigator.push(Route.Activation) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("查看激活步骤", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("设备信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                DeviceInfoRow("Manager version", versionName)
+                DeviceInfoRow("Device model", Build.MODEL.ifBlank { "—" })
+                DeviceInfoRow("Android version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            }
+        }
     }
 }
 
 @Composable
-private fun HomeLoadingContent(
-    state: HomeLoadState,
+fun ShellPermissionsPager(
+    navigator: Navigator,
     bottomInnerPadding: Dp,
-    onRetry: () -> Unit,
+    isCurrentPage: Boolean = true,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(bottom = bottomInnerPadding).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        when (LocalUiMode.current) {
-            UiMode.Material -> if (state.isRefreshing) {
-                androidx.compose.material3.LoadingIndicator()
-            } else {
-                androidx.compose.material3.Text(stringResource(R.string.operation_failed))
-                state.error?.let { androidx.compose.material3.Text(it) }
-                androidx.compose.material3.TextButton(onClick = onRetry) {
-                    androidx.compose.material3.Text(stringResource(R.string.network_retry))
+        Text("Shell 权限", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("尚未获得 Shell 会话", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Shell 权限仅在 ADB 连接、密钥认证、服务启动和 UID 验证全部通过后开放。当前不会显示或授予虚假的权限状态。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("前往激活")
                 }
             }
+        }
+    }
+}
 
-            UiMode.Miuix -> if (state.isRefreshing) {
-                top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator()
-            } else {
-                top.yukonga.miuix.kmp.basic.Text(stringResource(R.string.operation_failed))
-                state.error?.let { top.yukonga.miuix.kmp.basic.Text(it) }
-                top.yukonga.miuix.kmp.basic.TextButton(
-                    text = stringResource(R.string.network_retry),
-                    onClick = onRetry,
+@Composable
+fun StatusPager(
+    bottomInnerPadding: Dp,
+    isCurrentPage: Boolean = true,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("状态与终端", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ADB 连接", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("未连接", color = MaterialTheme.colorScheme.error)
+                Text(
+                    "完成无线调试配对和 ADB Shell 身份验证后，这里才会显示实时连接状态与终端监测信息。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("需要先完成 Shell 激活", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "当前未建立真实 Shell 会话，命令执行入口保持关闭，不会模拟命令输出。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceInfoRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
