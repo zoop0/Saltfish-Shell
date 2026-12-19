@@ -14,8 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -227,8 +227,8 @@ enum class BottomBarDestination(
     val key: String,
 ) {
     Home(CustomTextKey.PAGE_HOME, Icons.Rounded.Cottage, "home"),
-    SuperUser(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Security, "superuser"),
-    Module(CustomTextKey.PAGE_MODULES, Icons.Rounded.Extension, "module"),
+    ShellPermissions(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Terminal, "shell"),
+    Status(CustomTextKey.PAGE_MODULES, Icons.Rounded.Monitor, "status"),
     Setting(CustomTextKey.PAGE_SETTINGS, Icons.Rounded.Settings, "setting")
 }
 
