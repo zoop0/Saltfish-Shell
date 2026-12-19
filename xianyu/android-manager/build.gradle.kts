@@ -50,5 +50,6 @@ fun getVersionCode(): Int {
 }
 
 fun getVersionName(): String {
-    return getGitDescribe()
+    // Saltfish Shell Android manager UI release line.
+    return "1.0"
 }
