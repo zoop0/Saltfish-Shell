@@ -158,6 +158,30 @@ fun AboutScreenMaterial(
             item {
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text(stringResource(R.string.about_author)) },
+                            supportingContent = { Text("小涵") },
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text(stringResource(R.string.about_developer)) },
+                            supportingContent = { Text("楠风科技") },
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text(stringResource(R.string.about_support)) },
+                            supportingContent = { Text("NN科技工作室") },
+                        )
+                    }
+                }
+            }
+            item {
+                SegmentedColumn(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     content = state.links.map { linkInfo ->
                         {
                             SegmentedListItem(
