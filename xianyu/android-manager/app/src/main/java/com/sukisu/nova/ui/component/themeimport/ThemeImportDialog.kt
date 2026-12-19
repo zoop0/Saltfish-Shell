@@ -15,6 +15,7 @@ fun ThemeImportDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (ThemePackageOptions) -> Unit,
     forceMaterial: Boolean = true,
+    visualOnly: Boolean = false,
 ) {
     if (!show || theme == null) return
 
@@ -48,5 +49,6 @@ fun ThemeImportDialog(
         hasCustomColors = data.appearance?.colors != null,
         hasImageEffects = data.appearance?.image != null,
         hasBottomBarIcons = data.bottomBarIcons != null || theme.bottomBarIconPaths.isNotEmpty(),
+        visualOnly = visualOnly,
     )
 }
