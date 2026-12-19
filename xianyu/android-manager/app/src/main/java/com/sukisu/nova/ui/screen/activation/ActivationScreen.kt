@@ -158,6 +158,19 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    // Once the user grants Shizuku permission, bind automatically; no second tap is needed.
+    LaunchedEffect(binderReady, permissionGranted) {
+        if (binderReady && permissionGranted && serviceUid < 0 && !binding) {
+            binding = true
+            bindError = ""
+            runCatching { Shizuku.bindUserService(args, connection) }
+                .onFailure {
+                    binding = false
+                    bindError = it.message ?: "Shell 服务启动失败"
+                }
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             if (binding || serviceUid >= 0) {
