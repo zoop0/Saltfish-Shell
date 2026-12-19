@@ -135,11 +135,24 @@ object ThemeStoreDefaults {
      * The next built-in mirror to try when [baseUrl] cannot be reached, or null
      * when the URL is not a regional mirror or has nothing after it.
      */
-    fun fallbackBaseUrl(baseUrl: String): String? {
+    fun fallbackBaseUrl(
+        baseUrl: String,
+        allowConfiguredDefaultFallback: Boolean = false,
+    ): String? {
         val normalized = ThemeStoreRepository.normalizeBaseUrl(baseUrl) ?: return null
         val mirrors = regionalBaseUrls().mapNotNull { ThemeStoreRepository.normalizeBaseUrl(it) }
         val index = mirrors.indexOf(normalized)
-        return if (index < 0) null else mirrors.getOrNull(index + 1)
+        if (index >= 0) return mirrors.getOrNull(index + 1)
+
+        // A manually selected default endpoint may be outside the current
+        // region's mirror chain (for example, an international mirror selected
+        // while the device is using a mainland route). If that endpoint fails,
+        // let the default source recover through this device's regional chain.
+        // Extra user-added sources remain isolated and never silently change host.
+        if (!allowConfiguredDefaultFallback) return null
+        return preferredBaseUrl()
+            .let(ThemeStoreRepository::normalizeBaseUrl)
+            ?.takeIf { it != normalized }
     }
 
     /**
