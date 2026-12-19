@@ -7,9 +7,9 @@ plugins {
 
 extra["androidMinSdkVersion"] = 29
 extra["androidTargetSdkVersion"] = 36
-extra["androidCompileSdkVersion"] = 37
+extra["androidCompileSdkVersion"] = 36
 extra["androidCompileSdkVersionMinor"] = 0
-extra["androidBuildToolsVersion"] = "37.0.0" // Required by the current Compose and Miuix artifacts
+extra["androidBuildToolsVersion"] = "36.0.0" // Stable SDK available in CI; minSdk 29 keeps Android 10 support
 extra["androidCompileNdkVersion"] = libs.versions.ndk.get()
 extra["androidSourceCompatibility"] = JavaVersion.VERSION_21
 extra["androidTargetCompatibility"] = JavaVersion.VERSION_21
