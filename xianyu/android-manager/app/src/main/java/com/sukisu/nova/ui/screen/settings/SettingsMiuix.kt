@@ -277,6 +277,19 @@ fun SettingPagerMiuix(
                             },
                             onClick = actions.onOpenThemeStore
                         )
+                        ArrowPreference(
+                            title = "恢复杂鱼面具原版外观",
+                            summary = "清除主题覆盖，恢复出厂默认样式",
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.RestartAlt,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = null,
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            onClick = actions.onResetStoreTheme,
+                        )
 
                     }
 
