@@ -209,7 +209,6 @@ object AiThemeController : AiThemeService {
                 }
                 val enabled = text.toBooleanValue()
                 repo.enablePredictiveBack = enabled
-                KernelSUApplication.setEnableOnBackInvokedCallback(ksuApp.applicationInfo, enabled)
             }
 
             "swipe_dismiss" -> repo.enableSwipeDismiss = text.toBooleanValue()
