@@ -2,6 +2,7 @@ package com.sukisu.nova.ai.host
 
 import android.net.Uri
 import android.os.Build
+import android.annotation.TargetApi
 import com.sukisu.nova.ksuApp
 import com.sukisu.nova.ui.screen.susfs.util.SuSFSCommands
 import com.sukisu.nova.ui.screen.susfs.util.SuSFSConfig
@@ -201,10 +202,12 @@ object AiSusfsController {
 
             "add_app_paths" -> {
                 val pkg = requirePackage(packageName)
-                check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    "Adding app path rules requires Android 10 or later."
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    throw UnsupportedOperationException(
+                        "Adding app path rules requires Android 10 (API 29) or later."
+                    )
                 }
-                check(SuSFSManager.addAppPaths(ksuApp, pkg)) { "Failed to add paths for $pkg." }
+                check(addAppPathsApi29(pkg)) { "Failed to add paths for $pkg." }
                 "Added all path rules for $pkg." + autoStartNote()
             }
 
@@ -386,6 +389,10 @@ object AiSusfsController {
             )
         }
     }
+
+    @TargetApi(Build.VERSION_CODES.Q)
+    private fun addAppPathsApi29(packageName: String): Boolean =
+        SuSFSManager.addAppPaths(ksuApp, packageName)
 
     private fun ensureAvailable() {
         check(getSuSFSStatus().equals("true", ignoreCase = true)) {
