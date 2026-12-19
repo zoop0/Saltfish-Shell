@@ -16,7 +16,7 @@ import java.util.TimeZone
 object ThemeStoreDefaults {
     private const val INTERNATIONAL_BASE_URL = "https://theme.shirkneko.top/"
     private const val MAINLAND_PRIMARY_BASE_URL = "https://themes.neko.shirkneko.top:8443/"
-    
+
 
     /** Mirrors maintained by the SukiSU Nova theme-store service. */
     val BASE_URLS = listOf(
@@ -29,6 +29,7 @@ object ThemeStoreDefaults {
      */
     private val MAINLAND_BASE_URLS = listOf(
         MAINLAND_PRIMARY_BASE_URL,
+        INTERNATIONAL_BASE_URL,
     )
 
     /**
