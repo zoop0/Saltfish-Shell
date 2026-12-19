@@ -256,12 +256,12 @@ fun ActivationScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showPcToolPrompt = false },
             title = { Text("安装电脑版工具") },
-            text = { Text("此方式需要在电脑上安装咸鱼 Shell PC 助手，再通过 USB ADB 或已配对的无线 ADB 连接手机。") },
+            text = { Text("目前尚未发布正式安装包。请进入电脑版构建页面，下载与你电脑系统匹配的 XianyuShell-PC 构建产物后安装，再通过 USB ADB 或已配对的无线 ADB 连接手机。") },
             confirmButton = {
                 TextButton(onClick = {
                     showPcToolPrompt = false
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/zoop0/salted-shizuku/releases/latest")))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/zoop0/salted-shizuku/actions/workflows/desktop-build.yml")))
                     }.onFailure { bindError = it.message ?: "无法打开电脑版工具下载页" }
                 }) { Text("前往下载") }
             },
