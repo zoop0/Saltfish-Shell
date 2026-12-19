@@ -171,6 +171,11 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = false
+        // Burmese and Tagalog resources are intentionally partial translations.
+        // Android falls back to the default strings for keys not translated yet.
+        // Do not fail validation for those expected fallback entries; keep all other
+        // lint checks enabled.
+        disable += "MissingTranslation"
     }
 
     compileOptions {
