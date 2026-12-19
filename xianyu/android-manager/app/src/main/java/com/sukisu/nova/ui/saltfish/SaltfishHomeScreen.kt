@@ -137,8 +137,11 @@ fun SaltfishHomeScreen(
     runningDuration: String,
     isServiceRunning: Boolean,
     onServiceToggle: (Boolean) -> Unit,
-    onSearch: () -> Unit,
-    onAvatar: () -> Unit,
+    onOpenThemeStore: () -> Unit,
+    accountDisplayName: String? = null,
+    accountAvatarUrl: String? = null,
+    isAccountLoggedIn: Boolean = false,
+    onAccountClick: () -> Unit,
     onThemeSelected: (String) -> Unit,
     onBottomAction: () -> Unit,
     onTabSelected: (HomeTab) -> Unit,
@@ -185,24 +188,16 @@ fun SaltfishHomeScreen(
                             Text("Saltfish Shell", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = theme.textColor)
                             Text("Beta", fontSize = 11.sp, color = theme.mutedTextColor)
                         }
-                        Text("⌕", Modifier.clickable(onClick = onSearch).padding(10.dp), fontSize = 24.sp, color = theme.textColor)
-                        var themeMenuExpanded by remember { mutableStateOf(false) }
-                        Box {
-                            Text("●", Modifier.clickable {
-                                if (catalog?.themes.orEmpty().size > 1) themeMenuExpanded = true else onAvatar()
-                            }.padding(10.dp), fontSize = 21.sp, color = theme.primaryColor)
-                            DropdownMenu(expanded = themeMenuExpanded, onDismissRequest = { themeMenuExpanded = false }) {
-                                catalog?.themes.orEmpty().forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item.name) },
-                                        onClick = {
-                                            selectedThemeId = item.id
-                                            onThemeSelected(item.id)
-                                            themeMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
+                        Text("⌂", Modifier.clickable(onClick = onOpenThemeStore).padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 27.sp, color = theme.textColor)
+                        Column(
+                            Modifier.clickable(onClick = onAccountClick).padding(start = 4.dp, end = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            SaltfishAccountAvatar(
+                                imageUrl = accountAvatarUrl,
+                                loggedIn = isAccountLoggedIn,
+                                theme = theme
+                            )
                         }
                     }
                 }
@@ -333,6 +328,38 @@ private fun SaltfishTabBar(selected: HomeTab, theme: SaltfishTheme, onSelected: 
                     HomeTab.SETTINGS -> "⚙"
                 }, color = if (selected == tab) theme.primaryColor else theme.mutedTextColor) },
                 label = { Text(tab.title, color = if (selected == tab) theme.primaryColor else theme.mutedTextColor) }
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun SaltfishAccountAvatar(
+    imageUrl: String?,
+    loggedIn: Boolean,
+    theme: SaltfishTheme
+) {
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, imageUrl) {
+        value = withContext(Dispatchers.IO) {
+            imageUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?.let { url -> runCatching { URL(url).openStream().use { stream -> BitmapFactory.decodeStream(stream) } }.getOrNull() }
+        }
+    }
+    Box(
+        Modifier.size(36.dp)
+            .background(theme.cardBg, RoundedCornerShape(50))
+            .padding(2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), "账号头像", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Text(
+                if (loggedIn) (imageUrl?.takeIf { it.isNotBlank() }?.firstOrNull()?.uppercase() ?: "U") else "●",
+                color = theme.primaryColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
