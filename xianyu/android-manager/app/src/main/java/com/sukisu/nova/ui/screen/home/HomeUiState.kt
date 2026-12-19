@@ -29,6 +29,8 @@ data class HomeUiState(
     val requiresNewKernel: Boolean,
     val requiresNewManager: Boolean,
     val isRootAvailable: Boolean,
+    val isShellActive: Boolean = false,
+    val shellUid: Int? = null,
     val isSafeMode: Boolean,
     val isLateLoadMode: Boolean,
     val checkUpdateEnabled: Boolean,
