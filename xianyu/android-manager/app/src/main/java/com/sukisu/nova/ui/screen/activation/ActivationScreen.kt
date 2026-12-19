@@ -83,7 +83,6 @@ fun ActivationScreen(onBack: () -> Unit) {
     var computerExpanded by rememberSaveable { mutableStateOf(false) }
     var computerMethod by rememberSaveable { mutableStateOf("TERMINAL") }
     var showPcToolPrompt by rememberSaveable { mutableStateOf(false) }
-    var computerFlow by rememberSaveable { mutableStateOf(if (android.os.Build.VERSION.SDK_INT >= 30) "ANDROID11" else "LEGACY") }
     val activationPrefs = remember(context) { context.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE) }
     var wirelessPaired by remember { mutableStateOf(activationPrefs.getBoolean("wireless_paired", false)) }
     var serviceUid by remember { mutableIntStateOf(-1) }
@@ -325,7 +324,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(insets)
-                .verticalScroll(rememberScrollState())
+                .then(if (showActivationDetails) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -561,32 +560,3 @@ private fun ActivationSubChoice(title: String, selected: Boolean, onClick: () ->
     }
 }
 
-@Composable
-private fun ModeCard(
-    selected: Boolean,
-    title: String,
-    subtitle: String,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            icon()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
