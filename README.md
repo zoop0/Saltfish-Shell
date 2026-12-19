@@ -1,50 +1,52 @@
-# Saltfish Shell (SFShll)
-基于 Shizuku 底层服务重构的全新 UI 定制分支：保留原版稳定的系统 API 代理能力，将管理器改造为类面具（Magisk / KSU）式分区导航，授权一目了然，并内置主题美化商店与应用自动扫描过滤。
+# Saltfish Shell
 
----
+**Saltfish Shell** is an independent Android shell-management application. Its Android implementation is being rebuilt around its own wireless ADB pairing client, authenticated ADB transport, and shell session. It is not a Shizuku fork or a Shizuku-compatible manager.
 
-## 一、项目简介
-Saltfish Shell 是 Shizuku 的独立衍生分支。
-它不是简单替换图标或文案，而是在完整继承 Shizuku 原生服务框架、通信机制与权限模型的基础上，对管理器界面、授权流程、外观美化和信息展示进行了重新设计。
+## Project scope
 
-- 底层不变：服务本体、对外接口与通信协议和上游 Shizuku 保持一致，所有适配 Shizuku 的第三方应用均可正常接入。
-- 界面重做：借鉴面具类管理器的分区思路，功能拆分为底部导航板块，告别原版单页面堆叠。
-- 授权重构：以应用为单位集中管理授权，自动扫描潜在需要Shell权限的应用，自动剔除当前环境不可用应用。
-- 主题商店：接入杂鱼面具公开美化商店，支持自制、上传、下载分享主题，自由自定义界面样式。
-- 本项目**不提供Root权限**，仅提供Shizuku/Shell层级接口调用能力。
+- Android is the active development target.
+- The PC application is intentionally frozen and is not modified in this phase.
+- Android and PC will ultimately live in separate repositories.
+- The Android application must not depend on Shizuku Manager, Shizuku Provider, Shizuku Binder authorization, or Shizuku API artifacts.
 
-## 二、原版与本分支对比
-| 项目 | 原版 Shizuku | Saltfish Shell |
-| ---- | ------------ | -------------- |
-| 底层服务 | 原生Shizuku服务 | 完全沿用，无改动 |
-| 页面结构 | 单页面布局 | 分区导航布局，分为主页、Shell权限、状态、设置 |
-| 授权管理 | 弹窗被动授权 | 集中列表管理，分组展示授权状态 |
-| 应用识别 | 被动等待应用请求 | 自动扫描潜在需要Shell权限的应用 |
-| 应用过滤 | 无自动过滤 | 自动剔除当前环境不可使用的应用 |
-| 界面美化 | 固定样式 | 内置主题商店，支持自定义、分享主题 |
+## Activation and shell
 
-## 三、功能板块
-- 主页：服务状态、运行信息、快捷启停
-- Shell权限：授权管理中心，分组展示已授权/未授权/拒绝/不可用应用
-- 状态：连接记录、运行日志
-- 设置：主题切换、基础偏好
+The activation UI has one user-facing method: **Wireless debugging**. The flow must discover the Android wireless-debugging pairing and connection services, accept the pairing code shown by Android, complete the platform-supported pairing handshake, authenticate an ADB transport, and open a real shell session.
 
-## 四、使用说明
-1. 安装 Saltfish Shell
-2. 开启开发者选项，使用无线调试或ADB启动服务
-3. 进入Shell权限页面，等待自动扫描应用
-4. 按需给应用手动授权，不会自动授权
-5. 前往主题商店挑选或制作美化主题
+The app must never fake pairing, authorization, Binder readiness, or shell identity. Android system confirmation and pairing-code entry remain user-controlled. A successful activation is recorded only after a real shell command (including `id`) verifies the resulting identity. ADB shell normally runs as UID 2000; this is not root (UID 0).
 
-## 五、下载
-最新版本下载地址：<!-- 在此填写下载网址 -->
+## Android product requirements
 
-## 六、注意事项
-- 底层完全兼容原版Shizuku，所有支持Shizuku的软件均可使用
-- 仅修改管理器UI与授权展示逻辑，不改动底层服务
-- 谨慎授权陌生应用，避免风险
-- 主题仅修改界面外观，不影响底层功能
+- Keep the activation-method selection page and the dedicated, vertically ordered, live wireless-activation progress page.
+- Keep the requested home layout, bottom navigation (Home, Shell permissions, Status/terminal monitor, Settings), theme store, and both Material and Miuix presentation modes.
+- Before real shell activation, Shell permissions stays disabled and the terminal is read-only with an activation prompt.
+- After activation, terminal commands run through the authenticated ADB shell and show actual stdout, stderr, and exit status.
+- Theme-store content must be fetched from configured sources; placeholder/fake catalog entries are not acceptable.
+- Themes may override the app icon and localized app name without changing layout or behavior.
+- The default launcher icon is the user's supplied red-haired cat-ear character on a white background. The colorful “Saltfish Shell” logo is a theme-provided replacement only, never the default icon.
+- Supported UI languages: English (US), Simplified Chinese, and Traditional Chinese.
 
-## 七、免责声明
-本项目仅用于个人学习研究，禁止用于违规用途，使用风险由使用者自行承担。
-遵循上游Shizuku开源协议。
+## Wireless activation flow
+
+1. Start the wireless ADB activation workflow.
+2. Discover and validate the pairing endpoint.
+3. Check existing pairing credentials.
+4. If pairing is required, ask the user to enter the pairing code displayed by Android's native wireless-debugging screen.
+5. Complete the authenticated pairing handshake and persist credentials securely.
+6. Discover the separate ADB TLS connection endpoint and authenticate the transport.
+7. Start the shell session and run an identity check.
+8. Re-run the validation sequence before reporting activation success.
+
+Pairing and connection endpoints are distinct services and must be discovered independently. The app must not attempt to bypass Android's pairing confirmation or read the system pairing code.
+
+## Repository rules
+
+- This repository is the standalone Saltfish Shell project.
+- Do not modify the frozen PC project during the Android phase.
+- Do not add Shizuku API, Provider, Manager, Binder, or UserService dependencies.
+- Do not claim a feature is complete until it is implemented and verified on a real build/device.
+- Keep upstream notices and licenses for any code whose license permits reuse; independently implement components where reuse is not permitted or appropriate.
+
+## Build status
+
+The repository is a migration baseline. Independent ADB pairing, shell transport, activation UI replacement, dependency cleanup, and APK verification are still work items. A successful repository import is not a successful application build.
