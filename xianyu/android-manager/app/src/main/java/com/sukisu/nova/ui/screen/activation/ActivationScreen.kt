@@ -66,6 +66,7 @@ private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 private const val SHIZUKU_PERMISSION_REQUEST = 7401
 private const val ADB_START_COMMAND =
     "adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh"
+private const val ROOT_START_SCRIPT = "/data/adb/shizuku/start.sh"
 
 private enum class ActivationMode { WIRELESS, COMPUTER, ROOT }
 
@@ -74,6 +75,10 @@ private enum class ActivationMode { WIRELESS, COMPUTER, ROOT }
 fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var mode by rememberSaveable { mutableStateOf(ActivationMode.WIRELESS.name) }
+    var wirelessFlow by rememberSaveable { mutableStateOf("QUICK") }
+    var computerFlow by rememberSaveable { mutableStateOf(if (android.os.Build.VERSION.SDK_INT >= 30) "ANDROID11" else "LEGACY") }
+    val activationPrefs = remember(context) { context.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE) }
+    var wirelessPaired by remember { mutableStateOf(activationPrefs.getBoolean("wireless_paired", false)) }
     var serviceUid by remember { mutableIntStateOf(-1) }
     var binderReady by remember { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(false) }
@@ -98,6 +103,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                 runCatching {
                     val uid = ICommandService.Stub.asInterface(binder).shellUid
                     serviceUid = uid
+                    if (uid == 2000 && mode == ActivationMode.WIRELESS.name) {
+                        activationPrefs.edit().putBoolean("wireless_paired", true).apply()
+                        wirelessPaired = true
+                    }
                     bindError = if (uid == 0 || uid == 2000) "" else "服务身份不符合要求：UID $uid"
                 }.onFailure {
                     serviceUid = -1
@@ -228,9 +237,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                             serviceUid == 0 -> "已连接 Root 身份（UID 0）"
                             serviceUid == 2000 -> "已连接 ADB Shell 身份（UID 2000）"
                             binding -> "正在连接 Shell 服务……"
-                            binderReady && permissionGranted -> "服务已就绪，点击启动以连接 Shell。"
-                            binderReady -> "已检测到 Shizuku，请授予本应用权限。"
-                            else -> "选择一种激活方式。启动后会验证服务 UID，并请求本应用授权。"
+                            binderReady && permissionGranted -> "Shizuku 已运行，正在连接咸鱼 Shell 服务。"
+                            binderReady -> "已检测到 Shizuku，正在申请本应用授权。"
+                            else -> "选择一种激活方式。连接成功后会自动检测服务并申请授权。"
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -245,9 +254,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                 selected = selectedMode == ActivationMode.WIRELESS,
                 title = "无线调试",
                 subtitle = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    "Android 11 及以上，无需连接电脑"
+                    "Android 11 及以上 · 手机直接启动，无需电脑"
                 } else {
-                    "当前 Android 版本不支持无线调试激活"
+                    "当前系统不支持无线调试启动，请使用电脑或 Root"
                 },
                 icon = { Icon(Icons.Default.Router, contentDescription = null) },
                 onClick = { mode = ActivationMode.WIRELESS.name },
@@ -256,7 +265,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 selected = selectedMode == ActivationMode.COMPUTER,
                 title = "连接电脑",
                 subtitle = if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    "Android 11 及以上可用无线 ADB 或 USB"
+                    "Android 11 及以上支持 USB ADB / 无线 ADB"
                 } else {
                     "Android 10 及以下使用 USB ADB"
                 },
@@ -266,7 +275,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             ModeCard(
                 selected = selectedMode == ActivationMode.ROOT,
                 title = "Root 启动",
-                subtitle = "设备已取得 Root 权限时使用",
+                subtitle = "设备已经 Root 时，无需配对或连接电脑",
                 icon = { Icon(Icons.Default.Security, contentDescription = null) },
                 onClick = { mode = ActivationMode.ROOT.name },
             )
@@ -274,62 +283,143 @@ fun ActivationScreen(onBack: () -> Unit) {
             when (selectedMode) {
                 ActivationMode.WIRELESS -> {
                     Text("无线调试启动", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "首次使用需要在 Shizuku 中完成一次配对。配对记录保留后，后续无需重复配对；设备重启后仍需重新启动服务。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = { requestOrBind() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("已配对快捷启动 / 连接") }
-                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("首次配对：打开 Shizuku")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                    if (android.os.Build.VERSION.SDK_INT < 30) {
+                        Text(
+                            "Android 10 及以下没有系统无线调试配对服务，请改用“连接电脑”或“Root 启动”。",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        ModeCard(
+                            selected = wirelessFlow == "QUICK",
+                            title = "免重复配对快捷启动",
+                            subtitle = if (wirelessPaired) {
+                                "已记录此设备曾通过无线调试连接；重启后无需再次输入配对码"
+                            } else {
+                                "首次配对后会保存授权；之后启动服务无需重复配对"
+                            },
+                            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
+                            onClick = { wirelessFlow = "QUICK" },
+                        )
+                        ModeCard(
+                            selected = wirelessFlow == "FIRST",
+                            title = "普通无线调试（首次配对）",
+                            subtitle = "第一次使用时进入 Shizuku 配对，输入系统显示的六位配对码",
+                            icon = { Icon(Icons.Default.Router, contentDescription = null) },
+                            onClick = { wirelessFlow = "FIRST" },
+                        )
+                        if (wirelessFlow == "QUICK") {
+                            Text(
+                                if (wirelessPaired) {
+                                    "配对记录由 Shizuku 和 Android 系统保存。点下面按钮打开 Shizuku，直接点它的“Start”即可；本页面会自动检测服务、申请权限并连接，不会再次要求配对码。"
+                                } else {
+                                    "这是首次使用时也可选择的入口。完成一次配对后，后续重启只需在 Shizuku 中点“Start”，不必重新输入配对码。"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = {
+                                    if (binderReady) requestOrBind() else openShizuku()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(if (binderReady) "检测服务并启动 Shell" else "打开 Shizuku 快捷启动") }
+                        } else {
+                            Text(
+                                "操作步骤：打开 Shizuku → 点“Pairing” → 打开系统“无线调试”中的“使用配对码配对设备” → 输入 Shizuku 通知中的配对码 → 返回 Shizuku 点“Start”。配对成功后，后续无需再次配对。",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
+                                Text("打开 Shizuku，开始首次配对")
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("打开系统开发者 / 无线调试设置") }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                                }.onFailure {
+                                    bindError = it.message ?: "无法打开开发者选项"
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("打开系统开发者选项 / 无线调试") }
+                    }
                 }
 
                 ActivationMode.COMPUTER -> {
-                    Text("通过电脑启动", style = MaterialTheme.typography.titleMedium)
-                    if (android.os.Build.VERSION.SDK_INT >= 30) {
-                        Text("Android 11 及以上：手机与电脑可通过 USB ADB 或同一局域网的无线 ADB 连接。")
+                    Text("电脑激活", style = MaterialTheme.typography.titleMedium)
+                    ModeCard(
+                        selected = computerFlow == "ANDROID11",
+                        title = "Android 11 及以上",
+                        subtitle = "电脑可通过 USB ADB 或已配对的无线 ADB 连接",
+                        icon = { Icon(Icons.Default.Computer, contentDescription = null) },
+                        onClick = { computerFlow = "ANDROID11" },
+                    )
+                    ModeCard(
+                        selected = computerFlow == "LEGACY",
+                        title = "Android 10 及以下专用",
+                        subtitle = "使用 USB 数据线连接电脑，不依赖手机无线调试",
+                        icon = { Icon(Icons.Default.Computer, contentDescription = null) },
+                        onClick = { computerFlow = "LEGACY" },
+                    )
+                    val supportedChoice = if (computerFlow == "ANDROID11") {
+                        android.os.Build.VERSION.SDK_INT >= 30
                     } else {
-                        Text("Android 10 及以下：请使用 USB 数据线连接电脑，并在手机上允许 USB 调试授权。")
+                        android.os.Build.VERSION.SDK_INT < 30
                     }
-                    Text("在电脑终端执行以下命令：", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
-                        Text(ADB_START_COMMAND, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    if (!supportedChoice) {
+                        Text(
+                            if (computerFlow == "ANDROID11") {
+                                "当前设备低于 Android 11。请切换到 Android 10 及以下专用方式。"
+                            } else {
+                                "当前设备为 Android 11 或更高版本。请切换到 Android 11 及以上方式。"
+                            },
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text(
+                            if (computerFlow == "ANDROID11") {
+                                "在电脑上打开“咸鱼 Shell PC 助手”，连接本机（USB ADB 或无线 ADB），选择设备后点击“Android 11+ 一键激活”。"
+                            } else {
+                                "用 USB 数据线连接电脑，打开“咸鱼 Shell PC 助手”，允许手机上的 USB 调试授权，刷新设备列表并选择本机，然后点击“Android 10 及以下激活”。"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text("电脑端也可执行以下 Shizuku 官方启动命令：", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Text(
+                                ADB_START_COMMAND,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ADB 启动命令", ADB_START_COMMAND))
+                                Toast.makeText(context, "ADB 启动命令已复制", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("复制电脑激活命令") }
                     }
-                    OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("检查 / 安装 Shizuku 配套服务")
-                    }
-                    Button(
+                    Text(
+                        "电脑启动成功后，本页面会自动检测 Shizuku。检测到服务后会申请本应用权限并连接，无需反复点击配对。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
                         onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ADB 启动命令", ADB_START_COMMAND))
-                            Toast.makeText(context, "ADB 命令已复制", Toast.LENGTH_SHORT).show()
+                            refreshStatus()
+                            requestOrBind()
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("复制电脑启动命令") }
-                    OutlinedButton(
-                        onClick = { refreshStatus(); requestOrBind() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("连接完成，检查并启动") }
+                    ) { Text("电脑已连接，立即检测并启动") }
                 }
 
                 ActivationMode.ROOT -> {
                     Text("Root 启动", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "设备需要已经 Root，并且已安装、至少打开过一次 Shizuku。程序会检查 Root UID，再调用 Shizuku 官方启动脚本；启动后自动申请本应用权限并连接。",
+                        "设备必须已经 Root，并且已安装、至少初始化过一次 Shizuku。程序会验证 Root UID，再执行 Shizuku 的 Root 启动脚本。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
@@ -344,12 +434,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         if (uid != "0") {
                                             "当前 Shell UID=$uid，不是 Root。请确认设备已 Root 并授予本应用 Root 权限。"
                                         } else {
-                                            val script = "/sdcard/Android/data/moe.shizuku.privileged.api/start.sh"
-                                            val exists = ShellUtils.fastCmd(shell, "[ -f $script ] && echo yes || echo no").trim()
+                                            val exists = ShellUtils.fastCmd(shell, "[ -f $ROOT_START_SCRIPT ] && echo yes || echo no").trim()
                                             if (exists != "yes") {
-                                                "没有找到 Shizuku 启动脚本。请先安装并打开 Shizuku 一次，再返回重试。"
+                                                "没有找到 Shizuku Root 启动脚本 $ROOT_START_SCRIPT。请先安装并打开 Shizuku 一次，再返回重试。"
                                             } else {
-                                                ShellUtils.fastCmd(shell, "sh $script 2>&1").ifBlank { "启动命令已执行，请等待服务连接。" }
+                                                ShellUtils.fastCmd(shell, "sh $ROOT_START_SCRIPT 2>&1").ifBlank {
+                                                    "Root 启动命令已执行，正在等待服务连接。"
+                                                }
                                             }
                                         }
                                     }.getOrElse { "Root 启动失败：${it.message ?: it.javaClass.simpleName}" }
@@ -368,9 +459,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                     OutlinedButton(onClick = { openShizuku() }, modifier = Modifier.fillMaxWidth()) {
                         Text("打开 Shizuku（安装或初始化启动脚本）")
                     }
-                    OutlinedButton(onClick = { refreshStatus(); requestOrBind() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("服务已启动，连接 Shell")
-                    }
+                    OutlinedButton(
+                        onClick = { refreshStatus(); requestOrBind() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("服务已启动，连接 Shell") }
                 }
             }
 
