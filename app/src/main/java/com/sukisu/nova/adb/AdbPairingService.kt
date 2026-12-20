@@ -99,6 +99,8 @@ class AdbPairingService : Service() {
             ACTION_START -> {
                 try {
                     AdbSessionManager.close()
+                    mdns?.stop()
+                    mdns = null
                     connectMdns?.stop()
                     connectMdns = null
                     getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
