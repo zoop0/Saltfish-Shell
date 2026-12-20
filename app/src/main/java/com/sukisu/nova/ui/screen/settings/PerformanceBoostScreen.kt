@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.settings
 
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,9 +41,18 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var enabled by remember {
-        mutableStateOf(context.getSharedPreferences("saltfish_performance", 0).getBoolean("enabled", false))
+    val performancePrefs = remember { context.getSharedPreferences("saltfish_performance", 0) }
+    val currentBootCount = remember {
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
     }
+    val storedBootCount = performancePrefs.getInt("boot_count", -1)
+    val storedEnabled = performancePrefs.getBoolean("enabled", false)
+    val initialEnabled = storedEnabled &&
+        ((currentBootCount < 0 && storedBootCount < 0) || storedBootCount == currentBootCount)
+    if (storedEnabled && !initialEnabled) {
+        performancePrefs.edit().putBoolean("enabled", false).apply()
+    }
+    var enabled by remember { mutableStateOf(initialEnabled) }
 
     fun apply(enabledNow: Boolean) {
         scope.launch {
@@ -50,8 +60,10 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
             val result = runCatching { PerformanceModeManager.setEnabled(enabledNow) }
             if (result.isSuccess) {
                 enabled = enabledNow
-                context.getSharedPreferences("saltfish_performance", 0)
-                    .edit().putBoolean("enabled", enabledNow).apply()
+                performancePrefs.edit()
+                    .putBoolean("enabled", enabledNow)
+                    .putInt("boot_count", currentBootCount)
+                    .apply()
                 Toast.makeText(
                     context,
                     context.getString(if (enabledNow) R.string.performance_enabled else R.string.performance_disabled),
@@ -124,7 +136,8 @@ private object PerformanceModeManager {
         val command = "cmd power set-fixed-performance-mode-enabled " + if (enabled) "true" else "false"
         val output = ShellCommandExecutor.execute(command)
         check(!output.contains("unknown command", ignoreCase = true) &&
-            !output.contains("error:", ignoreCase = true)) {
+            !output.contains("error:", ignoreCase = true) &&
+            !output.contains("permission denial", ignoreCase = true)) {
             output.ifBlank { "Power service rejected the performance mode request" }
         }
     }
