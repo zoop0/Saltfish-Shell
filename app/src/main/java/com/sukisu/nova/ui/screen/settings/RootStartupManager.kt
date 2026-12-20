@@ -42,23 +42,23 @@ object RootStartupManager {
         createRootShell().use { shell ->
             val identity = shell.newJob().add("id -u").exec()
             check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-                "Root permission was not granted or temporary Root has expired"
+                context.getString(R.string.settings_root_autostart_root_required)
             }
 
             val uid = Process.myUid()
             val daemonPath = getKsuDaemonPath()
             val managerProbe = shell.newJob().add("${daemonPath.shellQuote()} module list").exec()
             check(managerProbe.isSuccess) {
-                "The active Root manager does not expose the KernelSU-compatible module service; boot startup was not changed"
+                context.getString(R.string.settings_root_autostart_manager_unsupported)
             }
             val temporaryStatusResult = shell.newJob()
                 .add("${daemonPath.shellQuote()} temporary-root status $uid").exec()
             check(temporaryStatusResult.isSuccess) {
-                "Unable to identify the current temporary Root mode; update the Root manager before enabling boot startup"
+                context.getString(R.string.settings_root_autostart_status_unavailable)
             }
             val temporaryStatus = temporaryStatusResult.out.lastOrNull()?.trim().orEmpty()
             check(temporaryStatus.isNotBlank() && temporaryStatus != "unknown") {
-                "The Root manager returned an unknown temporary Root state; boot startup was not changed"
+                context.getString(R.string.settings_root_autostart_status_unknown)
             }
             val temporaryRoot = temporaryStatus == "timed" || temporaryStatus == "boot"
             check(!enabled || temporaryStatus != "timed") {
@@ -88,7 +88,7 @@ object RootStartupManager {
                 val result = shell.newJob().add(command).exec()
                 check(result.isSuccess) {
                     result.err.joinToString("\n").ifBlank {
-                        "Startup script failed (exit code ${result.code}, temporary-root status: $temporaryStatus)"
+                        context.getString(R.string.settings_root_autostart_script_failed, result.code)
                     }
                 }
 
@@ -99,7 +99,7 @@ object RootStartupManager {
                 }
                 val verify = shell.newJob().add(verifyCommand).exec()
                 check(verify.isSuccess) {
-                    if (enabled) "Boot startup verification failed" else "Boot startup cleanup verification failed"
+                    context.getString(if (enabled) R.string.settings_root_autostart_verify_failed else R.string.settings_root_autostart_cleanup_failed)
                 }
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .edit().putBoolean(KEY_ENABLED, enabled).apply()
