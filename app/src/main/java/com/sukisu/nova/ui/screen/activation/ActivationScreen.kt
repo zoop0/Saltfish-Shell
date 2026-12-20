@@ -93,7 +93,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         }.getOrDefault(-1)
         return prefs.getBoolean("activated", false) &&
             started > 0L && started <= SystemClock.elapsedRealtime() &&
-            ((currentBoot < 0 && savedBoot < 0) || savedBoot == currentBoot)
+            (currentBoot < 0 || savedBoot < 0 || savedBoot == currentBoot)
     }
     var status by remember {
         mutableStateOf(
