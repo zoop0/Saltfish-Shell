@@ -13,6 +13,12 @@ class DynamicIslandBootReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("saltfish_dynamic_island", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("enabled", false) || !prefs.getBoolean("persistent", false)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) return
+        // A reboot ends any in-flight pairing session. Do not restore a stale
+        // "connected" or "success" capsule as if the old ADB session still existed.
+        context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE).edit()
+            .putString("state", "idle")
+            .remove("found_port")
+            .apply()
         runCatching {
             context.startService(Intent(context, DynamicIslandOverlayService::class.java))
         }.onFailure {
