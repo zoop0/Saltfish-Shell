@@ -88,24 +88,24 @@ fun SettingPager(
                     stringResource(R.string.settings_root_autostart_desc),
                     Icons.Rounded.PowerSettingsNew,
                     enabled = false,
-                    onClick = { Toast.makeText(context, stringResource(R.string.settings_root_autostart_unavailable), Toast.LENGTH_SHORT).show() },
+                    onClick = { Toast.makeText(context, context.getString(R.string.settings_root_autostart_unavailable), Toast.LENGTH_SHORT).show() },
                 )
                 SettingsAction(
                     stringResource(R.string.settings_su_downgrade),
                     stringResource(R.string.settings_su_downgrade_desc),
                     Icons.Rounded.PowerSettingsNew,
                     enabled = false,
-                    onClick = { Toast.makeText(context, stringResource(R.string.settings_su_downgrade_unavailable), Toast.LENGTH_SHORT).show() },
+                    onClick = { Toast.makeText(context, context.getString(R.string.settings_su_downgrade_unavailable), Toast.LENGTH_SHORT).show() },
                 )
             }
 
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
-                    onClick = { Toast.makeText(context, stringResource(R.string.settings_shell_activate_first), Toast.LENGTH_SHORT).show() })
+                    onClick = { Toast.makeText(context, context.getString(R.string.settings_shell_activate_first), Toast.LENGTH_SHORT).show() })
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Tool) })
                 SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { Toast.makeText(context, stringResource(R.string.settings_battery_unavailable), Toast.LENGTH_SHORT).show() })
+                    onClick = { Toast.makeText(context, context.getString(R.string.settings_battery_unavailable), Toast.LENGTH_SHORT).show() })
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {
