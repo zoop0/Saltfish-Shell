@@ -1910,4 +1910,6 @@
     <string name="donation_generate_qr">生成微信支付二维码</string>
     <string name="donation_payment_not_configured">微信支付商户 API 尚未接入，目前无法生成真实收款二维码；不会发起任何付款。</string>
     <string name="donation_footer">你的每一份支持，都会成为我们持续更新的动力，让 Saltfish Shell 变得更好。</string>
+    <string name="donation_disclaimer_title">赞赏须知</string>
+    <string name="donation_disclaimer">赞赏完全自愿，并非购买商品或服务。付款前请仔细核对收款方和金额。赞赏完成后原则上不予退款，但法律法规或微信支付规则另有要求的除外。如发生误付或付款争议，请联系我们并通过微信官方渠道处理；请勿提交虚假或误导性举报。</string>
 </resources>
