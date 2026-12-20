@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Language
@@ -110,7 +109,7 @@ fun SettingPager(
             SettingsSection("外观与主题") {
                 SettingsAction("主题商店", "浏览、下载并应用主题", Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ThemeStore()) })
-                SettingsAction("自定义商店", "自定义配色、玻璃质感、仿 iOS 与仿小米风格", Icons.Rounded.Brush,
+                SettingsAction("自定义商店", "自定义配色、玻璃质感、仿 iOS 与仿小米风格", Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ColorPalette()) })
                 SettingsAction("自定义主题", "进入主题编辑页面；可设置背景图片与主题外观", Icons.Rounded.Brush,
                     onClick = { navigator.push(Route.AdaptiveThemeBuilder) })
