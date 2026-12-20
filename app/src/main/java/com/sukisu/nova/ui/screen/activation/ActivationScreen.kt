@@ -32,11 +32,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,12 +81,26 @@ fun ActivationScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(context.getString(R.string.activation_not_activated)) }
     var isConnecting by remember { mutableStateOf(false) }
     val islandPrefs = remember { context.getSharedPreferences("saltfish_dynamic_island", 0) }
+    val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
+    var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
+    var pairingPort by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1)) }
+    var pairingCode by remember { mutableStateOf("") }
+    DisposableEffect(pairingPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "state") pairingState = prefs.getString("state", "idle") ?: "idle"
+            if (key == "found_port") pairingPort = prefs.getInt("found_port", -1)
+        }
+        pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var islandEnabled by remember { mutableStateOf(islandPrefs.getBoolean("enabled", false)) }
     var islandPosition by remember { mutableStateOf(islandPrefs.getString("position", "top") ?: "top") }
     var islandPersistent by remember { mutableStateOf(islandPrefs.getBoolean("persistent", false)) }
     var islandLength by remember { mutableStateOf(islandPrefs.getFloat("length", 0.78f)) }
     var islandSize by remember { mutableStateOf(islandPrefs.getFloat("size", 1f)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
+        pairingPort = pairingPrefs.getInt("found_port", -1)
         islandEnabled = islandPrefs.getBoolean("enabled", false)
         islandPosition = islandPrefs.getString("position", "top") ?: "top"
         islandPersistent = islandPrefs.getBoolean("persistent", false)
@@ -122,7 +138,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting)) {
-                IslandStatusCapsule(islandLength, islandSize, status)
+                IslandStatusCapsule(islandLength, islandSize, if (pairingState != "idle") pairingState else status)
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -226,6 +242,28 @@ fun ActivationScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
+                        if (pairingState == "found" && pairingPort > 0) {
+                            Text(stringResource(R.string.pairing_island_found), fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            OutlinedTextField(
+                                value = pairingCode,
+                                onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.pairing_input_hint)) },
+                            )
+                            Button(
+                                onClick = {
+                                    if (pairingCode.length == 6) {
+                                        ContextCompat.startForegroundService(context,
+                                            AdbPairingService.replyIntent(context, pairingPort, pairingCode))
+                                        pairingState = "working"
+                                    }
+                                },
+                                enabled = pairingCode.length == 6,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(stringResource(R.string.pairing_enter_code)) }
+                        }
                     }
                 }
             } else {
@@ -289,7 +327,13 @@ private fun IslandStatusCapsule(length: Float, size: Float, status: String) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
         ) {
             Text(
-                text = status,
+                text = when (status) {
+                    "searching" -> "正在检测配对码"
+                    "found" -> "已发现配对服务 · 等待输入配对码"
+                    "working" -> "正在验证配对码"
+                    "success" -> "配对成功"
+                    else -> status
+                },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = (14 * size).dp, vertical = (8 * size).dp),
                 color = MaterialTheme.colorScheme.inverseOnSurface,
                 style = MaterialTheme.typography.labelMedium,
