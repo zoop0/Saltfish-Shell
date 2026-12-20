@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,6 +62,7 @@ import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import android.os.SystemClock
 import android.provider.Settings
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomePager(
@@ -91,7 +93,7 @@ fun HomePager(
     }
     val homeViewModel = viewModel<HomeViewModel>()
     val homeLoadState by homeViewModel.uiState.collectAsState()
-    val authorizedCount = homeLoadState.content?.superuserCount
+    val authorizedCount = homeLoadState.content?.superuserCount ?: 0
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
@@ -126,12 +128,24 @@ fun HomePager(
         activationPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val runtimeText = if (!activationValid) stringResource(R.string.home_shell_not_activated) else {
-        val elapsedSeconds = (SystemClock.elapsedRealtime() - activationStarted) / 1000L
+    var elapsedRealtimeNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(activationValid, activationStarted) {
+        if (!activationValid) {
+            elapsedRealtimeNow = SystemClock.elapsedRealtime()
+        } else {
+            while (true) {
+                elapsedRealtimeNow = SystemClock.elapsedRealtime()
+                delay(1_000)
+            }
+        }
+    }
+    val runtimeText = if (!activationValid) stringResource(R.string.home_runtime_zero) else {
+        val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
         val minutes = (elapsedSeconds % 3600L) / 60L
-        if (days > 0) stringResource(R.string.home_runtime_days, days, hours) else if (hours > 0) stringResource(R.string.home_runtime_hours, hours, minutes) else stringResource(R.string.home_runtime_minutes, minutes)
+        val seconds = elapsedSeconds % 60L
+        stringResource(R.string.home_runtime_elapsed, days, hours, minutes, seconds)
     }
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
