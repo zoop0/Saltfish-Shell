@@ -1904,4 +1904,5 @@
     <string name="pairing_island_ready">Saltfish Shell · Ready</string>
     <string name="pairing_discovery_failed">Wireless debugging discovery failed. Check that Wireless debugging is enabled and retry.</string>
     <string name="island_permission_overlay">Display over other apps permission</string>
+    <string name="pairing_local_network_required">Local network access permission is required to discover the ADB pairing service.</string>
 </resources>
