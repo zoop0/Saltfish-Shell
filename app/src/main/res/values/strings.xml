@@ -1911,6 +1911,7 @@
     <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code shown by Android in the Dynamic Island or the input field in this notification.</string>
     <string name="pairing_input_hint">Pairing code</string>
     <string name="pairing_enter_code">Enter pairing code</string>
+    <string name="pairing_submit_code">Submit pairing code</string>
     <string name="pairing_working_title">Pairing with Android</string>
     <string name="pairing_working_text">Verifying the pairing code and exchanging ADB keys…</string>
     <string name="pairing_result_title">Saltfish Shell pairing</string>
