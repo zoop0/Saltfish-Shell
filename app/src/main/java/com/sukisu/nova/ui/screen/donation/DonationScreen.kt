@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -59,10 +61,16 @@ import kotlinx.coroutines.launch
 fun DonationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val agreementPrefs = remember { context.getSharedPreferences("saltfish_donation", 0) }
+    val agreementVersion = 1
+    var agreed by remember {
+        mutableStateOf(agreementPrefs.getInt("agreement_version", 0) == agreementVersion)
+    }
     var qrBytes by remember { mutableStateOf<ByteArray?>(null) }
     var qrFailed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(agreed) {
+        if (!agreed) return@LaunchedEffect
         runCatching { DonationQrAsset.load(context) }
             .onSuccess { bytes ->
                 if (DonationQrAsset.isValidImage(bytes)) qrBytes = bytes else qrFailed = true
@@ -114,6 +122,26 @@ fun DonationScreen(onBack: () -> Unit) {
         qrBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
     }
 
+    if (!agreed) {
+        AlertDialog(
+            onDismissRequest = onBack,
+            title = { Text(stringResource(R.string.donation_disclaimer_title)) },
+            text = { Text(stringResource(R.string.donation_disclaimer)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    agreementPrefs.edit()
+                        .putInt("agreement_version", agreementVersion)
+                        .putLong("agreement_accepted_at", System.currentTimeMillis())
+                        .apply()
+                    agreed = true
+                }) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -122,7 +150,7 @@ fun DonationScreen(onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        Column(
+        if (agreed) Column(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
