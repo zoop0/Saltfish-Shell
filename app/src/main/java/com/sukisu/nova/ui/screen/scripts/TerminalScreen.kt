@@ -63,7 +63,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         command = diagnostic
         pendingCommand = diagnostic
         running = true
-        output = "$ $diagnostic\n"
+        output = "$ $diagnostic\nAndroid ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n"
         val result = runCatching { ShellCommandExecutor.execute(diagnostic) }
         if (result.isSuccess) {
             val details = result.getOrNull().orEmpty()
