@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.MainActivity
+import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.R
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
@@ -94,8 +95,13 @@ fun ActivationScreen(onBack: () -> Unit) {
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) postPairingNotification(context)
-        openSelectedDebugSettings(context, selected)
+        if (granted) {
+            startPairingService(context)
+            openSelectedDebugSettings(context, selected)
+        } else {
+            isConnecting = false
+            status = context.getString(R.string.pairing_notification_permission_required)
+        }
     }
 
     Scaffold(
@@ -137,12 +143,24 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
-                                if (selected == ActivationMethod.WIRELESS && Build.VERSION.SDK_INT >= 33 &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                if (selected == ActivationMethod.WIRELESS) {
+                                    val notifications = context.getSystemService(android.app.NotificationManager::class.java)
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else if (notifications?.areNotificationsEnabled() != true) {
+                                        isConnecting = false
+                                        status = context.getString(R.string.pairing_notification_permission_required)
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                        }
+                                    } else {
+                                        startPairingService(context)
+                                        openSelectedDebugSettings(context, selected)
+                                    }
                                 } else {
-                                    if (selected == ActivationMethod.WIRELESS) postPairingNotification(context)
                                     openSelectedDebugSettings(context, selected)
                                 }
                             },
@@ -241,31 +259,12 @@ private fun MethodRow(
     }
 }
 
-private fun postPairingNotification(context: android.content.Context) {
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return
-    val channelId = "saltfish_pairing"
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        manager.createNotificationChannel(
-            NotificationChannel(channelId, context.getString(R.string.activation_notification), NotificationManager.IMPORTANCE_DEFAULT),
-        )
+private fun startPairingService(context: android.content.Context) {
+    runCatching {
+        ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
+    }.onFailure {
+        android.util.Log.e("SaltfishPairing", "Unable to start ADB pairing service", it)
     }
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-    val pendingIntent = launchIntent?.let {
-        PendingIntent.getActivity(context, 721, it, PendingIntent.FLAG_UPDATE_CURRENT or
-            (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
-    }
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        android.app.Notification.Builder(context, channelId)
-    } else {
-        @Suppress("DEPRECATION")
-        android.app.Notification.Builder(context)
-    }
-    builder.setSmallIcon(android.R.drawable.stat_sys_warning)
-        .setContentTitle("Saltfish Shell")
-        .setContentText(context.getString(R.string.activation_searching))
-        .setAutoCancel(true)
-    if (pendingIntent != null) builder.setContentIntent(pendingIntent)
-    runCatching { manager.notify(721, builder.build()) }
 }
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
