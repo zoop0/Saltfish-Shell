@@ -1983,4 +1983,11 @@
     <string name="settings_reset_store_theme_title">恢复原版界面</string>
     <string name="settings_reset_store_theme_summary">清除主题覆盖，恢复默认样式。</string>
     <string name="settings_qq_group_summary">QQ群：832577003</string>
+    <string name="terminal_backend_adb">当前后端：ADB Shell（UID 2000）</string>
+    <string name="terminal_backend_root">当前没有 ADB Shell，会在执行时请求 Root 授权</string>
+    <string name="terminal_confirm_title">确认执行指令</string>
+    <string name="terminal_confirm_message">确定使用当前权限后端执行以下指令吗？</string>
+    <string name="terminal_confirm_danger">此指令可能修改系统设置或删除数据。继续前请确认指令内容和操作目标。</string>
+    <string name="terminal_cancel">取消</string>
+    <string name="terminal_confirm_execute">执行</string>
 </resources>
