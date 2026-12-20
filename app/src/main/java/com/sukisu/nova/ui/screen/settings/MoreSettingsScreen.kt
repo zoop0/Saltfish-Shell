@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -136,7 +136,7 @@ fun MoreSettingsScreen(
             MoreSettingsAction(
                 title = stringResource(R.string.settings_qq_number),
                 summary = stringResource(R.string.settings_more_desc),
-                icon = { Icon(Icons.Rounded.People, contentDescription = null) },
+                icon = { Icon(Icons.Rounded.Group, contentDescription = null) },
                 onClick = onJoinGroup,
             )
             MoreSettingsAction(
