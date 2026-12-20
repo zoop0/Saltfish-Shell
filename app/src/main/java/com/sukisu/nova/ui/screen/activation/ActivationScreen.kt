@@ -55,7 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.sukisu.nova.ui.MainActivity
+import com.sukisu.nova.ui.navigation3.LocalNavigator
+import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.DynamicIslandOverlayService
@@ -77,6 +78,7 @@ private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
 @Composable
 fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val prefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val activationScope = rememberCoroutineScope()
     val wirelessAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -187,7 +189,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (granted || canUseOverlayIsland(context)) {
             if (startPairingService(context)) {
                 startDynamicIslandOverlay(context)
-                openSelectedDebugSettings(context, selected)
+                openSelectedDebugSettings(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ActivationMethod.WIRELESS else selected)
             } else {
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
@@ -215,7 +217,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             openPairingNotificationSettings(context)
         } else if (startPairingService(context)) {
             startDynamicIslandOverlay(context)
-            openSelectedDebugSettings(context, selected)
+            openSelectedDebugSettings(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ActivationMethod.WIRELESS else selected)
         } else {
             isConnecting = false
             status = context.getString(R.string.pairing_start_failed)
@@ -296,13 +298,24 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     }
                                     ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
                                     ActivationMethod.TERMINAL -> {
-                                        isConnecting = false
-                                        status = context.getString(R.string.activation_terminal_requires_root)
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                            // Android 11+ uses the supported system Wireless debugging flow.
+                                            beginWirelessPairing()
+                                        } else {
+                                            openDeveloperOptions(context)
+                                            navigator.push(Route.TerminalDebug)
+                                            isConnecting = false
+                                        }
                                     }
-                                    ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> {
-                                        openSelectedDebugSettings(context, selected)
+                                    ActivationMethod.PC_CODE -> {
+                                        openDeveloperOptions(context)
+                                        navigator.push(Route.PcCodeGuide)
                                         isConnecting = false
-                                        status = context.getString(R.string.activation_pc_requires_external)
+                                    }
+                                    ActivationMethod.PC_TOOL -> {
+                                        openDeveloperOptions(context)
+                                        navigator.push(Route.PcToolGuide)
+                                        isConnecting = false
                                     }
                                 }
                             },
@@ -450,12 +463,21 @@ private fun startDynamicIslandOverlay(context: android.content.Context) {
     }
 }
 
-private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
-    val intent = when (method) {
-        ActivationMethod.WIRELESS -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-        ActivationMethod.TERMINAL, ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL, ActivationMethod.ROOT ->
-            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-    }
-    runCatching { context.startActivity(intent) }
+private fun openDeveloperOptions(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+}
+
+private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
+    if (method == ActivationMethod.WIRELESS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val wirelessIntent = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        val openedWireless = runCatching {
+            if (wirelessIntent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(wirelessIntent)
+                true
+            } else false
+        }.getOrDefault(false)
+        if (openedWireless) return
+    }
+    openDeveloperOptions(context)
 }

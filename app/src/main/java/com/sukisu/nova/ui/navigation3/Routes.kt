@@ -190,6 +190,18 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object TerminalDebug : Route
+
+    @Parcelize
+    @Serializable
+    data object PcCodeGuide : Route
+
+    @Parcelize
+    @Serializable
+    data object PcToolGuide : Route
+
+    @Parcelize
+    @Serializable
     data object Terminal : Route
 
     @Parcelize
