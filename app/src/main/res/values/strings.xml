@@ -1996,4 +1996,7 @@
     <string name="terminal_confirm_danger">This command may modify system settings or delete data. Verify the command and target before proceeding.</string>
     <string name="terminal_cancel">Cancel</string>
     <string name="terminal_confirm_execute">Execute</string>
+    <string name="island_notification_channel">Dynamic Island</string>
+    <string name="island_notification_title">Dynamic Island is running</string>
+    <string name="island_notification_summary">The persistent overlay is enabled. Tap to open Saltfish Shell.</string>
 </resources>
