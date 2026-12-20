@@ -39,8 +39,22 @@ object DonationQrAsset {
         cipher.doFinal(encrypted, 12, encrypted.size - 12)
     }
 
+    private fun imageFormat(image: ByteArray): Pair<String, String> {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image, 0, image.size, options)
+        val mime = options.outMimeType?.takeIf { it.startsWith("image/") } ?: "image/png"
+        val extension = when (mime.lowercase()) {
+            "image/webp" -> "webp"
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/gif" -> "gif"
+            else -> "png"
+        }
+        return mime to extension
+    }
+
     fun copyToClipboard(context: Context, image: ByteArray) {
-        val file = File(context.cacheDir, "donation/reward_qr.webp")
+        val (mime, extension) = imageFormat(image)
+        val file = File(context.cacheDir, "donation/reward_qr.$extension")
         file.parentFile?.mkdirs()
         file.writeBytes(image)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -49,10 +63,11 @@ object DonationQrAsset {
     }
 
     suspend fun save(context: Context, image: ByteArray): Uri = withContext(Dispatchers.IO) {
+        val (mime, extension) = imageFormat(image)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "SaltfishShell_WeChat_Reward.webp")
-                put(MediaStore.Images.Media.MIME_TYPE, "image/webp")
+                put(MediaStore.Images.Media.DISPLAY_NAME, "SaltfishShell_WeChat_Reward.$extension")
+                put(MediaStore.Images.Media.MIME_TYPE, mime)
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Saltfish Shell")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
@@ -74,13 +89,16 @@ object DonationQrAsset {
                 "Saltfish Shell",
             )
             check(directory.exists() || directory.mkdirs()) { "Unable to create the Pictures folder" }
-            val file = File(directory, "SaltfishShell_WeChat_Reward.webp")
+            val file = File(directory, "SaltfishShell_WeChat_Reward.$extension")
             file.writeBytes(image)
-            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/webp"), null)
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mime), null)
             Uri.fromFile(file)
         }
     }
 
-    fun isValidImage(bytes: ByteArray): Boolean =
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size) != null
+    fun isValidImage(bytes: ByteArray): Boolean {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        return options.outWidth > 0 && options.outHeight > 0 && options.outMimeType?.startsWith("image/") == true
+    }
 }
