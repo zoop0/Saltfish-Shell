@@ -1941,4 +1941,15 @@
     <string name="performance_enabled">效能模式已開啟</string>
     <string name="performance_disabled">效能模式已關閉</string>
     <string name="performance_failed">無法變更效能模式：%1$s</string>
+    <string name="donation_qr_title">微信贊賞碼</string>
+    <string name="donation_qr_long_press">長按 QR Code 圖片即可複製，也可以儲存到相簿。</string>
+    <string name="donation_qr_copy">複製贊賞碼</string>
+    <string name="donation_qr_copy_success">贊賞碼圖片已複製，可前往微信貼上或從相簿掃描。</string>
+    <string name="donation_qr_copy_failed">複製失敗，請嘗試儲存圖片。</string>
+    <string name="donation_qr_save">儲存到相簿</string>
+    <string name="donation_qr_saved">贊賞碼已儲存到相簿的 Saltfish Shell 資料夾。</string>
+    <string name="donation_qr_save_failed">儲存失敗，請檢查儲存權限及剩餘空間。</string>
+    <string name="donation_qr_load_failed">贊賞碼載入失敗，請稍後再試。</string>
+    <string name="donation_qr_loading">正在安全解密並載入贊賞碼…</string>
+    <string name="donation_qr_steps">開啟微信掃描贊賞碼，進入贊賞頁面後由你自行輸入金額並確認。是否贊賞及金額均由你決定。</string>
 </resources>
