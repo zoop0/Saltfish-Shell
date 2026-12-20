@@ -1933,4 +1933,5 @@
     <string name="battery_magic_success">電池模擬狀態已套用</string>
     <string name="battery_magic_reset_success">已還原真實電池狀態</string>
     <string name="battery_magic_failed">電池模擬失敗：%1$s</string>
+    <string name="pairing_notification_fallback_hint">流動島無法使用，配對碼輸入框已傳送至通知欄，請下拉通知並直接輸入六位配對碼。</string>
 </resources>
