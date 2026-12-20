@@ -164,6 +164,11 @@ fun AppProfileScreen(uid: Int) {
                     return@launch
                 }
                 if (profileToSave.allowSu) {
+                    if (applyAutoDowngrade && !primaryAppInfo.special &&
+                        !setSepolicy(profileToSave.name, "")) {
+                        showMessage(failToUpdateSepolicy)
+                        return@launch
+                    }
                     if (uid < 2000 && uid != 1000) {
                         showMessage(suNotAllowed)
                         return@launch
