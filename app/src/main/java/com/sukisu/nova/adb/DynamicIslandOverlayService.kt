@@ -111,6 +111,7 @@ class DynamicIslandOverlayService : Service() {
         if (state != "found") codeEntryRequested = false
         codeInput?.visibility = if (state == "found" && codeEntryRequested) View.VISIBLE else View.GONE
         submitButton?.visibility = if (state == "found") View.VISIBLE else View.GONE
+        submitButton?.text = getString(if (codeEntryRequested) R.string.pairing_submit_code else R.string.pairing_enter_code)
         if (state == "found" && codeEntryRequested) {
             params?.flags = LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_LAYOUT_IN_SCREEN
         } else {
