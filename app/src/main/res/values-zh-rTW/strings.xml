@@ -1906,6 +1906,7 @@
     <string name="pairing_service_found_text">已找到配對服務。請在流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
     <string name="pairing_input_hint">配對碼</string>
     <string name="pairing_enter_code">輸入配對碼</string>
+    <string name="pairing_submit_code">提交配對碼</string>
     <string name="pairing_working_title">正在與 Android 配對</string>
     <string name="pairing_working_text">正在驗證配對碼並交換 ADB 金鑰……</string>
     <string name="pairing_result_title">Saltfish Shell 配對結果</string>

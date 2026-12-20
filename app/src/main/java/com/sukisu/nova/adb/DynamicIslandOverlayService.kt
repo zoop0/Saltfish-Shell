@@ -41,6 +41,7 @@ class DynamicIslandOverlayService : Service() {
     private var params: LayoutParams? = null
     private var lastPairingState: String? = null
     private var foregroundActive = false
+    private var codeEntryRequested = false
 
     companion object {
         private const val CHANNEL_ID = "saltfish_dynamic_island"
@@ -77,7 +78,7 @@ class DynamicIslandOverlayService : Service() {
         val pairingActive = state in setOf("searching", "found", "working", "connecting")
         val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
         val overlayAllowed = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)
-        if (overlayAllowed && manuallyEnabled) ensureForeground()
+        if (overlayAllowed && (manuallyEnabled || pairingActive)) ensureForeground()
         else stopForegroundIfNeeded()
         // Always prefer the island while pairing, even if the user has not enabled
         // a permanently visible island. Outside pairing, respect the appearance setting.
@@ -107,9 +108,11 @@ class DynamicIslandOverlayService : Service() {
                 else -> R.string.pairing_island_ready
             },
         )
-        codeInput?.visibility = if (state == "found") View.VISIBLE else View.GONE
+        if (state != "found") codeEntryRequested = false
+        codeInput?.visibility = if (state == "found" && codeEntryRequested) View.VISIBLE else View.GONE
         submitButton?.visibility = if (state == "found") View.VISIBLE else View.GONE
-        if (state == "found") {
+        submitButton?.text = getString(if (codeEntryRequested) R.string.pairing_submit_code else R.string.pairing_enter_code)
+        if (state == "found" && codeEntryRequested) {
             params?.flags = LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_LAYOUT_IN_SCREEN
         } else {
             params?.flags = LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_LAYOUT_IN_SCREEN
@@ -123,13 +126,10 @@ class DynamicIslandOverlayService : Service() {
                 windowManager.updateViewLayout(view, layoutParams)
             }
             if (state == "found" && previousState != "found") {
-                codeInput?.let { input ->
-                    input.post {
-                        input.requestFocus()
-                        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
-                            ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
-                    }
-                }
+                codeEntryRequested = false
+                codeInput?.clearFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
             } else if (state != "found" && previousState == "found") {
                 (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
                     ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
@@ -175,6 +175,16 @@ class DynamicIslandOverlayService : Service() {
             isAllCaps = false
             visibility = View.GONE
             setOnClickListener {
+                if (!codeEntryRequested) {
+                    codeEntryRequested = true
+                    refreshIsland()
+                    input.post {
+                        input.requestFocus()
+                        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                            ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                    }
+                    return@setOnClickListener
+                }
                 val code = input.text?.toString().orEmpty()
                 val port = pairingPrefs.getInt("found_port", -1)
                 if (code.length == 6 && port > 0) {

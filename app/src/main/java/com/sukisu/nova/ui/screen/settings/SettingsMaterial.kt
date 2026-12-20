@@ -216,37 +216,6 @@ fun SettingPagerMaterial(
                             }
                         )
                     }
-                    add {
-                        val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
-                        SegmentedListItem(
-                            onClick = actions.onOpenThemeStore,
-                            headlineContent = { Text(themeStoreTitle) },
-                            supportingContent = { Text(stringResource(id = R.string.theme_store_summary)) },
-                            leadingContent = { IconTile(Icons.Filled.Storefront, themeStoreTitle) },
-                            trailingContent = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    null
-                                )
-                            }
-                        )
-                    }
-                    add {
-                        SegmentedListItem(
-                            onClick = actions.onResetStoreTheme,
-                            headlineContent = { Text("恢复杂鱼面具原版外观") },
-                            supportingContent = { Text("清除主题覆盖，恢复出厂默认样式") },
-                            leadingContent = { IconTile(Icons.Filled.RestartAlt, "恢复杂鱼面具原版外观") },
-                            trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                            }
-                        )
-                    }
-
-                }
-            )
-            }
-
             val profileTemplate = customText(CustomTextKey.PAGE_TEMPLATE)
             KsuIsValid {
                 SettingsAnchor(SettingsSection.PROFILE_TEMPLATES, anchorRequesters) {

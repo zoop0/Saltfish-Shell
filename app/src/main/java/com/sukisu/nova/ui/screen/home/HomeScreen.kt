@@ -149,7 +149,7 @@ fun HomePager(
             }
         }
     }
-    val runtimeText = if (!activationValid) stringResource(R.string.home_runtime_zero) else {
+    val runtimeText = if (!activationValid) "—" else {
         val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
@@ -268,7 +268,6 @@ fun HomePager(
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
-                onClick = { navigator.push(Route.Activation) },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
