@@ -147,7 +147,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
-                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode,
+                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode, pairingPort > 0,
                     { pairingCode = it.filter(Char::isDigit).take(6) }) {
                     if (pairingCode.length == 6 && pairingPort > 0) {
                         ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
@@ -279,7 +279,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         pairingState = "working"
                                     }
                                 },
-                                enabled = pairingCode.length == 6,
+                                enabled = pairingCode.length == 6 && pairingPort > 0,
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(stringResource(R.string.pairing_enter_code)) }
                         }
@@ -354,6 +354,7 @@ private fun IslandStatusCapsule(
     state: String,
     fallbackStatus: String,
     code: String,
+    canSubmit: Boolean,
     onCodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
@@ -391,7 +392,7 @@ private fun IslandStatusCapsule(
                         singleLine = true,
                         label = { Text(stringResource(R.string.pairing_input_hint)) },
                     )
-                    Button(onClick = onSubmit, enabled = code.length == 6, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onSubmit, enabled = code.length == 6 && canSubmit, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.pairing_enter_code))
                     }
                 }
