@@ -145,6 +145,9 @@ class AdbPairingService : Service() {
                             val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
                             AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
                         }
+                        result.exceptionOrNull()?.let {
+                            if (it is kotlinx.coroutines.CancellationException) throw it
+                        }
                         if (result.isSuccess && result.getOrDefault(false)) {
                             mdns?.stop()
                             mdns = null
