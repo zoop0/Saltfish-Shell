@@ -203,6 +203,17 @@ fun HomePager(
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        if (activationValid) {
+                            Text(
+                                when (activationBackend) {
+                                    "adb_shell" -> stringResource(R.string.home_backend_adb)
+                                    "root" -> stringResource(R.string.home_backend_root)
+                                    else -> ""
+                                },
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
                     }
                 }
                 Text(
