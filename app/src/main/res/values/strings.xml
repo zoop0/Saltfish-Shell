@@ -1938,4 +1938,5 @@
     <string name="battery_magic_success">Battery simulation applied</string>
     <string name="battery_magic_reset_success">Real battery state restored</string>
     <string name="battery_magic_failed">Battery simulation failed: %1$s</string>
+    <string name="pairing_notification_fallback_hint">The Dynamic Island is unavailable. The pairing-code field is in the notification shade; pull down notifications and enter the six-digit code there.</string>
 </resources>
