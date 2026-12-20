@@ -1755,6 +1755,8 @@
     <string name="home_authorized_apps">已授權的應用總數</string>
     <string name="home_unavailable">暫不可用</string>
     <string name="home_runtime">執行時間</string>
+    <string name="home_runtime_zero">0秒 00:00:00</string>
+    <string name="home_runtime_elapsed">%1$d天 %2$02d:%3$02d:%4$02d</string>
     <string name="home_device_info">裝置資訊</string>
     <string name="home_manager_version_cn">管理器版本</string>
     <string name="home_device_model_cn">裝置型號</string>
