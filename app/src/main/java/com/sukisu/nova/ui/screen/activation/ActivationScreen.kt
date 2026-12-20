@@ -182,11 +182,12 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
                                 if (selected == ActivationMethod.WIRELESS) {
                                     val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                    val overlayAvailable = canUseOverlayIsland(context)
+                                    val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
                                         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                    ) {
+                                    if (notificationPermissionMissing && !overlayAvailable) {
                                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else if (notifications?.areNotificationsEnabled() != true) {
+                                    } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
                                         isConnecting = false
                                         status = context.getString(R.string.pairing_notification_permission_required)
                                         runCatching {
@@ -329,12 +330,18 @@ private fun MethodRow(
     }
 }
 
+private fun canUseOverlayIsland(context: android.content.Context): Boolean {
+    val prefs = context.getSharedPreferences("saltfish_dynamic_island", 0)
+    return prefs.getBoolean("enabled", false) && Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(context)
+}
+
 private fun startPairingService(context: android.content.Context): Boolean {
     val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-    if (notifications?.areNotificationsEnabled() != true) return false
+    val overlayAvailable = canUseOverlayIsland(context)
+    if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) return false
     if (Build.VERSION.SDK_INT >= 26) {
-        val channel = notifications.getNotificationChannel("saltfish_adb_pairing_v2")
-        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+        val channel = notifications?.getNotificationChannel("saltfish_adb_pairing_v2")
+        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE && !overlayAvailable) return false
     }
     return runCatching {
         ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
