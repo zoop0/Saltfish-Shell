@@ -246,7 +246,7 @@ fun HomePager(
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
-                onClick = { navigator.push(Route.ThemeStore()) },
+                onClick = { navigator.push(Route.SuperUser) },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
