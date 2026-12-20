@@ -1906,4 +1906,14 @@
     <string name="island_permission_overlay">Display over other apps permission</string>
     <string name="pairing_local_network_required">Local network access permission is required to discover the ADB pairing service.</string>
     <string name="island_permission_local_network">Local network access permission</string>
+    <string name="donation_entry_title">Support development</string>
+    <string name="donation_entry_summary">Help us keep improving Saltfish Shell</string>
+    <string name="donation_title">Support development</string>
+    <string name="donation_hero_title">Support Saltfish Shell</string>
+    <string name="donation_hero_summary">Your support helps us maintain the project, improve stability and bring updates sooner.</string>
+    <string name="donation_amount_title">Choose a donation amount</string>
+    <string name="donation_amount_label">Enter amount</string>
+    <string name="donation_generate_qr">Generate WeChat Pay QR code</string>
+    <string name="donation_payment_not_configured">WeChat Pay merchant API is not connected yet. QR generation is unavailable; no payment will be requested.</string>
+    <string name="donation_footer">Every bit of support helps us update the app faster and make Saltfish Shell better.</string>
 </resources>
