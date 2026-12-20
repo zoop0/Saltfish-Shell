@@ -1900,4 +1900,5 @@
     <string name="pairing_discovery_failed">無線偵錯服務探索失敗。請確認已開啟無線偵錯後重試。</string>
     <string name="island_permission_overlay">顯示於其他應用程式上層權限</string>
     <string name="pairing_local_network_required">需要本機網路存取權限才能探索 ADB 配對服務。</string>
+    <string name="island_permission_local_network">本機網路存取權限</string>
 </resources>
