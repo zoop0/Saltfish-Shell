@@ -1977,4 +1977,6 @@
     <string name="settings_root_autostart_script_failed">開機自啟指令碼執行失敗，結束代碼：%1$d。</string>
     <string name="settings_root_autostart_verify_failed">開機自啟安裝後驗證失敗。</string>
     <string name="settings_root_autostart_cleanup_failed">開機自啟清理後驗證失敗。</string>
+    <string name="settings_reset_store_theme_title">恢复原版界面</string>
+    <string name="settings_reset_store_theme_summary">清除主题覆盖，恢复默认样式。</string>
 </resources>
