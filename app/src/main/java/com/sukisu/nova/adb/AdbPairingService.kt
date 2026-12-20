@@ -136,7 +136,7 @@ class AdbPairingService : Service() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "working").apply()
                 val notification = workingNotification()
                 startAsForeground(notification)
-                if (code.isBlank() || port <= 0) {
+                if (!code.matches(Regex("\\d{6}")) || port <= 0) {
                     finishWithMessage(getString(R.string.pairing_invalid_input))
                 } else {
                     serviceScope.launch {
