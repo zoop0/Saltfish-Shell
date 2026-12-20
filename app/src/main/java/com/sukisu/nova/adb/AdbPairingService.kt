@@ -103,7 +103,7 @@ class AdbPairingService : Service() {
                     connectMdns = null
                     getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                         .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                        .remove("activated_elapsed_realtime").apply()
+                        .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString("state", "searching").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
