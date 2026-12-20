@@ -47,7 +47,6 @@ import com.sukisu.nova.ui.component.material.TopBarBackButton
 @Composable
 fun DonationScreen(onBack: () -> Unit) {
     var amount by remember { mutableStateOf("10") }
-    val validAmount = amount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= java.math.BigDecimal("10000") } == true
 
     Scaffold(
         topBar = {
@@ -93,7 +92,7 @@ fun DonationScreen(onBack: () -> Unit) {
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { value ->
-                            if (value.matches(Regex("^\\\\d{0,5}(\\\\.\\\\d{0,2})?$"))) amount = value
+                            if (value.length <= 8 && value.count { it == '.' } <= 1 && value.substringAfter('.', "").length <= 2 && value.all { it.isDigit() || it == '.' }) amount = value
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
