@@ -216,6 +216,10 @@ fun SettingPagerMaterial(
                             }
                         )
                     }
+                }
+            )
+            }
+
             val profileTemplate = customText(CustomTextKey.PAGE_TEMPLATE)
             KsuIsValid {
                 SettingsAnchor(SettingsSection.PROFILE_TEMPLATES, anchorRequesters) {
