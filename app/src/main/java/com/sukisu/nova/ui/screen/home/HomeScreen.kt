@@ -71,13 +71,17 @@ fun HomePager(
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
     }
+    var activationEnabled by remember { mutableStateOf(activationPrefs.getBoolean("activated", false)) }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
-    val activationValid = activationStarted > 0L &&
+    val activationValid = activationEnabled && activationStarted > 0L &&
         activationStarted <= SystemClock.elapsedRealtime() &&
         ((currentBootCount < 0 && activationBootCount < 0) || activationBootCount == currentBootCount)
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "activated") {
+                activationEnabled = activationPrefs.getBoolean("activated", false)
+            }
             if (key == null || key == "activated_elapsed_realtime") {
                 activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)
             }
