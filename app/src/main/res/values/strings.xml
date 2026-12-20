@@ -1334,7 +1334,7 @@
     <string name="theme_store_source_unnamed">Unnamed source</string>
     <string name="theme_store_source_invalid">Invalid address</string>
     <string name="app_icon_builtin_section">Built-in icons</string>
-    <string name="app_icon_builtin_default">SukiSU</string>
+    <string name="app_icon_builtin_default">Saltfish Shell standard icon</string>
     <string name="app_icon_builtin_kernelsu">KernelSU</string>
     <string name="app_icon_builtin_logo">SukiSU Logo</string>
     <string name="app_icon_import_title">Import icon pack</string>
