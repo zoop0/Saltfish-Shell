@@ -135,6 +135,40 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    fun beginWirelessPairing() {
+        val notifications = context.getSystemService(android.app.NotificationManager::class.java)
+        val overlayAvailable = canUseOverlayIsland(context)
+        val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (notificationPermissionMissing && !overlayAvailable) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
+            isConnecting = false
+            status = context.getString(R.string.pairing_notification_permission_required)
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }
+        } else if (startPairingService(context)) {
+            startDynamicIslandOverlay(context)
+            openSelectedDebugSettings(context, selected)
+        } else {
+            isConnecting = false
+            status = context.getString(R.string.pairing_start_failed)
+        }
+    }
+
+    val localNetworkPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            beginWirelessPairing()
+        } else {
+            isConnecting = false
+            status = context.getString(R.string.pairing_local_network_required)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -181,27 +215,12 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 isConnecting = true
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
                                 if (selected == ActivationMethod.WIRELESS) {
-                                    val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-                                    val overlayAvailable = canUseOverlayIsland(context)
-                                    val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                    if (notificationPermissionMissing && !overlayAvailable) {
-                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
-                                        isConnecting = false
-                                        status = context.getString(R.string.pairing_notification_permission_required)
-                                        runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                                        }
+                                    if (Build.VERSION.SDK_INT >= 37 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                                     } else {
-                                        if (startPairingService(context)) {
-                                            startDynamicIslandOverlay(context)
-                                            openSelectedDebugSettings(context, selected)
-                                        } else {
-                                            isConnecting = false
-                                            status = context.getString(R.string.pairing_start_failed)
-                                        }
+                                        beginWirelessPairing()
                                     }
                                 } else {
                                     openSelectedDebugSettings(context, selected)
