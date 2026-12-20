@@ -1952,4 +1952,7 @@
     <string name="donation_qr_load_failed">贊賞碼載入失敗，請稍後再試。</string>
     <string name="donation_qr_loading">正在安全解密並載入贊賞碼…</string>
     <string name="donation_qr_steps">開啟微信掃描贊賞碼，進入贊賞頁面後由你自行輸入金額並確認。是否贊賞及金額均由你決定。</string>
+    <string name="pairing_connecting">配對完成，正在建立 ADB Shell 連線…</string>
+    <string name="pairing_connect_failed">配對已完成，但 ADB Shell 連線失敗。請確認無線偵錯仍保持開啟後重試。</string>
+    <string name="pairing_unexpected_uid">已連線，但系統回傳的 Shell UID 為 %1$d；為避免權限誤判，本次不標記為啟用成功。</string>
 </resources>
