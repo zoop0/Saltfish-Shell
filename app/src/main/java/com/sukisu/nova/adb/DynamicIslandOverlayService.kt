@@ -137,7 +137,7 @@ class DynamicIslandOverlayService : Service() {
                 codeInput?.clearFocus()
             }
         }.onFailure { error ->
-            // Opening Android Settings temporarily backgrounds the app. Keep the
+            // Opening Android Developer Options temporarily backgrounds the app. Keep the
             // foreground service alive if an overlay update is rejected, so the
             // pairing listener can retry when the pairing state changes.
             Log.w("SaltfishDynamicIsland", "Unable to update pairing overlay", error)
