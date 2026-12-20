@@ -1872,7 +1872,7 @@
     <string name="island_length">长度：%1$d%%</string>
     <string name="island_size">大小：%1$d%%</string>
     <string name="island_persistent">是否常驻</string>
-    <string name="island_persistent_desc">未连接时也在激活页面保持显示</string>
+    <string name="island_persistent_desc">配对结束后仍保持悬浮显示，并在重启后尝试恢复；Android 会显示一条低优先级常驻通知。</string>
     <string name="island_preview_standby">Saltfish Shell · 就绪</string>
     <string name="island_preview_pairing">Saltfish Shell · 正在配对</string>
     <string name="island_permission_notifications">通知权限</string>
