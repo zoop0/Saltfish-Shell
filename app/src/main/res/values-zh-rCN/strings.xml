@@ -1982,4 +1982,5 @@
     <string name="custom_text_home_app_name_en">应用名称 · 英文</string>
     <string name="settings_reset_store_theme_title">恢复原版界面</string>
     <string name="settings_reset_store_theme_summary">清除主题覆盖，恢复默认样式。</string>
+    <string name="settings_qq_group_summary">QQ群：832577003</string>
 </resources>
