@@ -288,33 +288,7 @@ fun SettingPagerMiuix(
                             },
                             onClick = actions.onOpenTheme
                         )
-                        val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
-                        ArrowPreference(
-                            title = themeStoreTitle,
-                            summary = stringResource(id = R.string.theme_store_summary),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.Storefront,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = themeStoreTitle,
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            onClick = actions.onOpenThemeStore
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_reset_store_theme_title),
-                            summary = stringResource(R.string.settings_reset_store_theme_summary),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.RestartAlt,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = null,
-                                    tint = colorScheme.onBackground,
-                                )
-                            },
-                            onClick = actions.onResetStoreTheme,
-                        )
+
 
                     }
 
