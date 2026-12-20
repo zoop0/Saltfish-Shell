@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,10 @@ import com.sukisu.nova.ui.MainActivity
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
+import com.sukisu.nova.ui.util.getRootShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
@@ -69,6 +75,7 @@ private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
 fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
+    val activationScope = rememberCoroutineScope()
     val wirelessAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
     val initialMethod = remember {
         runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }
@@ -109,6 +116,39 @@ fun ActivationScreen(onBack: () -> Unit) {
         status = if (prefs.getBoolean("activated", false)) context.getString(R.string.activation_connected)
             else pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.activation_not_activated)
+    }
+
+    fun activateWithRoot(terminalFallback: Boolean) {
+        isConnecting = true
+        status = context.getString(R.string.activation_wait_auth)
+        activationScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val shell = getRootShell()
+                    val identity = shell.newJob().add("id -u").exec()
+                    check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
+                        "Root authorization was not granted"
+                    }
+                    0
+                }
+            }
+            if (result.isSuccess) {
+                prefs.edit()
+                    .putBoolean("activated", true)
+                    .putString("backend", "root")
+                    .putInt("shell_uid", 0)
+                    .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
+                    .apply()
+                status = context.getString(R.string.activation_connected)
+            } else {
+                status = if (terminalFallback) {
+                    context.getString(R.string.activation_terminal_requires_root)
+                } else {
+                    context.getString(R.string.activation_root_failed, result.exceptionOrNull()?.message.orEmpty())
+                }
+            }
+            isConnecting = false
+        }
     }
 
     val notificationPermission = rememberLauncherForActivityResult(
@@ -198,16 +238,23 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
-                                if (selected == ActivationMethod.WIRELESS) {
-                                    if (Build.VERSION.SDK_INT >= 37 &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                                    } else {
-                                        beginWirelessPairing()
+                                when (selected) {
+                                    ActivationMethod.WIRELESS -> {
+                                        if (Build.VERSION.SDK_INT >= 37 &&
+                                            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                                        } else {
+                                            beginWirelessPairing()
+                                        }
                                     }
-                                } else {
-                                    openSelectedDebugSettings(context, selected)
+                                    ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
+                                    ActivationMethod.TERMINAL -> activateWithRoot(terminalFallback = true)
+                                    ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> {
+                                        openSelectedDebugSettings(context, selected)
+                                        isConnecting = false
+                                        status = context.getString(R.string.activation_pc_requires_external)
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f),
