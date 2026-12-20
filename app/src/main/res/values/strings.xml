@@ -1899,4 +1899,7 @@
     <string name="pairing_island_working">Verifying pairing code…</string>
     <string name="pairing_island_success">Paired successfully</string>
     <string name="pairing_island_failed">Pairing failed</string>
+    <string name="pairing_start_failed">Could not start the pairing service. Check notification permission and try again.</string>
+    <string name="pairing_search_timeout">No pairing service was found. Keep Wireless debugging enabled and retry.</string>
+    <string name="pairing_island_ready">Saltfish Shell · Ready</string>
 </resources>
