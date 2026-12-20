@@ -124,6 +124,8 @@ import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoDetailScreen
 import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoScreen
 import com.sukisu.nova.ui.screen.scriptrun.ScriptRunScreen
 import com.sukisu.nova.ui.screen.settings.SettingPager
+import com.sukisu.nova.ui.screen.settings.DynamicIslandSettingsScreen
+import com.sukisu.nova.ui.screen.settings.MoreSettingsScreen
 import com.sukisu.nova.ui.screen.settings.tools.ToolsScreen
 import com.sukisu.nova.ui.screen.sulog.SulogScreen
 import com.sukisu.nova.ui.screen.susfs.SuSFSScreen
@@ -334,6 +336,21 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.DynamicIslandSettings>(swipeDismiss = swipeDismiss) {
+                                DynamicIslandSettingsScreen(onBack = { navigator.pop() })
+                            }
+                            entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {
+                                MoreSettingsScreen(
+                                    onBack = { navigator.pop() },
+                                    onOpenAbout = { navigator.push(Route.About) },
+                                    onOpenRepository = {
+                                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/zoop0/Saltfish-Shell"))) }
+                                    },
+                                    onJoinGroup = {
+                                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003"))) }
+                                    },
+                                )
+                            }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { key -> ColorPaletteScreen(key.section, key.importUri) }
                             entry<Route.AppearanceOverlay>(swipeDismiss = swipeDismiss) {
