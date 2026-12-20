@@ -66,19 +66,24 @@ class AdbPairingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "searching").putInt("found_port", -1).apply()
-                val notification = searchingNotification()
-                startAsForeground(notification)
-                if (mdns == null) {
-                    mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
-                }
-                serviceScope.launch {
-                    kotlinx.coroutines.delay(120_000)
-                    val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-                    if (state == "searching") {
-                        mdns?.stop()
-                        finishWithMessage(getString(R.string.pairing_search_timeout))
+                try {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString("state", "searching").putInt("found_port", -1).apply()
+                    startAsForeground(searchingNotification())
+                    if (mdns == null) {
+                        mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
                     }
+                    serviceScope.launch {
+                        kotlinx.coroutines.delay(120_000)
+                        val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                        if (state == "searching") {
+                            mdns?.stop()
+                            finishWithMessage(getString(R.string.pairing_search_timeout))
+                        }
+                    }
+                } catch (error: Throwable) {
+                    Log.e("SaltfishAdbPairing", "Unable to start wireless pairing discovery", error)
+                    finishWithMessage(getString(R.string.pairing_discovery_failed))
                 }
             }
             ACTION_REPLY -> {
