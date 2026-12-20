@@ -14,6 +14,7 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.cert.X509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import org.conscrypt.Conscrypt
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
 import java.net.Socket
@@ -251,7 +252,12 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
     @delegate:RequiresApi(Build.VERSION_CODES.R)
     val sslContext: SSLContext by lazy {
-        val sslContext = SSLContext.getInstance("TLSv1.3")
+        val provider = runCatching { Conscrypt.newProvider() }.getOrNull()
+        val sslContext = if (provider != null) {
+            SSLContext.getInstance("TLSv1.3", provider)
+        } else {
+            SSLContext.getInstance("TLSv1.3")
+        }
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
     }
