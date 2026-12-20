@@ -1932,4 +1932,5 @@
     <string name="battery_magic_success">电池模拟状态已应用</string>
     <string name="battery_magic_reset_success">已恢复真实电池状态</string>
     <string name="battery_magic_failed">电池模拟失败：%1$s</string>
+    <string name="pairing_notification_fallback_hint">流动岛不可用，配对码输入框已发送到通知栏，请下拉通知并直接输入六位配对码。</string>
 </resources>
