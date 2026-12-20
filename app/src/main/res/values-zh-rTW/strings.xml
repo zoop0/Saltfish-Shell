@@ -1901,4 +1901,14 @@
     <string name="island_permission_overlay">顯示於其他應用程式上層權限</string>
     <string name="pairing_local_network_required">需要本機網路存取權限才能探索 ADB 配對服務。</string>
     <string name="island_permission_local_network">本機網路存取權限</string>
+    <string name="donation_entry_title">支持專案開發</string>
+    <string name="donation_entry_summary">支持我們持續完善 Saltfish Shell</string>
+    <string name="donation_title">支持專案開發</string>
+    <string name="donation_hero_title">支持 Saltfish Shell</string>
+    <string name="donation_hero_summary">你的支持將幫助我們維護專案、提升穩定性，並加快新功能與版本更新。</string>
+    <string name="donation_amount_title">選擇捐獻金額</string>
+    <string name="donation_amount_label">輸入金額</string>
+    <string name="donation_generate_qr">產生微信支付 QR Code</string>
+    <string name="donation_payment_not_configured">微信支付商戶 API 尚未接入，目前無法產生真實收款 QR Code；不會發起任何付款。</string>
+    <string name="donation_footer">你的每一份支持，都會成為我們持續更新的動力，讓 Saltfish Shell 變得更好。</string>
 </resources>
