@@ -203,6 +203,9 @@ class AdbPairingService : Service() {
                 throw error
             }
         }
+        result.exceptionOrNull()?.let {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+        }
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
