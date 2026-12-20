@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.media.MediaScannerConnection
 import android.util.Base64
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +76,7 @@ object DonationQrAsset {
             check(directory.exists() || directory.mkdirs()) { "Unable to create the Pictures folder" }
             val file = File(directory, "SaltfishShell_WeChat_Reward.webp")
             file.writeBytes(image)
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/webp"), null)
             Uri.fromFile(file)
         }
     }
