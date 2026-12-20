@@ -1857,4 +1857,20 @@
     <string name="theme_category_interaction">手勢</string>
     <string name="theme_category_details">詳細資訊</string>
     <string name="theme_category_theme_package">主題</string>
+    <string name="island_title">流動島</string>
+    <string name="island_enable">啟用流動島</string>
+    <string name="island_enable_desc">在啟用頁面顯示膠囊狀態列</string>
+    <string name="island_preview_note">此處為預覽。流動島會依照設定顯示在啟用頁面。</string>
+    <string name="island_position">顯示位置</string>
+    <string name="island_position_top">頂部</string>
+    <string name="island_position_bottom">底部</string>
+    <string name="island_length">長度：%1$d%%</string>
+    <string name="island_size">大小：%1$d%%</string>
+    <string name="island_persistent">是否常駐</string>
+    <string name="island_persistent_desc">未連線時也在啟用頁面保持顯示</string>
+    <string name="island_preview_standby">Saltfish Shell · 就緒</string>
+    <string name="island_preview_pairing">Saltfish Shell · 正在配對</string>
+    <string name="island_permission_notifications">通知權限</string>
+    <string name="island_permission_go">前往授權</string>
+    <string name="settings_more_desc">語言、專案連結與團隊資訊</string>
 </resources>
