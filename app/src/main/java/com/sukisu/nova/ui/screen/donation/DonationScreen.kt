@@ -82,14 +82,7 @@ fun DonationScreen(onBack: () -> Unit) {
             }
     }
 
-    fun saveRewardCode() {
-        val bytes = qrBytes ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
-            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            return
-        }
+    fun saveBytes(bytes: ByteArray) {
         scope.launch {
             runCatching { DonationQrAsset.save(context, bytes) }
                 .onSuccess {
@@ -102,8 +95,20 @@ fun DonationScreen(onBack: () -> Unit) {
     }
 
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) saveRewardCode()
+        val bytes = qrBytes
+        if (granted && bytes != null) saveBytes(bytes)
         else Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
+    }
+
+    fun saveRewardCode() {
+        val bytes = qrBytes ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        saveBytes(bytes)
     }
 
     val qrBitmap = remember(qrBytes) {
