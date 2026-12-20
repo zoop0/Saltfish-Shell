@@ -1879,7 +1879,7 @@
     <string name="island_length">Length: %1$d%%</string>
     <string name="island_size">Size: %1$d%%</string>
     <string name="island_persistent">Always show</string>
-    <string name="island_persistent_desc">Keep the island visible on the activation screen even when not connecting</string>
+    <string name="island_persistent_desc">Keep the floating island visible outside pairing and restore it after reboot; Android shows a low-priority ongoing notification.</string>
     <string name="island_preview_standby">Saltfish Shell · Ready</string>
     <string name="island_preview_pairing">Saltfish Shell · Pairing</string>
     <string name="island_permission_notifications">Notifications permission</string>
