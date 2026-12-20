@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -50,12 +48,6 @@ fun PcDebugGuideScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        runCatching {
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-        }
-    }
-
     val commands = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         "adb pair <PHONE_IP>:<PAIRING_PORT>\n# Enter the pairing code shown on the phone\nadb connect <PHONE_IP>:<DEBUG_PORT>\nadb shell"
     } else {
