@@ -78,7 +78,7 @@ fun HomePager(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 16.dp, bottom = bottomInnerPadding + 20.dp),
+            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 30.dp, bottom = bottomInnerPadding + 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(
@@ -99,7 +99,7 @@ fun HomePager(
             }
             Text(
                 "Saltfish Shell",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -116,9 +116,6 @@ fun HomePager(
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { navigator.push(Route.ThemeStore()) }) {
-                Icon(Icons.Rounded.Palette, contentDescription = "主题商店")
-            }
             IconButton(onClick = { navigator.push(Route.About) }) {
                 Icon(Icons.Rounded.AccountCircle, contentDescription = "关于")
             }
