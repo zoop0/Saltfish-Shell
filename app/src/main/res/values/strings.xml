@@ -1973,4 +1973,6 @@
     <string name="activation_root_failed">Root activation failed: %1$s</string>
     <string name="activation_terminal_requires_root">Android 10 and earlier do not provide system wireless debugging. Without Root or a computer running ADB, a terminal app alone cannot grant an ADB Shell session.</string>
     <string name="activation_pc_requires_external">This method requires a computer running Android Platform Tools. Opening Developer Options alone does not activate Shell.</string>
+    <string name="settings_ui_mode_miuix">Miuix</string>
+    <string name="settings_ui_mode_material">Material</string>
 </resources>
