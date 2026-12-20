@@ -63,10 +63,15 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
     var length by remember { mutableFloatStateOf(prefs.getFloat("length", 0.78f)) }
     var size by remember { mutableFloatStateOf(prefs.getFloat("size", 1f)) }
     var persistent by remember { mutableStateOf(prefs.getBoolean("persistent", false)) }
-    var notificationGranted by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    fun hasNotificationAccess(): Boolean {
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val runtimeGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val channelEnabled = Build.VERSION.SDK_INT < 26 ||
+            manager?.getNotificationChannel("saltfish_adb_pairing_v2")?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+        return runtimeGranted && manager?.areNotificationsEnabled() == true && channelEnabled
     }
+    var notificationGranted by remember { mutableStateOf(hasNotificationAccess()) }
     var overlayGranted by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
     }
@@ -74,8 +79,7 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
         notificationGranted = it
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        notificationGranted = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        notificationGranted = hasNotificationAccess()
         overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
         if (enabled && overlayGranted) {
             runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
@@ -176,7 +180,16 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.island_permission_notifications),
                     action = stringResource(R.string.island_permission_go),
                     onClick = {
-                        if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                            }
+                        }
                     },
                 )
             }
