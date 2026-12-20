@@ -1969,7 +1969,7 @@
     <string name="activation_pc_requires_external">此方式需要连接安装 Android Platform Tools 的电脑。仅打开开发者选项并不代表 Shell 已激活。</string>
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
-    <string name="settings_root_autostart_timed_root">限时临时 Root 不会在重启后持续生效。请先启用开机持久临时 Root 或永久 Root。</string>
+    <string name="settings_root_autostart_timed_root">限时临时 Root 可能在开机自启配置完成前过期。请先切换为“直到重启”临时 Root 或永久 Root，再启用开机自启。</string>
     <string name="settings_root_autostart_manager_unsupported">目前的 Root 管理器不支援所需的 KernelSU 模組服務，未修改開機自啟。</string>
     <string name="settings_root_autostart_root_required">未取得 Root 權限，或臨時 Root 已過期。</string>
     <string name="settings_root_autostart_status_unavailable">無法讀取臨時 Root 狀態，請更新 Root 管理器後重試。</string>
