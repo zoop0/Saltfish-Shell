@@ -1792,9 +1792,13 @@
     <string name="settings_feature">Features</string>
     <string name="settings_root_autostart">Root device startup</string>
     <string name="settings_root_autostart_desc">Only available when a Root environment is detected</string>
+    <string name="settings_root_autostart_enabled">Root boot startup enabled; KernelSU will launch Saltfish Shell after reboot</string>
+    <string name="settings_root_autostart_disabled">Root boot startup disabled</string>
+    <string name="settings_root_autostart_failed">Failed to configure Root boot startup: %1$s</string>
+    <string name="settings_open">Open</string>
     <string name="settings_root_autostart_unavailable">Root startup service is not connected yet</string>
     <string name="settings_su_downgrade">Automatic SU privilege reduction</string>
-    <string name="settings_su_downgrade_desc">Only available in Root environments that support the corresponding SU policy</string>
+    <string name="settings_su_downgrade_desc">Open app permissions to configure UID, GID, groups and capabilities per app; no global changes are made</string>
     <string name="settings_su_downgrade_unavailable">Automatic SU privilege reduction is not connected yet</string>
     <string name="settings_shell_features">Shell commands</string>
     <string name="settings_performance">Performance boost</string>
