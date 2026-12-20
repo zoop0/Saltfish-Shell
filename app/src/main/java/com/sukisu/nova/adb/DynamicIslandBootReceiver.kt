@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
 
 class DynamicIslandBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -20,7 +21,7 @@ class DynamicIslandBootReceiver : BroadcastReceiver() {
             .remove("found_port")
             .apply()
         runCatching {
-            context.startService(Intent(context, DynamicIslandOverlayService::class.java))
+            ContextCompat.startForegroundService(context, Intent(context, DynamicIslandOverlayService::class.java))
         }.onFailure {
             Log.w("SaltfishDynamicIsland", "Unable to restore persistent island after boot", it)
         }
