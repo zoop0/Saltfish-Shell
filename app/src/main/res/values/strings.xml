@@ -1791,7 +1791,7 @@
     <string name="settings_title_custom">Settings</string>
     <string name="settings_feature">Features</string>
     <string name="settings_root_autostart">Root device startup</string>
-    <string name="settings_root_autostart_desc">Detects normal Root and KernelSU temporary Root. Temporary Root must still be authorized when you configure it.</string>
+    <string name="settings_root_autostart_desc">Installs a dedicated KernelSU module to launch Saltfish Shell after boot. This starts the app only; Root or ADB activation must be renewed if the previous grant does not survive reboot.</string>
     <string name="settings_root_autostart_enabled">Root boot startup enabled; the Root manager module service will launch Saltfish Shell after reboot</string>
     <string name="settings_root_autostart_disabled">Root boot startup disabled</string>
     <string name="settings_root_autostart_failed">Failed to configure Root boot startup: %1$s</string>
