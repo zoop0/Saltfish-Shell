@@ -119,45 +119,18 @@ fun SettingPager(
                     onClick = { imagePicker.launch("image/*") })
                 SettingsAction(stringResource(R.string.settings_ui_style), stringResource(R.string.settings_ui_style_desc), Icons.Rounded.Palette,
                     onClick = { settings.setUiMode(UiMode.Miuix.value) })
+                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
+                    onClick = { navigator.push(Route.DynamicIslandSettings) })
             }
 
             SettingsSection(stringResource(R.string.settings_more)) {
-                SettingsAction(stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc), Icons.Rounded.Language,
-                    trailing = stringResource(R.string.settings_choose), onClick = { languagePanel = true })
-                SettingsAction(stringResource(R.string.settings_open_source), stringResource(R.string.settings_open_source_desc), Icons.Rounded.Code,
-                    onClick = { navigator.push(Route.About) })
-                SettingsAction(stringResource(R.string.settings_join_qq), stringResource(R.string.settings_qq_number), Icons.Rounded.Code,
-                    onClick = {
-                        runCatching {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003"))
-                            context.startActivity(intent)
-                        }
-                    })
-            }
-
-            SettingsSection(stringResource(R.string.settings_project_team)) {
-                SettingsAction(stringResource(R.string.settings_about_saltfish), stringResource(R.string.settings_about_desc), Icons.Rounded.Code,
-                    onClick = { navigator.push(Route.About) })
+                SettingsAction(stringResource(R.string.settings_more), stringResource(R.string.settings_more_desc), Icons.Rounded.ExpandMore,
+                    onClick = { navigator.push(Route.MoreSettings) })
             }
         }
     }
 
-    if (languagePanel) {
-        AlertDialog(
-            onDismissRequest = { languagePanel = false },
-            title = { Text(stringResource(R.string.settings_language)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { settings.setLanguage(context, "zh-CN"); languagePanel = false }) { Text("简体中文") }
-                    TextButton(onClick = { settings.setLanguage(context, "zh-TW"); languagePanel = false }) { Text("繁體中文") }
-                    TextButton(onClick = { settings.setLanguage(context, "en"); languagePanel = false }) { Text("English") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { languagePanel = false }) { Text(stringResource(R.string.common_close)) } },
-        )
-    }
-}
+
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
