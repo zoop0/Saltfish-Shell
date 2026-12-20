@@ -387,7 +387,7 @@ fun SettingPagerMiuix(
                         ArrowPreference(
                             title = stringResource(R.string.settings_more),
                             summary = stringResource(R.string.settings_more_desc),
-                            startAction = { Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = colorScheme.onBackground) },
+                            startAction = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.MoreSettings) },
                         )
                     }
