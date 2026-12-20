@@ -1990,4 +1990,7 @@
     <string name="terminal_confirm_danger">此指令可能修改系统设置或删除数据。继续前请确认指令内容和操作目标。</string>
     <string name="terminal_cancel">取消</string>
     <string name="terminal_confirm_execute">执行</string>
+    <string name="island_notification_channel">流动岛</string>
+    <string name="island_notification_title">流动岛正在运行</string>
+    <string name="island_notification_summary">常驻悬浮层已启用，点击打开 Saltfish Shell。</string>
 </resources>
