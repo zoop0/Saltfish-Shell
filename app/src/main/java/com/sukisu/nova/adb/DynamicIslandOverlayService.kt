@@ -71,7 +71,7 @@ class DynamicIslandOverlayService : Service() {
         refreshIsland()
         val state = pairingPrefs.getString("state", "idle") ?: "idle"
         val active = state in setOf("searching", "found", "working", "connecting") ||
-            islandPrefs.getBoolean("enabled", false)
+            islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
         return if (active && Settings.canDrawOverlays(this)) START_STICKY else START_NOT_STICKY
     }
 
