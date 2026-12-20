@@ -54,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.MainActivity
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
@@ -118,6 +119,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     ) { granted ->
         if (granted) {
             if (startPairingService(context)) {
+                startDynamicIslandOverlay(context)
                 openSelectedDebugSettings(context, selected)
             } else {
                 isConnecting = false
@@ -189,6 +191,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         }
                                     } else {
                                         if (startPairingService(context)) {
+                                            startDynamicIslandOverlay(context)
                                             openSelectedDebugSettings(context, selected)
                                         } else {
                                             isConnecting = false
@@ -335,6 +338,16 @@ private fun startPairingService(context: android.content.Context): Boolean {
     }.onFailure {
         android.util.Log.e("SaltfishPairing", "Unable to start ADB pairing service", it)
     }.getOrDefault(false)
+}
+
+private fun startDynamicIslandOverlay(context: android.content.Context) {
+    val prefs = context.getSharedPreferences("saltfish_dynamic_island", 0)
+    if (prefs.getBoolean("enabled", false) && Build.VERSION.SDK_INT >= 26 &&
+        Settings.canDrawOverlays(context)
+    ) {
+        runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
+            .onFailure { android.util.Log.w("SaltfishPairing", "Unable to show Dynamic Island overlay", it) }
+    }
 }
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
