@@ -82,12 +82,9 @@ fun ActivationScreen(onBack: () -> Unit) {
     var isConnecting by remember { mutableStateOf(false) }
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
-    var pairingPort by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1)) }
-    var pairingCode by remember { mutableStateOf("") }
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == "state") pairingState = prefs.getString("state", "idle") ?: "idle"
-            if (key == "found_port") pairingPort = prefs.getInt("found_port", -1)
             if (key == "result") {
                 isConnecting = false
                 status = prefs.getString("result", context.getString(R.string.pairing_failed))
@@ -99,7 +96,6 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
-        pairingPort = pairingPrefs.getInt("found_port", -1)
     }
 
     val notificationPermission = rememberLauncherForActivityResult(
