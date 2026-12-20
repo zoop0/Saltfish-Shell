@@ -49,7 +49,7 @@ class AdbPairingService : Service() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.pairing_notification_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(null, null)
+                enableVibration(true)
                 setShowBadge(false)
             },
         )
@@ -63,6 +63,14 @@ class AdbPairingService : Service() {
                 startAsForeground(notification)
                 if (mdns == null) {
                     mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
+                }
+                serviceScope.launch {
+                    kotlinx.coroutines.delay(120_000)
+                    val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                    if (state == "searching") {
+                        mdns?.stop()
+                        finishWithMessage(getString(R.string.pairing_search_timeout))
+                    }
                 }
             }
             ACTION_REPLY -> {
@@ -117,6 +125,8 @@ class AdbPairingService : Service() {
             .setContentText(getString(R.string.pairing_searching_text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(openAppPendingIntent())
+            .setPriority(Notification.PRIORITY_HIGH)
             .build()
 
     private fun inputNotification(port: Int): Notification {
@@ -138,8 +148,19 @@ class AdbPairingService : Service() {
             .setContentTitle(getString(R.string.pairing_service_found_title))
             .setContentText(getString(R.string.pairing_service_found_text))
             .addAction(action)
+            .setContentIntent(openAppPendingIntent())
             .setOngoing(true)
+            .setPriority(Notification.PRIORITY_HIGH)
             .build()
+    }
+
+    private fun openAppPendingIntent(): PendingIntent {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+            ?: Intent(this, Class.forName("com.sukisu.nova.ui.MainActivity"))
+        return PendingIntent.getActivity(
+            this, 722, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun workingNotification(): Notification =
