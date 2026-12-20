@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -22,6 +23,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
+import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
 import com.sukisu.nova.ui.theme.MaterialExpressivePalette
@@ -192,6 +194,14 @@ class MainActivity : ComponentActivity() {
                 .restoreThemeTrial(this, taskId)
         } else {
             ThemeTrialManager.cleanupOrphan(this)
+        }
+
+        val islandPrefs = getSharedPreferences("saltfish_dynamic_island", MODE_PRIVATE)
+        if (Settings.canDrawOverlays(this) &&
+            islandPrefs.getBoolean("enabled", false) &&
+            islandPrefs.getBoolean("persistent", false)
+        ) {
+            runCatching { startService(Intent(this, DynamicIslandOverlayService::class.java)) }
         }
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
