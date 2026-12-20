@@ -86,6 +86,40 @@ class AdbPairingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            null -> {
+                // START_STICKY may restart this foreground service with a null intent
+                // after Android reclaims the process while the user is in Settings.
+                // Rebuild the discovery state instead of silently abandoning pairing.
+                when (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")) {
+                    "searching" -> {
+                        startAsForeground(searchingNotification())
+                        if (mdns == null) {
+                            mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
+                        }
+                        serviceScope.launch {
+                            kotlinx.coroutines.delay(120_000)
+                            if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle") == "searching") {
+                                mdns?.stop()
+                                finishWithMessage(getString(R.string.pairing_search_timeout))
+                            }
+                        }
+                    }
+                    "found" -> {
+                        val host = getSharedPreferences(PREFS, MODE_PRIVATE).getString("found_host", "").orEmpty()
+                        val port = getSharedPreferences(PREFS, MODE_PRIVATE).getInt("found_port", -1)
+                        if (host.isNotBlank() && port > 0) {
+                            startAsForeground(inputNotification(AdbMdns.ServiceEndpoint(host, port)))
+                        } else {
+                            finishWithMessage(getString(R.string.pairing_discovery_failed))
+                        }
+                    }
+                    "working", "connecting" -> {
+                        // The in-flight TLS coroutine cannot be reconstructed after process death.
+                        finishWithMessage(getString(R.string.pairing_connect_failed))
+                    }
+                    else -> return START_NOT_STICKY
+                }
+            }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
                 AdbSessionManager.close()
@@ -178,7 +212,10 @@ class AdbPairingService : Service() {
                                 Log.w("SaltfishAdbPairing", "Pairing failed", it)
                                 when (it) {
                                     is AdbInvalidPairingCodeException -> getString(R.string.pairing_wrong_code)
-                                    else -> getString(R.string.pairing_failed_detail, it.javaClass.simpleName)
+                                    else -> getString(
+                                        R.string.pairing_failed_detail,
+                                        it.message?.take(120)?.ifBlank { it.javaClass.simpleName } ?: it.javaClass.simpleName,
+                                    )
                                 }
                             } ?: getString(R.string.pairing_failed)
                             finishWithMessage(reason)
@@ -188,7 +225,12 @@ class AdbPairingService : Service() {
             }
             else -> return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        val currentState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+        return if (currentState in setOf("searching", "found", "working", "connecting")) {
+            START_STICKY
+        } else {
+            START_NOT_STICKY
+        }
     }
 
     private fun startAdbConnectDiscovery() {
