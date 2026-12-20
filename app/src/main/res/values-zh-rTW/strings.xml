@@ -1994,4 +1994,6 @@
     <string name="island_notification_channel">動態島</string>
     <string name="island_notification_title">動態島正在執行</string>
     <string name="island_notification_summary">常駐浮動層已啟用，點擊開啟 Saltfish Shell。</string>
+    <string name="home_backend_adb">目前後端：ADB Shell（UID 2000）</string>
+    <string name="home_backend_root">目前後端：Root（UID 0）</string>
 </resources>
