@@ -1,0 +1,166 @@
+package com.sukisu.nova.adb
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.RemoteInput
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.lifecycle.Observer
+import com.sukisu.nova.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class AdbPairingService : Service() {
+    companion object {
+        const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
+        private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
+        private const val EXTRA_PORT = "pairing_port"
+        private const val INPUT_CODE = "pairing_code"
+        private const val CHANNEL = "saltfish_adb_pairing"
+        private const val NOTIFICATION_ID = 721
+        fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
+    }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var mdns: AdbMdns? = null
+    private val observer = Observer<Int> { port ->
+        if (port > 0) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(port))
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.pairing_notification_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                setShowBadge(false)
+            },
+        )
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> {
+                val notification = searchingNotification()
+                startAsForeground(notification)
+                if (mdns == null) {
+                    mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
+                }
+            }
+            ACTION_REPLY -> {
+                val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString().orEmpty().trim()
+                val port = intent.getIntExtra(EXTRA_PORT, -1)
+                val notification = workingNotification()
+                startAsForeground(notification)
+                if (code.isBlank() || port <= 0) {
+                    finishWithMessage(getString(R.string.pairing_invalid_input))
+                } else {
+                    serviceScope.launch {
+                        val result = runCatching {
+                            val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
+                            val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
+                            AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
+                        }
+                        if (result.isSuccess && result.getOrDefault(false)) {
+                            mdns?.stop()
+                            finishWithMessage(getString(R.string.pairing_success))
+                        } else {
+                            val reason = result.exceptionOrNull()?.let {
+                                Log.w("SaltfishAdbPairing", "Pairing failed", it)
+                                when (it) {
+                                    is AdbInvalidPairingCodeException -> getString(R.string.pairing_wrong_code)
+                                    else -> getString(R.string.pairing_failed_detail, it.javaClass.simpleName)
+                                }
+                            } ?: getString(R.string.pairing_failed)
+                            finishWithMessage(reason)
+                        }
+                    }
+                }
+            }
+            else -> return START_NOT_STICKY
+        }
+        return START_REDELIVER_INTENT
+    }
+
+    private fun startAsForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun searchingNotification(): Notification =
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(getString(R.string.pairing_searching_title))
+            .setContentText(getString(R.string.pairing_searching_text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+    private fun inputNotification(port: Int): Notification {
+        val replyIntent = Intent(this, AdbPairingService::class.java)
+            .setAction(ACTION_REPLY)
+            .putExtra(EXTRA_PORT, port)
+        val pending = PendingIntent.getForegroundService(
+            this, port, replyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
+        )
+        val input = RemoteInput.Builder(INPUT_CODE)
+            .setLabel(getString(R.string.pairing_input_hint))
+            .build()
+        val action = Notification.Action.Builder(
+            null, getString(R.string.pairing_enter_code), pending,
+        ).addRemoteInput(input).build()
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(getString(R.string.pairing_service_found_title))
+            .setContentText(getString(R.string.pairing_service_found_text))
+            .addAction(action)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun workingNotification(): Notification =
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(getString(R.string.pairing_working_title))
+            .setContentText(getString(R.string.pairing_working_text))
+            .setOngoing(true)
+            .build()
+
+    private fun finishWithMessage(message: String) {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).notify(
+            NOTIFICATION_ID,
+            Notification.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle(getString(R.string.pairing_result_title))
+                .setContentText(message)
+                .setAutoCancel(true)
+                .build(),
+        )
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        mdns?.stop()
+        mdns = null
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
