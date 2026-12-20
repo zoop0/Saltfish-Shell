@@ -215,6 +215,7 @@ fun SettingPagerMaterial(
                                 )
                             }
                         )
+                    }
                     add {
                         val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
                         SegmentedListItem(
