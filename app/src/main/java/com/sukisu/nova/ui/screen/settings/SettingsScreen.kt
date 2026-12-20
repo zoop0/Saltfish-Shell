@@ -129,8 +129,7 @@ fun SettingPager(
             }
         }
     }
-
-
+}
 
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
