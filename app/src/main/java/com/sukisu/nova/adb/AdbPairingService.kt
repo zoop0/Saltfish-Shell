@@ -208,13 +208,14 @@ class AdbPairingService : Service() {
                             startAsForeground(workingNotification())
                             startAdbConnectDiscovery()
                         } else {
-                            val reason = result.exceptionOrNull()?.let {
-                                Log.w("SaltfishAdbPairing", "Pairing failed", it)
-                                when (it) {
+                            val reason = result.exceptionOrNull()?.let { error ->
+                                Log.w("SaltfishAdbPairing", "Pairing failed", error)
+                                when (error) {
                                     is AdbInvalidPairingCodeException -> getString(R.string.pairing_wrong_code)
                                     else -> getString(
                                         R.string.pairing_failed_detail,
-                                        it.message?.take(120)?.ifBlank { it.javaClass.simpleName } ?: it.javaClass.simpleName,
+                                        error.message?.take(120)?.ifBlank { error.javaClass.simpleName }
+                                            ?: error.javaClass.simpleName,
                                     )
                                 }
                             } ?: getString(R.string.pairing_failed)
