@@ -89,9 +89,10 @@ fun ActivationScreen(onBack: () -> Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == "state") pairingState = prefs.getString("state", "idle") ?: "idle"
             if (key == "found_port") pairingPort = prefs.getInt("found_port", -1)
-            if (key == "result" && prefs.getString("state", "idle") == "success") {
+            if (key == "result") {
                 isConnecting = false
-                status = context.getString(R.string.pairing_success)
+                status = prefs.getString("result", context.getString(R.string.pairing_failed))
+                    ?: context.getString(R.string.pairing_failed)
             }
         }
         pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -368,11 +369,11 @@ private fun IslandStatusCapsule(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val label = when (state) {
-                    "searching" -> R.string.pairing_searching_text
+                    "searching" -> R.string.pairing_island_searching
                     "found" -> R.string.pairing_island_found
-                    "working" -> R.string.pairing_working_text
-                    "success" -> R.string.pairing_success
-                    "failed" -> R.string.pairing_failed
+                    "working" -> R.string.pairing_island_working
+                    "success" -> R.string.pairing_island_success
+                    "failed" -> R.string.pairing_island_failed
                     else -> R.string.pairing_island_ready
                 }
                 Text(
