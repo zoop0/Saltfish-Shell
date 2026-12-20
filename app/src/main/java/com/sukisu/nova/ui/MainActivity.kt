@@ -101,6 +101,7 @@ import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
+import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
 import com.sukisu.nova.ui.screen.appicon.AppIconScreen
@@ -355,6 +356,9 @@ class MainActivity : ComponentActivity() {
                             entry<Route.BatteryMagic>(swipeDismiss = swipeDismiss) { BatteryMagicScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, runStartupCheck = true) }
+                            entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
+                            entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
                             entry<Route.DynamicIslandSettings>(swipeDismiss = swipeDismiss) {
                                 DynamicIslandSettingsScreen(onBack = { navigator.pop() })
                             }
