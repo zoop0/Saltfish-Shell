@@ -30,7 +30,7 @@ class AdbClient(
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
 
     fun connect() {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "ADB TLS requires Android 9 or later" }
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "Wireless ADB TLS requires Android 11 or later" }
         val raw = Socket()
         raw.tcpNoDelay = true
         raw.connect(InetSocketAddress(host, port), 8_000)
@@ -114,7 +114,7 @@ class AdbClient(
         val checksum = buffer.int
         val magic = buffer.int
         require(dataLength in 0..AdbMessage.MAX_DATA_LENGTH) { "Invalid ADB packet length: $dataLength" }
-        val data = if (dataLength == 0) null else ByteArray(dataLength).also(input::readFully)
+        val data = if (dataLength == 0) null else ByteArray(dataLength).also { input.readFully(it) }
         return AdbMessage(command, arg0, arg1, dataLength, checksum, magic, data).also { it.validateOrThrow() }
     }
 
