@@ -300,7 +300,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     ActivationMethod.TERMINAL -> {
                                         // The terminal option opens the in-app terminal directly.
                                         // It must not redirect users to Developer Options.
-                                        navigator.push(Route.TerminalDebug)
+                                        navigator.push(Route.Terminal)
                                         isConnecting = false
                                     }
                                     ActivationMethod.PC_CODE -> {
