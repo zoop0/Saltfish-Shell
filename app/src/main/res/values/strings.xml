@@ -1960,4 +1960,14 @@
     <string name="pairing_connecting">Pairing completed. Establishing the ADB Shell connection…</string>
     <string name="pairing_connect_failed">Pairing completed, but the ADB Shell connection failed. Keep Wireless debugging enabled and try again.</string>
     <string name="pairing_unexpected_uid">Connected, but the system returned Shell UID %1$d. Activation was not marked successful to avoid misidentifying privileges.</string>
+    <string name="terminal_title">Command terminal</string>
+    <string name="terminal_input_hint">Enter a shell command</string>
+    <string name="terminal_run">Run command</string>
+    <string name="terminal_clear">Clear output</string>
+    <string name="terminal_warning">Commands run through the active ADB Shell (UID 2000) or Root backend. Only run commands you understand.</string>
+    <string name="terminal_no_backend">No active ADB Shell or Root authorization. Activate Shell or grant Root access first.</string>
+    <string name="terminal_empty">Enter a command first.</string>
+    <string name="terminal_completed">Command completed</string>
+    <string name="terminal_failed">Command failed: %1$s</string>
+    <string name="terminal_no_output">Command completed with no output</string>
 </resources>

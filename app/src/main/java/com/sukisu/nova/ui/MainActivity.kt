@@ -97,6 +97,7 @@ import com.sukisu.nova.ui.screen.about.AboutScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
+import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -434,6 +435,7 @@ class MainActivity : ComponentActivity() {
                                 entry<Route.Kpm>(swipeDismiss = swipeDismiss)  { KpmScreen() }
                                 entry<Route.SuSFS>(swipeDismiss = swipeDismiss)  { key -> SuSFSScreen(key.tab) }
                                 entry<Route.Tool>(swipeDismiss = swipeDismiss)  { ToolsScreen() }
+                                entry<Route.Terminal>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }) }
                                 entry<Route.UmountManager>(swipeDismiss = swipeDismiss)  { UmountManagerScreen() }
                                 entry<Route.KernelModules>(swipeDismiss = swipeDismiss)  { KernelModulesScreen() }
                                 entry<Route.DynamicManagers>(swipeDismiss = swipeDismiss) { DynamicManagersScreen() }

@@ -1955,4 +1955,14 @@
     <string name="pairing_connecting">配對完成，正在建立 ADB Shell 連線…</string>
     <string name="pairing_connect_failed">配對已完成，但 ADB Shell 連線失敗。請確認無線偵錯仍保持開啟後重試。</string>
     <string name="pairing_unexpected_uid">已連線，但系統回傳的 Shell UID 為 %1$d；為避免權限誤判，本次不標記為啟用成功。</string>
+    <string name="terminal_title">指令終端</string>
+    <string name="terminal_input_hint">輸入 Shell 指令</string>
+    <string name="terminal_run">執行指令</string>
+    <string name="terminal_clear">清除輸出</string>
+    <string name="terminal_warning">指令將透過目前的 ADB Shell（UID 2000）或 Root 後端執行。請只執行你理解的指令。</string>
+    <string name="terminal_no_backend">目前沒有可用的 ADB Shell 或 Root 授權，請先啟用 Shell 或授予 Root 權限。</string>
+    <string name="terminal_empty">請先輸入指令。</string>
+    <string name="terminal_completed">指令執行完成</string>
+    <string name="terminal_failed">指令執行失敗：%1$s</string>
+    <string name="terminal_no_output">指令已執行，沒有輸出內容</string>
 </resources>

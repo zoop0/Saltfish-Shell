@@ -146,7 +146,7 @@ fun SettingPager(
                 SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
-                    onClick = { navigator.push(Route.Tool) })
+                    onClick = { navigator.push(Route.Terminal) })
                 SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
                     onClick = { navigator.push(Route.BatteryMagic) })
             }
