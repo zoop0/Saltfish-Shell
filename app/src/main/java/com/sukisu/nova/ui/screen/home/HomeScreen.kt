@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,7 @@ import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
+import com.sukisu.nova.R
 import android.os.SystemClock
 
 @Composable
@@ -62,7 +64,7 @@ fun HomePager(
     val authorizedCount = homeLoadState.content?.superuserCount
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val activationStarted = remember { activationPrefs.getLong("activated_elapsed_realtime", 0L) }
-    val runtimeText = if (activationStarted <= 0L || activationStarted > SystemClock.elapsedRealtime()) "未激活" else {
+    val runtimeText = if (activationStarted <= 0L || activationStarted > SystemClock.elapsedRealtime()) stringResource(R.string.home_shell_not_activated) else {
         val elapsedSeconds = (SystemClock.elapsedRealtime() - activationStarted) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
@@ -117,7 +119,7 @@ fun HomePager(
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { navigator.push(Route.About) }) {
-                Icon(Icons.Rounded.AccountCircle, contentDescription = "关于")
+                Icon(Icons.Rounded.AccountCircle, contentDescription = stringResource(R.string.about))
             }
         }
 
@@ -137,18 +139,18 @@ fun HomePager(
                         )
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("Shell 服务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(if (activationStarted > 0L && activationStarted <= SystemClock.elapsedRealtime()) "已激活" else "尚未激活", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(if (activationStarted > 0L && activationStarted <= SystemClock.elapsedRealtime()) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text(
-                    "连接 Android 无线调试，建立并验证独立的 ADB Shell 会话。",
+                    stringResource(R.string.home_shell_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Button(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Wifi, contentDescription = null)
-                    Text("  开始激活")
+                    Text("  "+stringResource(R.string.home_start_activation))
                 }
             }
         }
@@ -162,8 +164,8 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("已授权的应用总数", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(authorizedCount?.toString() ?: "暂不可用", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.home_authorized_apps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(authorizedCount?.toString() ?: stringResource(R.string.home_unavailable), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
             Card(
@@ -174,7 +176,7 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("运行时长", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.home_runtime), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(runtimeText, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
@@ -186,10 +188,10 @@ fun HomePager(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("设备信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                DeviceInfoRow("管理器版本", versionName)
-                DeviceInfoRow("设备型号", Build.MODEL.ifBlank { "—" })
-                DeviceInfoRow("安卓版本", "Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")
+                Text(stringResource(R.string.home_device_info), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                DeviceInfoRow(stringResource(R.string.home_manager_version_cn), versionName)
+                DeviceInfoRow(stringResource(R.string.home_device_model_cn), Build.MODEL.ifBlank { "—" })
+                DeviceInfoRow(stringResource(R.string.home_android_version_cn), "Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")
             }
         }
     }
@@ -206,16 +208,16 @@ fun ShellPermissionsPager(
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Shell 权限", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("尚未获得 Shell 会话", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.home_shell_session_missing), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Shell 权限仅在 ADB 连接、密钥认证、服务启动和 UID 验证全部通过后开放。当前不会显示或授予虚假的权限状态。",
+                    stringResource(R.string.home_shell_permission_rule),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("前往激活")
+                    Text(stringResource(R.string.home_go_activate))
                 }
             }
         }
@@ -232,13 +234,13 @@ fun StatusPager(
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("运行状态与终端", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("调试连接", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("未连接", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.home_debug_connection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.home_disconnected), color = MaterialTheme.colorScheme.error)
                 Text(
-                    "完成无线调试配对和 ADB Shell 身份验证后，这里才会显示实时连接状态与终端监测信息。",
+                    stringResource(R.string.home_status_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -246,10 +248,10 @@ fun StatusPager(
         }
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("指令终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("需要先完成 Shell 激活", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_terminal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.home_activate_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "当前未建立真实 Shell 会话，命令执行入口保持关闭，不会模拟命令输出。",
+                    stringResource(R.string.home_terminal_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
