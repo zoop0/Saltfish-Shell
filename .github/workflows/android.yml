@@ -32,7 +32,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" "ndk;29.0.14206865"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" "cmake;3.31.0" "ndk;29.0.14206865"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
