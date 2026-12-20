@@ -35,6 +35,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,7 +66,16 @@ fun HomePager(
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
-    val activationStarted = remember { activationPrefs.getLong("activated_elapsed_realtime", 0L) }
+    var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
+    DisposableEffect(activationPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "activated_elapsed_realtime") {
+                activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)
+            }
+        }
+        activationPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val runtimeText = if (activationStarted <= 0L || activationStarted > SystemClock.elapsedRealtime()) stringResource(R.string.home_shell_not_activated) else {
         val elapsedSeconds = (SystemClock.elapsedRealtime() - activationStarted) / 1000L
         val days = elapsedSeconds / 86400L
