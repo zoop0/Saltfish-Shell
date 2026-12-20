@@ -39,6 +39,7 @@ import com.sukisu.nova.ui.util.HomeLayout
 import com.sukisu.nova.ui.util.HomeStatusAlignment
 import com.sukisu.nova.ui.util.HomeStatusStyle
 import com.sukisu.nova.ui.util.ImageStorage
+import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.ImportedTheme
 import com.sukisu.nova.ui.util.ImportedThemeVariant
 import com.sukisu.nova.ui.util.ThemePackageAdaptiveExport
@@ -2749,9 +2750,12 @@ homePillScale = repo.homePillScale,
     }
 
     fun setLanguage(context: Context, tag: String) {
-        if (repo.appLanguage == tag) return
+        if (repo.appLanguage == tag && LocaleHelper.getCurrentLanguage(context) == tag) return
         repo.appLanguage = tag
+        LocaleHelper.setLanguage(context, tag)
         _uiState.update { it.copy(appLanguage = tag) }
+        // Android 13+ recreates the activity when applicationLocales changes.
+        // Older Android versions use the wrapped context and need an explicit recreate.
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
             context.findActivity()?.recreate()
         }
