@@ -78,17 +78,26 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     var selected by remember { mutableStateOf(initialMethod) }
     var methodsExpanded by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf(context.getString(R.string.activation_not_activated)) }
+    var status by remember {
+        mutableStateOf(
+            if (prefs.getBoolean("activated", false)) context.getString(R.string.activation_connected)
+            else context.getString(R.string.activation_not_activated)
+        )
+    }
     var isConnecting by remember { mutableStateOf(false) }
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
     DisposableEffect(pairingPrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == "state") pairingState = prefs.getString("state", "idle") ?: "idle"
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
+            if (key == "state") pairingState = statePrefs.getString("state", "idle") ?: "idle"
             if (key == "result") {
-                isConnecting = false
-                status = prefs.getString("result", context.getString(R.string.pairing_failed))
-                    ?: context.getString(R.string.pairing_failed)
+                val activated = context.getSharedPreferences("saltfish_activation", 0).getBoolean("activated", false)
+                if (pairingState == "success" || pairingState == "failed" || pairingState == "idle") {
+                    isConnecting = false
+                }
+                status = if (activated) context.getString(R.string.activation_connected)
+                    else statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.activation_not_activated)
             }
         }
         pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -96,6 +105,10 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
+        isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
+        status = if (prefs.getBoolean("activated", false)) context.getString(R.string.activation_connected)
+            else pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.activation_not_activated)
     }
 
     val notificationPermission = rememberLauncherForActivityResult(
@@ -202,6 +215,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                         OutlinedButton(
                             onClick = {
                                 isConnecting = false
+                                context.startService(AdbPairingService.disconnectIntent(context))
                                 status = context.getString(R.string.activation_not_activated)
                             },
                             modifier = Modifier.weight(1f),
