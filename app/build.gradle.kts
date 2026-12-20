@@ -209,6 +209,7 @@ dependencies {
     implementation(project(":ai-api"))
     implementation(libs.androidx.exifinterface)
     implementation("io.github.vvb2060.ndk:boringssl:20250114")
+    implementation("org.conscrypt:conscrypt-android:2.5.2")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
 
     // The assistant itself is optional: a drop-in app/libs/ai.aar wins,
