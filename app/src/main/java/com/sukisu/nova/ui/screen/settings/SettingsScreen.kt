@@ -148,7 +148,7 @@ fun SettingPager(
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Tool) })
                 SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { Toast.makeText(context, context.getString(R.string.settings_battery_unavailable), Toast.LENGTH_SHORT).show() })
+                    onClick = { navigator.push(Route.BatteryMagic) })
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {

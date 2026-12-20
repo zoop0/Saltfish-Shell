@@ -1925,4 +1925,17 @@
     <string name="donation_footer">Every bit of support helps us update the app faster and make Saltfish Shell better.</string>
     <string name="donation_disclaimer_title">Donation notice</string>
     <string name="donation_disclaimer">Donations are entirely voluntary and are initiated at the donor\'s own discretion. The author does not require or solicit payment as a condition of using the app, and a donation does not purchase goods or services. Please verify the recipient and amount before paying. The donor is responsible for deciding whether to pay and for entering the amount. If a payment is mistaken or disputed, use WeChat Pay\'s official support and dispute channels. Nothing in this notice excludes responsibilities that cannot legally be excluded.</string>
+    <string name="battery_magic_title">Battery wizard</string>
+    <string name="battery_magic_level">Simulated battery level: %1$d%%</string>
+    <string name="battery_magic_status">Simulated battery state</string>
+    <string name="battery_magic_charging">Charging</string>
+    <string name="battery_magic_discharging">Discharging</string>
+    <string name="battery_magic_not_charging">Not charging</string>
+    <string name="battery_magic_full">Full</string>
+    <string name="battery_magic_apply">Apply simulation</string>
+    <string name="battery_magic_reset">Restore real battery state</string>
+    <string name="battery_magic_warning">This changes Android's reported battery state for testing only. It does not change the physical battery. Restore the real state when finished.</string>
+    <string name="battery_magic_success">Battery simulation applied</string>
+    <string name="battery_magic_reset_success">Real battery state restored</string>
+    <string name="battery_magic_failed">Battery simulation failed: %1$s</string>
 </resources>

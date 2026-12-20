@@ -1920,4 +1920,17 @@
     <string name="donation_footer">你的每一份支持，都會成為我們持續更新的動力，讓 Saltfish Shell 變得更好。</string>
     <string name="donation_disclaimer_title">贊賞須知</string>
     <string name="donation_disclaimer">贊賞完全出於贊賞者自願，是否付款及付款金額均由贊賞者自行決定。作者不以贊賞作為使用軟體的條件，贊賞也不代表購買商品或服務。付款前請仔細核對收款方與金額。付款後如有誤付或爭議，請透過微信支付官方客服及爭議處理管道解決。本聲明不免除法律規定不得排除的責任。</string>
+    <string name="battery_magic_title">電池魔法師</string>
+    <string name="battery_magic_level">模擬電量：%1$d%%</string>
+    <string name="battery_magic_status">模擬電池狀態</string>
+    <string name="battery_magic_charging">充電中</string>
+    <string name="battery_magic_discharging">放電中</string>
+    <string name="battery_magic_not_charging">未充電</string>
+    <string name="battery_magic_full">已充滿</string>
+    <string name="battery_magic_apply">套用模擬狀態</string>
+    <string name="battery_magic_reset">還原真實電池狀態</string>
+    <string name="battery_magic_warning">此功能僅用於測試 Android 回報的電池狀態，不會改變真實電池電量。使用完成後請還原真實狀態。</string>
+    <string name="battery_magic_success">電池模擬狀態已套用</string>
+    <string name="battery_magic_reset_success">已還原真實電池狀態</string>
+    <string name="battery_magic_failed">電池模擬失敗：%1$s</string>
 </resources>

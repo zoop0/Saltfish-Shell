@@ -63,6 +63,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object BatteryMagic : Route
+
+    @Parcelize
+    @Serializable
     data object Sulog : Route
 
     
