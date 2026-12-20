@@ -25,6 +25,10 @@ class AdbPairingService : Service() {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val EXTRA_PORT = "pairing_port"
+        private const val EXTRA_CODE = "pairing_code_extra"
+        const val PREFS = "saltfish_pairing_state"
+        fun replyIntent(context: Context, port: Int, code: String) = Intent(context, AdbPairingService::class.java)
+            .setAction(ACTION_REPLY).putExtra(EXTRA_PORT, port).putExtra(EXTRA_CODE, code)
         private const val INPUT_CODE = "pairing_code"
         private const val CHANNEL = "saltfish_adb_pairing"
         private const val NOTIFICATION_ID = 721
@@ -35,6 +39,8 @@ class AdbPairingService : Service() {
     private var mdns: AdbMdns? = null
     private val observer = Observer<Int> { port ->
         if (port > 0) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putInt("found_port", port).putString("state", "found").apply()
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(port))
         }
     }
@@ -52,6 +58,7 @@ class AdbPairingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "searching").putInt("found_port", -1).apply()
                 val notification = searchingNotification()
                 startAsForeground(notification)
                 if (mdns == null) {
@@ -59,8 +66,10 @@ class AdbPairingService : Service() {
                 }
             }
             ACTION_REPLY -> {
-                val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString().orEmpty().trim()
+                val code = (intent.getStringExtra(EXTRA_CODE)
+                    ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString()).orEmpty().trim()
                 val port = intent.getIntExtra(EXTRA_PORT, -1)
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "working").apply()
                 val notification = workingNotification()
                 startAsForeground(notification)
                 if (code.isBlank() || port <= 0) {
@@ -95,7 +104,7 @@ class AdbPairingService : Service() {
 
     private fun startAsForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE)
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -142,6 +151,9 @@ class AdbPairingService : Service() {
             .build()
 
     private fun finishWithMessage(message: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("state", if (message == getString(R.string.pairing_success)) "success" else "failed")
+            .putString("result", message).apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
