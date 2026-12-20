@@ -1,8 +1,15 @@
 package com.sukisu.nova.ui.screen.activation
 
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,14 +19,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,8 +32,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -42,193 +46,211 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.sukisu.nova.ui.MainActivity
 
-/**
- * Saltfish Shell activation entry.
- *
- * This screen intentionally does not call Shizuku APIs or claim activation
- * based on a saved preference. The ADB pairing/transport backend must report
- * a verified shell identity before the app can enable privileged features.
- */
+private enum class ActivationMethod(val title: String, val detail: String) {
+    WIRELESS("无线调试", "Android 11 及以上：使用系统无线调试配对码"),
+    TERMINAL("终端调试", "Android 10 及以下或无线调试不可用时使用"),
+    PC_CODE("电脑调试 · 代码调试", "通过电脑执行配对与连接命令"),
+    PC_TOOL("电脑调试 · 工具调试", "使用电脑端工具建立连接"),
+    ROOT("Root 连接", "仅适用于设备已具备并授权 Root 服务的情况"),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var expanded by remember { mutableStateOf(true) }
+    val prefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
+    val wirelessAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val initialMethod = remember {
+        runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }
+            .getOrNull()
+            ?.takeIf { it != ActivationMethod.WIRELESS || wirelessAvailable }
+            ?: if (wirelessAvailable) ActivationMethod.WIRELESS else ActivationMethod.TERMINAL
+    }
+    var selected by remember { mutableStateOf(initialMethod) }
+    var methodsExpanded by remember { mutableStateOf(true) }
+    var status by remember { mutableStateOf("未激活") }
+    var isConnecting by remember { mutableStateOf(false) }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) postPairingNotification(context)
+        openSelectedDebugSettings(context, selected)
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("请选择您的激活方式", fontWeight = FontWeight.SemiBold) },
+                title = { Text("请选择你的激活方式", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
-                }
+                },
             )
-        }
+        },
     ) { insets ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(insets)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxSize().padding(insets)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
-                Column(Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { expanded = !expanded },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            modifier = Modifier.padding(end = 12.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Icon(
-                                Icons.Default.Wifi,
-                                contentDescription = null,
-                                modifier = Modifier.padding(10.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "通过 Android 系统无线调试建立 ADB Shell 会话",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = if (expanded) "收起" else "展开"
-                        )
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("设备名称：${Build.MODEL.ifBlank { "Android 设备" }}",
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("连接状态", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(status, fontWeight = FontWeight.SemiBold,
+                            color = if (status == "已连接") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                     }
-
-                    if (expanded) {
-                        Spacer(Modifier.height(18.dp))
-                        Text("激活步骤", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(12.dp))
-                        ActivationStep("01", "开启开发者选项", "在系统设置中启用开发者选项。")
-                        ActivationStep("02", "开启无线调试", "进入无线调试页面，并保持设备连接同一网络。")
-                        ActivationStep("03", "系统配对", "选择“使用配对码配对设备”，按系统页面提示完成配对。")
-                        ActivationStep("04", "建立 Shell 会话", "Saltfish Shell 将连接 ADB 服务，并验证实际 Shell UID。")
-                        Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
-                                val intent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                                runCatching { context.startActivity(intent) }
-                                    .onFailure {
-                                        runCatching {
-                                            context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                                        }
-                                    }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("打开系统开发者选项")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS"))
-                                }.onFailure {
-                                    runCatching {
-                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                                    }
+                                prefs.edit().putString("last_method", selected.name).apply()
+                                isConnecting = true
+                                status = if (selected == ActivationMethod.WIRELESS) "等待系统配对" else "等待授权连接"
+                                if (selected == ActivationMethod.WIRELESS && Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    if (selected == ActivationMethod.WIRELESS) postPairingNotification(context)
+                                    openSelectedDebugSettings(context, selected)
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("打开无线调试设置")
-                        }
+                            modifier = Modifier.weight(1f),
+                        ) { Text(if (isConnecting) "继续连接" else "开始连接") }
+                        OutlinedButton(
+                            onClick = {
+                                isConnecting = false
+                                status = "未激活"
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text("断开连接") }
                     }
+                    Text(
+                        "连接成功后才会记录为已连接；仅打开系统设置或完成配对，不会被误判为 Shell 已激活。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        Icons.Default.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(end = 10.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                CircleShape
-                            )
-                            .padding(6.dp)
-                    )
-                    Column {
-                        Text("尚未激活", fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "完成系统配对后，应用还需要建立独立 ADB 连接并验证 Shell 身份。当前不会把“已配对”或本地缓存误判为激活成功。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { methodsExpanded = !methodsExpanded },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("选择调试方式", modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Icon(if (methodsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (methodsExpanded) "收起" else "展开")
+                    }
+                    if (methodsExpanded) {
+                        if (wirelessAvailable) {
+                            MethodRow(ActivationMethod.WIRELESS, selected) { selected = it }
+                        }
+                        MethodRow(ActivationMethod.TERMINAL, selected) { selected = it }
+                        Text("电脑调试", style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 12.dp, top = 8.dp))
+                        MethodRow(ActivationMethod.PC_CODE, selected) { selected = it }
+                        MethodRow(ActivationMethod.PC_TOOL, selected) { selected = it }
+                        MethodRow(ActivationMethod.ROOT, selected) { selected = it }
                     }
                 }
             }
 
-            Spacer(Modifier.weight(1f))
-            Text(
-                "安全提示：配对码由 Android 系统生成。Saltfish Shell 不会读取、伪造或绕过系统配对确认。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (selected == ActivationMethod.WIRELESS) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("无线调试配对", fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text(
+                            "点击“开始连接”后会发送“正在搜索配对码”通知并打开系统无线调试设置。请在系统页面选择“使用配对码配对设备”。当前版本尚未接入自动 mDNS 配对码发现与 ADB TLS 连接，不能自动显示“已找到配对码”。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            } else {
+                Text(selected.detail, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
 
 @Composable
-private fun ActivationStep(number: String, title: String, description: String) {
+private fun MethodRow(
+    method: ActivationMethod,
+    selected: ActivationMethod,
+    onSelect: (ActivationMethod) -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.Top
+        modifier = Modifier.fillMaxWidth().clickable { onSelect(method) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            number,
-            modifier = Modifier
-                .padding(end = 12.dp)
-                .background(
-                    MaterialTheme.colorScheme.secondaryContainer,
-                    RoundedCornerShape(8.dp)
-                )
-                .padding(horizontal = 9.dp, vertical = 5.dp),
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        RadioButton(selected = selected == method, onClick = { onSelect(method) })
+        Column(Modifier.weight(1f)) {
+            Text(method.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(method.detail, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+private fun postPairingNotification(context: android.content.Context) {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    val channelId = "saltfish_pairing"
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+            NotificationChannel(channelId, "无线调试配对", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+    }
+    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    val pendingIntent = launchIntent?.let {
+        PendingIntent.getActivity(context, 721, it, PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
+    }
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        android.app.Notification.Builder(context, channelId)
+    } else {
+        @Suppress("DEPRECATION")
+        android.app.Notification.Builder(context)
+    }
+    builder.setSmallIcon(android.R.drawable.stat_sys_warning)
+        .setContentTitle("Saltfish Shell")
+        .setContentText("正在搜索配对码，请打开系统无线调试并选择使用配对码配对")
+        .setAutoCancel(true)
+    if (pendingIntent != null) builder.setContentIntent(pendingIntent)
+    runCatching { manager.notify(721, builder.build()) }
+}
+
+private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
+    val intent = when (method) {
+        ActivationMethod.WIRELESS -> Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        ActivationMethod.TERMINAL, ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL, ActivationMethod.ROOT ->
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+    }
+    runCatching { context.startActivity(intent) }
+        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
 }
