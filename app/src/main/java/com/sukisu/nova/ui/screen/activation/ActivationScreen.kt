@@ -321,13 +321,20 @@ private fun MethodRow(
     }
 }
 
-private fun startPairingService(context: android.content.Context): Boolean =
-    runCatching {
+private fun startPairingService(context: android.content.Context): Boolean {
+    val notifications = context.getSystemService(android.app.NotificationManager::class.java)
+    if (notifications?.areNotificationsEnabled() != true) return false
+    if (Build.VERSION.SDK_INT >= 26) {
+        val channel = notifications.getNotificationChannel("saltfish_adb_pairing_v2")
+        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+    }
+    return runCatching {
         ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
         true
     }.onFailure {
         android.util.Log.e("SaltfishPairing", "Unable to start ADB pairing service", it)
     }.getOrDefault(false)
+}
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
     val intent = when (method) {
