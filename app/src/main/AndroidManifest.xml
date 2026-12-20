@@ -284,6 +284,12 @@
             tools:targetApi="S" />
 
         <service
+            android:name=".adb.AdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="shortService"
+            tools:targetApi="S" />
+
+        <service
             android:name=".ui.util.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
