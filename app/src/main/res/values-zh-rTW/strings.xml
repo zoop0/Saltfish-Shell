@@ -1968,4 +1968,6 @@
     <string name="activation_root_failed">Root 啟用失敗：%1$s</string>
     <string name="activation_terminal_requires_root">Android 10 及以下沒有系統無線偵錯。沒有 Root 或執行 ADB 的電腦時，一般終端應用程式無法自行取得 ADB Shell 權限。</string>
     <string name="activation_pc_requires_external">此方式需要連接已安裝 Android Platform Tools 的電腦。僅開啟開發者選項並不代表 Shell 已啟用。</string>
+    <string name="settings_ui_mode_miuix">Miuix</string>
+    <string name="settings_ui_mode_material">Material</string>
 </resources>
