@@ -67,7 +67,7 @@ fun SettingPager(
     var bootLoading by remember { mutableStateOf(true) }
     var suDowngradeEnabled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        bootEnabled = RootStartupManager.isEnabled()
+        bootEnabled = RootStartupManager.isEnabled(context)
         suDowngradeEnabled = context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false)
         bootLoading = false
     }
@@ -104,7 +104,7 @@ fun SettingPager(
                         scope.launch {
                             bootLoading = true
                             val result = runCatching {
-                                RootStartupManager.setEnabled(checked, context.packageName)
+                                RootStartupManager.setEnabled(checked, context.packageName, context)
                             }
                             if (result.isSuccess) {
                                 bootEnabled = checked
