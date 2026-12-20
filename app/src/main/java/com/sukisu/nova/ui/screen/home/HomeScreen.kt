@@ -69,7 +69,7 @@ fun HomePager(
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
         val minutes = (elapsedSeconds % 3600L) / 60L
-        if (days > 0) "${days}天 ${hours}小时" else if (hours > 0) "${hours}小时 ${minutes}分钟" else "${minutes}分钟"
+        if (days > 0) stringResource(R.string.home_runtime_days, days, hours) else if (hours > 0) stringResource(R.string.home_runtime_hours, hours, minutes) else stringResource(R.string.home_runtime_minutes, minutes)
     }
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
