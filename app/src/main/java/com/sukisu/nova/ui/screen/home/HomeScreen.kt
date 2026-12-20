@@ -79,7 +79,7 @@ fun HomePager(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 30.dp, bottom = bottomInnerPadding + 20.dp),
+            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp, bottom = bottomInnerPadding + 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(
@@ -100,7 +100,7 @@ fun HomePager(
             }
             Text(
                 "Saltfish Shell",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
