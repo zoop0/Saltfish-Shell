@@ -75,12 +75,22 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
     var overlayGranted by remember {
         mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
     }
+    var localNetworkGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
+    }
+    val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+    }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationGranted = hasNotificationAccess()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationGranted = hasNotificationAccess()
         overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
+        localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
         if (enabled && overlayGranted) {
             runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
         }
@@ -161,6 +171,15 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            if (!localNetworkGranted) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_local_network),
+                    action = stringResource(R.string.island_permission_go),
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 37) localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    },
+                )
+            }
             if (!overlayGranted) {
                 PermissionGrantRow(
                     title = stringResource(R.string.island_permission_overlay),
