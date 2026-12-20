@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +50,10 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
     val storedEnabled = performancePrefs.getBoolean("enabled", false)
     val initialEnabled = storedEnabled &&
         ((currentBootCount < 0 && storedBootCount < 0) || storedBootCount == currentBootCount)
-    if (storedEnabled && !initialEnabled) {
-        performancePrefs.edit().putBoolean("enabled", false).apply()
+    LaunchedEffect(storedEnabled, initialEnabled) {
+        if (storedEnabled && !initialEnabled) {
+            performancePrefs.edit().putBoolean("enabled", false).apply()
+        }
     }
     var enabled by remember { mutableStateOf(initialEnabled) }
 
