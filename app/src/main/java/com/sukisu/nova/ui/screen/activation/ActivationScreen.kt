@@ -75,6 +75,12 @@ fun ActivationScreen(onBack: () -> Unit) {
     var methodsExpanded by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf(context.getString(R.string.activation_not_activated)) }
     var isConnecting by remember { mutableStateOf(false) }
+    val islandPrefs = remember { context.getSharedPreferences("saltfish_dynamic_island", 0) }
+    val islandEnabled = remember { islandPrefs.getBoolean("enabled", false) }
+    val islandPosition = remember { islandPrefs.getString("position", "top") ?: "top" }
+    val islandPersistent = remember { islandPrefs.getBoolean("persistent", false) }
+    val islandLength = remember { islandPrefs.getFloat("length", 0.78f) }
+    val islandSize = remember { islandPrefs.getFloat("size", 1f) }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -100,6 +106,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting)) {
+                IslandStatusCapsule(islandLength, islandSize, status)
+            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -196,6 +205,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                 Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (islandEnabled && islandPosition == "bottom" && (islandPersistent || isConnecting)) {
+                IslandStatusCapsule(islandLength, islandSize, status)
+            }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -255,4 +267,27 @@ private fun openSelectedDebugSettings(context: android.content.Context, method: 
     }
     runCatching { context.startActivity(intent) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+}
+
+@Composable
+private fun IslandStatusCapsule(length: Float, size: Float, status: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(length),
+            shape = RoundedCornerShape(50),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
+        ) {
+            Text(
+                text = status,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = (14 * size).dp, vertical = (8 * size).dp),
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
 }
