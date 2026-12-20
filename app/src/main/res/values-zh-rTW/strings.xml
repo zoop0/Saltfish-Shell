@@ -1755,6 +1755,8 @@
     <string name="home_authorized_apps">已授權的應用總數</string>
     <string name="home_unavailable">暫不可用</string>
     <string name="home_runtime">執行時間</string>
+    <string name="home_runtime_zero">0秒 00:00:00</string>
+    <string name="home_runtime_elapsed">%1$d天 %2$02d:%3$02d:%4$02d</string>
     <string name="home_device_info">裝置資訊</string>
     <string name="home_manager_version_cn">管理器版本</string>
     <string name="home_device_model_cn">裝置型號</string>
@@ -1810,6 +1812,8 @@
     <string name="settings_choose">選擇</string>
     <string name="settings_open_source">查看開源專案</string>
     <string name="settings_open_source_desc">Saltfish Shell 專案儲存庫</string>
+    <string name="settings_feedback">回饋我們</string>
+    <string name="settings_feedback_desc">透過 QQ 群提交問題與建議</string>
     <string name="settings_join_qq">加入我們的 QQ 群</string>
     <string name="settings_project_team">專案團隊</string>
     <string name="settings_about_desc">作者、研發團隊與上游貢獻者</string>

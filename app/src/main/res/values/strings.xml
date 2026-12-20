@@ -1773,6 +1773,8 @@
     <string name="home_authorized_apps">Authorized apps</string>
     <string name="home_unavailable">Unavailable</string>
     <string name="home_runtime">Runtime</string>
+    <string name="home_runtime_zero">0 sec 00:00:00</string>
+    <string name="home_runtime_elapsed">%1$d d %2$02d:%3$02d:%4$02d</string>
     <string name="home_device_info">Device information</string>
     <string name="home_manager_version_cn">Manager version</string>
     <string name="home_device_model_cn">Device model</string>
@@ -1828,6 +1830,8 @@
     <string name="settings_choose">Choose</string>
     <string name="settings_open_source">Open-source project</string>
     <string name="settings_open_source_desc">Saltfish Shell repository</string>
+    <string name="settings_feedback">Send feedback</string>
+    <string name="settings_feedback_desc">Send issues and suggestions through the QQ group</string>
     <string name="settings_join_qq">Join our QQ group</string>
     <string name="settings_project_team">Project team</string>
     <string name="settings_about_desc">Author, development team and upstream contributors</string>

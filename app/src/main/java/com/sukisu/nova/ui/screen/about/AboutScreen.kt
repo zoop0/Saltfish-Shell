@@ -36,17 +36,12 @@ fun AboutScreen() {
     val uriHandler = LocalUriHandler.current
     val viewModel = viewModel<SettingsViewModel>()
     val settingsState by viewModel.uiState.collectAsStateWithLifecycle()
-    val htmlString = stringResource(
-        id = R.string.about_source_code,
-        "<b><a href=\"https://github.com/zoop0/Saltfish-Shell\">GitHub</a></b>",
-        "<b><a href=\"https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003\">QQ群</a></b>",
-    )
     val state = AboutUiState(
         title = customText(CustomTextKey.PAGE_ABOUT),
         appName = stringResource(R.string.app_name),
         versionName = BuildConfig.VERSION_NAME,
         icon = BuiltinAppIcons.find(settingsState.appIconId),
-        links = extractLinks(htmlString),
+        links = emptyList(),
         checkUpdate = settingsState.checkUpdate,
         checkCiUpdate = settingsState.checkCiUpdate,
         checkModuleUpdate = settingsState.checkModuleUpdate,

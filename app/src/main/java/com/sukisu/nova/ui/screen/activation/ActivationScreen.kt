@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -110,17 +112,22 @@ fun ActivationScreen(onBack: () -> Unit) {
     var isConnecting by remember { mutableStateOf(false) }
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
+    var pairingError by remember { mutableStateOf<String?>(null) }
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") pairingState = statePrefs.getString("state", "idle") ?: "idle"
             if (key == "result") {
                 val activated = hasCurrentActivation()
-                if (pairingState == "connected" || pairingState == "success" || pairingState == "failed" || pairingState == "idle") {
-                    isConnecting = false
+                if (pairingState in setOf("connected", "success", "failed", "idle")) isConnecting = false
+                if (activated) {
+                    status = context.getString(R.string.activation_connected)
+                    pairingError = null
+                } else {
+                    status = context.getString(R.string.activation_not_activated)
+                    if (pairingState == "failed") {
+                        pairingError = statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
+                    }
                 }
-                status = if (activated) context.getString(R.string.activation_connected)
-                    else statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
-                        ?: context.getString(R.string.activation_not_activated)
             }
         }
         pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -129,9 +136,15 @@ fun ActivationScreen(onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
         isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
-        status = if (hasCurrentActivation()) context.getString(R.string.activation_connected)
-            else pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.activation_not_activated)
+        if (hasCurrentActivation()) {
+            status = context.getString(R.string.activation_connected)
+            pairingError = null
+        } else {
+            status = context.getString(R.string.activation_not_activated)
+            if (pairingState == "failed") {
+                pairingError = pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
+            }
+        }
     }
 
     fun activateWithRoot(terminalFallback: Boolean) {
@@ -221,6 +234,19 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    pairingError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { pairingError = null },
+            title = { Text(stringResource(R.string.pairing_result_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                    TextButton(onClick = { pairingError = null }) { Text("OK") }
+                }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -256,6 +282,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             onClick = {
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
+                                pairingError = null
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
                                 when (selected) {
                                     ActivationMethod.WIRELESS -> {
@@ -425,7 +452,7 @@ private fun startDynamicIslandOverlay(context: android.content.Context) {
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
     val intent = when (method) {
-        ActivationMethod.WIRELESS -> Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
+        ActivationMethod.WIRELESS -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
         ActivationMethod.TERMINAL, ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL, ActivationMethod.ROOT ->
             Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
     }

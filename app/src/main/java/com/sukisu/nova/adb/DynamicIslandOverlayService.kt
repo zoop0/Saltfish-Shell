@@ -74,15 +74,14 @@ class DynamicIslandOverlayService : Service() {
         val state = pairingPrefs.getString("state", "idle") ?: "idle"
         val previousState = lastPairingState
         lastPairingState = state
-        val pairingActive = state in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")
-        val persistent = islandPrefs.getBoolean("persistent", false)
+        val pairingActive = state in setOf("searching", "found", "working", "connecting")
         val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
         val overlayAllowed = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)
-        if (overlayAllowed && manuallyEnabled && persistent) ensureForeground()
+        if (overlayAllowed && manuallyEnabled) ensureForeground()
         else stopForegroundIfNeeded()
         // Always prefer the island while pairing, even if the user has not enabled
         // a permanently visible island. Outside pairing, respect the appearance setting.
-        if (!overlayAllowed || (!pairingActive && !manuallyEnabled) || (!pairingActive && !persistent)) {
+        if (!overlayAllowed || (!pairingActive && !manuallyEnabled)) {
             removeIsland()
             return
         }

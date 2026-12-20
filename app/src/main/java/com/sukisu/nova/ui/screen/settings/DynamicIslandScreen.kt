@@ -147,6 +147,49 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            if (enabled && !localNetworkGranted) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_local_network),
+                    action = stringResource(R.string.island_permission_go),
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 37) localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    },
+                )
+            }
+            if (enabled && !overlayGranted) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_overlay),
+                    action = stringResource(R.string.island_permission_go),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}"),
+                            ))
+                        }
+                    },
+                )
+            }
+            if (enabled && !notificationGranted) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_notifications),
+                    action = stringResource(R.string.island_permission_go),
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                            }
+                        }
+                    },
+                )
+            }
+
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -176,47 +219,6 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            if (!localNetworkGranted) {
-                PermissionGrantRow(
-                    title = stringResource(R.string.island_permission_local_network),
-                    action = stringResource(R.string.island_permission_go),
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= 37) localNetworkLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    },
-                )
-            }
-            if (!overlayGranted) {
-                PermissionGrantRow(
-                    title = stringResource(R.string.island_permission_overlay),
-                    action = stringResource(R.string.island_permission_go),
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}"),
-                            ))
-                        }
-                    },
-                )
-            }
-            if (!notificationGranted) {
-                PermissionGrantRow(
-                    title = stringResource(R.string.island_permission_notifications),
-                    action = stringResource(R.string.island_permission_go),
-                    onClick = {
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            runCatching {
-                                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                            }
-                        }
-                    },
-                )
-            }
         }
     }
 }

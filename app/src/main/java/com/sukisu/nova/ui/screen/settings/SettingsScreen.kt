@@ -1,8 +1,6 @@
 package com.sukisu.nova.ui.screen.settings
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,16 +96,6 @@ fun SettingPager(
         )
     }
 
-    val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-    ) { uri ->
-        if (uri != null) {
-            settings.stagePickedBackground(context, uri) { stagedPath ->
-                if (!stagedPath.isNullOrBlank()) navigator.push(Route.BackgroundCrop(stagedPath))
-            }
-        }
-    }
-
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
@@ -170,6 +158,8 @@ fun SettingPager(
             }
 
             SettingsSection(stringResource(R.string.settings_shell_features)) {
+                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
+                    onClick = { navigator.push(Route.DynamicIslandSettings) })
                 SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
@@ -179,18 +169,10 @@ fun SettingPager(
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {
-                SettingsAction(stringResource(R.string.settings_theme_store), stringResource(R.string.settings_theme_store_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.ThemeStore()) })
                 SettingsAction(stringResource(R.string.settings_custom_store), stringResource(R.string.settings_custom_store_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ColorPalette()) })
-                SettingsAction(stringResource(R.string.settings_custom_theme), stringResource(R.string.settings_custom_theme_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.AdaptiveThemeBuilder) })
-                SettingsAction(stringResource(R.string.settings_upload_bg), stringResource(R.string.settings_upload_bg_desc), Icons.Rounded.Palette,
-                    onClick = { imagePicker.launch("image/*") })
                 SettingsAction(stringResource(R.string.settings_ui_style), stringResource(R.string.settings_ui_style_desc), Icons.Rounded.Palette,
                     onClick = { showUiStyleDialog = true })
-                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.DynamicIslandSettings) })
             }
 
             SettingsSection(stringResource(R.string.settings_more)) {

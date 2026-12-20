@@ -188,14 +188,14 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
         if (!doExchangeMsgs()) {
             state = State.Stopped
-            return false
+            error("ADB pairing key exchange failed. Keep the Wireless debugging pairing dialog open and try a fresh code.")
         }
 
         state = State.ExchangingPeerInfo
 
         if (!doExchangePeerInfo()) {
             state = State.Stopped
-            return false
+            error("ADB peer information exchange failed. Reopen Wireless debugging pairing and try again.")
         }
 
         state = State.Stopped
@@ -267,7 +267,7 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         val theirMessage = ByteArray(theirHeader.payload)
         inputStream.readFully(theirMessage)
 
-        if (!pairingContext.initCipher(theirMessage)) return false
+        if (!pairingContext.initCipher(theirMessage)) throw AdbInvalidPairingCodeException()
         return true
     }
 
