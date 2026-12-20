@@ -384,6 +384,12 @@ fun SettingPagerMiuix(
                             startAction = { Icon(Icons.Rounded.Notifications, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.DynamicIslandSettings) },
                         )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_more),
+                            summary = stringResource(R.string.settings_more_desc),
+                            startAction = { Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.MoreSettings) },
+                        )
                     }
 
                     KsuIsValid {
