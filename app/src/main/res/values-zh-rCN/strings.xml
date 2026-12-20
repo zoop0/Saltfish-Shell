@@ -1967,4 +1967,6 @@
     <string name="activation_root_failed">Root 激活失败：%1$s</string>
     <string name="activation_terminal_requires_root">Android 10 及以下没有系统无线调试。没有 Root 或运行 ADB 的电脑时，普通终端应用无法自行获得 ADB Shell 权限。</string>
     <string name="activation_pc_requires_external">此方式需要连接安装 Android Platform Tools 的电脑。仅打开开发者选项并不代表 Shell 已激活。</string>
+    <string name="settings_ui_mode_miuix">Miuix</string>
+    <string name="settings_ui_mode_material">Material</string>
 </resources>
