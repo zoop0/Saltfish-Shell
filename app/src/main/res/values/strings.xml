@@ -1988,4 +1988,5 @@
     <string name="custom_text_home_app_name_en">App name · English</string>
     <string name="settings_reset_store_theme_title">Restore original upstream appearance</string>
     <string name="settings_reset_store_theme_summary">Clear the theme override and restore the default appearance.</string>
+    <string name="settings_qq_group_summary">832577003</string>
 </resources>
