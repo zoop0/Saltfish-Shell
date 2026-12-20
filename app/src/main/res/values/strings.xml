@@ -1830,6 +1830,8 @@
     <string name="settings_choose">Choose</string>
     <string name="settings_open_source">Open-source project</string>
     <string name="settings_open_source_desc">Saltfish Shell repository</string>
+    <string name="settings_feedback">Send feedback</string>
+    <string name="settings_feedback_desc">Send issues and suggestions through the QQ group</string>
     <string name="settings_join_qq">Join our QQ group</string>
     <string name="settings_project_team">Project team</string>
     <string name="settings_about_desc">Author, development team and upstream contributors</string>
