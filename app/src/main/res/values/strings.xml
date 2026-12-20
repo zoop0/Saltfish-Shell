@@ -1861,7 +1861,7 @@
     <string name="activation_root">Root connection</string>
     <string name="activation_root_desc">Only for devices with an available and authorized Root service</string>
     <string name="activation_wireless_title">Wireless debugging pairing</string>
-    <string name="activation_wireless_hint">After tapping Start connection, a pairing-code notification is sent and system Wireless debugging settings are opened. Choose Pair device with pairing code. Automatic mDNS discovery and ADB TLS connection are not yet integrated in this version.</string>
+    <string name="activation_wireless_hint">Tapping Start connection opens system Wireless debugging and automatically searches for the pairing service. When found, enter the code in the Dynamic Island; if the device cannot show the island or overlay permission is unavailable, enter it directly in the notification shade. Pairing must still be followed by a verified ADB connection before activation is complete.</string>
     <string name="activation_searching">Searching for pairing code. Open system Wireless debugging and choose Pair device with pairing code.</string>
     <string name="activation_notification">Wireless debugging pairing</string>
     <string name="home_runtime_days">%1$d days %2$d hours</string>
@@ -1887,9 +1887,9 @@
     <string name="settings_more_desc">Language, project links and team information</string>
     <string name="pairing_notification_channel">ADB wireless pairing</string>
     <string name="pairing_searching_title">Searching for wireless debugging pairing service</string>
-    <string name="pairing_searching_text">Open Wireless debugging and choose Pair device with pairing code.</string>
+    <string name="pairing_searching_text">Keep Wireless debugging enabled and choose Pair device with pairing code; Saltfish Shell will automatically discover the pairing service.</string>
     <string name="pairing_service_found_title">Pairing service found</string>
-    <string name="pairing_service_found_text">Enter the six-digit pairing code from Android Wireless debugging.</string>
+    <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code shown by Android in the Dynamic Island or this notification's input field.</string>
     <string name="pairing_input_hint">Pairing code</string>
     <string name="pairing_enter_code">Enter pairing code</string>
     <string name="pairing_working_title">Pairing with Android</string>
@@ -1900,13 +1900,13 @@
     <string name="pairing_failed_detail">Pairing failed (%1$s). Check the code and try again.</string>
     <string name="pairing_wrong_code">The pairing code is incorrect or expired.</string>
     <string name="pairing_invalid_input">No valid pairing code or service port was received.</string>
-    <string name="pairing_notification_permission_required">Notification permission is required to display the pairing-code input. Enable notifications and try again.</string>
+    <string name="pairing_notification_permission_required">When the Dynamic Island is unavailable, notification permission is required to enter the pairing code in the notification shade. Enable Saltfish Shell notifications and retry.</string>
     <string name="pairing_island_searching">Detecting pairing code…</string>
     <string name="pairing_island_found">Pairing service found · Enter code</string>
     <string name="pairing_island_working">Verifying pairing code…</string>
     <string name="pairing_island_success">Paired successfully</string>
     <string name="pairing_island_failed">Pairing failed</string>
-    <string name="pairing_start_failed">Could not start the pairing service. Check notification permission and try again.</string>
+    <string name="pairing_start_failed">Could not start the pairing service. Check notification permission and Dynamic Island overlay permission, then retry.</string>
     <string name="pairing_search_timeout">No pairing service was found. Keep Wireless debugging enabled and retry.</string>
     <string name="pairing_island_ready">Saltfish Shell · Ready</string>
     <string name="pairing_discovery_failed">Wireless debugging discovery failed. Check that Wireless debugging is enabled and retry.</string>
