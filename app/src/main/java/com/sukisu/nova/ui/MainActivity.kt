@@ -130,6 +130,8 @@ import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoDetailScreen
 import com.sukisu.nova.ui.screen.modulerepo.ModuleRepoScreen
 import com.sukisu.nova.ui.screen.scriptrun.ScriptRunScreen
 import com.sukisu.nova.ui.screen.settings.SettingPager
+import com.sukisu.nova.ui.screen.settings.SettingsScreenActions
+import com.sukisu.nova.ui.screen.settings.SettingPagerMiuix
 import com.sukisu.nova.ui.screen.settings.DynamicIslandSettingsScreen
 import com.sukisu.nova.ui.screen.settings.MoreSettingsScreen
 import com.sukisu.nova.ui.screen.settings.tools.ToolsScreen
@@ -601,6 +603,45 @@ fun MainScreen(
     onPageChanged: (Int) -> Unit = {},
 ) {
     val navController = LocalNavigator.current
+    val context = LocalContext.current
+    val settingsViewModel = viewModel<SettingsViewModel>()
+    val settingsUiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val settingsActions = remember(navController, context, settingsViewModel) {
+        SettingsScreenActions(
+            onSetCheckUpdate = settingsViewModel::setCheckUpdate,
+            onSetCheckCiUpdate = settingsViewModel::setCheckCiUpdate,
+            onSetCheckModuleUpdate = settingsViewModel::setCheckModuleUpdate,
+            onSetAutoDeleteModuleZip = settingsViewModel::setAutoDeleteModuleZip,
+            onSetAutoDeleteUpdateApk = settingsViewModel::setAutoDeleteUpdateApk,
+            onOpenTheme = { navController.push(Route.ColorPalette()) },
+            onOpenThemeStore = { navController.push(Route.ThemeStore()) },
+            onResetStoreTheme = { settingsViewModel.resetStoreAppearance(context) },
+            onSetUiModeIndex = { index ->
+                settingsViewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)
+            },
+            onOpenProfileTemplate = { navController.push(Route.AppProfileTemplate) },
+            onSetLanguage = { tag -> settingsViewModel.setLanguage(context, tag) },
+            onSetSuCompatMode = settingsViewModel::setSuCompatMode,
+            onSetKernelUmountEnabled = settingsViewModel::setKernelUmountEnabled,
+            onSetSelinuxHideEnabled = settingsViewModel::setSelinuxHideEnabled,
+            onSetAvcSpoofEnabled = settingsViewModel::setAvcSpoofEnabled,
+            onSetMountHideEnabled = settingsViewModel::setMountHideEnabled,
+            onSetSulogEnabled = settingsViewModel::setSulogEnabled,
+            onSetAdbRootEnabled = settingsViewModel::setAdbRootEnabled,
+            onSetShellSuAdbOnlyEnabled = settingsViewModel::setShellSuAdbOnlyEnabled,
+            onSetDefaultUmountModules = settingsViewModel::setDefaultUmountModules,
+            onSetEnableWebDebugging = settingsViewModel::setEnableWebDebugging,
+            onSetAutoJailbreak = settingsViewModel::setAutoJailbreak,
+            onSetBuiltinZygisk = settingsViewModel::setBuiltinZygisk,
+            onDismissBuiltinZygiskFailure = settingsViewModel::dismissBuiltinZygiskFailure,
+            onSetUseSoftReboot = settingsViewModel::setUseSoftReboot,
+            onOpenAbout = { navController.push(Route.About) },
+            onOpenTools = { navController.push(Route.Tool) },
+            onOpenSusfsConfig = { navController.push(Route.SuSFS()) },
+            onOpenExtensions = { navController.push(Route.Extensions) },
+            onOpenBuiltinZygisk = { navController.push(Route.BuiltinZygisk) },
+        )
+    }
     val enableBlur = LocalEnableBlur.current
     val enableProgressiveBlur = LocalEnableProgressiveBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
@@ -704,7 +745,13 @@ fun MainScreen(
                         0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
                         1 -> if (contentReady || isCurrentPage) ShellPermissionsPager(navController, bottomInnerPadding, isCurrentPage)
                         2 -> if (contentReady || isCurrentPage) StatusPager(bottomInnerPadding, isCurrentPage)
-                        3 -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
+                        3 -> if (contentReady || isCurrentPage) {
+                            if (uiMode == UiMode.Miuix) {
+                                SettingPagerMiuix(settingsUiState, settingsActions, bottomInnerPadding)
+                            } else {
+                                SettingPager(navController, bottomInnerPadding, isCurrentPage)
+                            }
+                        }
                     }
                 }
             }
