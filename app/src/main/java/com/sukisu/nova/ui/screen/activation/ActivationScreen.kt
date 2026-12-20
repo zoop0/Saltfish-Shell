@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -81,7 +80,6 @@ fun ActivationScreen(onBack: () -> Unit) {
     var methodsExpanded by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf(context.getString(R.string.activation_not_activated)) }
     var isConnecting by remember { mutableStateOf(false) }
-    val islandPrefs = remember { context.getSharedPreferences("saltfish_dynamic_island", 0) }
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
     var pairingPort by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1)) }
@@ -99,23 +97,9 @@ fun ActivationScreen(onBack: () -> Unit) {
         pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    var islandEnabled by remember { mutableStateOf(islandPrefs.getBoolean("enabled", false)) }
-    var overlayPermissionGranted by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
-    }
-    var islandPosition by remember { mutableStateOf(islandPrefs.getString("position", "top") ?: "top") }
-    var islandPersistent by remember { mutableStateOf(islandPrefs.getBoolean("persistent", false)) }
-    var islandLength by remember { mutableStateOf(islandPrefs.getFloat("length", 0.78f)) }
-    var islandSize by remember { mutableStateOf(islandPrefs.getFloat("size", 1f)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
         pairingPort = pairingPrefs.getInt("found_port", -1)
-        islandEnabled = islandPrefs.getBoolean("enabled", false)
-        islandPosition = islandPrefs.getString("position", "top") ?: "top"
-        overlayPermissionGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
-        islandPersistent = islandPrefs.getBoolean("persistent", false)
-        islandLength = islandPrefs.getFloat("length", 0.78f)
-        islandSize = islandPrefs.getFloat("size", 1f)
     }
 
     val notificationPermission = rememberLauncherForActivityResult(
@@ -186,15 +170,6 @@ fun ActivationScreen(onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (islandEnabled && !overlayPermissionGranted && islandPosition == "top" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
-                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode, pairingPort > 0,
-                    { pairingCode = it.filter(Char::isDigit).take(6) }) {
-                    if (pairingCode.length == 6 && pairingPort > 0) {
-                        ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
-                        pairingState = "working"
-                    }
-                }
-            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -288,42 +263,18 @@ fun ActivationScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
-                        if (pairingState == "found" && !islandEnabled) {
-                            Text(stringResource(R.string.pairing_island_found), fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            OutlinedTextField(
-                                value = pairingCode,
-                                onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                label = { Text(stringResource(R.string.pairing_input_hint)) },
+                        if (pairingState == "found" && !canUseOverlayIsland(context)) {
+                            Text(
+                                stringResource(R.string.pairing_notification_fallback_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
-                            Button(
-                                onClick = {
-                                    if (pairingCode.length == 6) {
-                                        ContextCompat.startForegroundService(context,
-                                            AdbPairingService.replyIntent(context, pairingPort, pairingCode))
-                                        pairingState = "working"
-                                    }
-                                },
-                                enabled = pairingCode.length == 6 && pairingPort > 0,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.pairing_enter_code)) }
                         }
                     }
                 }
             } else {
                 Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (islandEnabled && !overlayPermissionGranted && islandPosition == "bottom" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
-                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode, pairingPort > 0,
-                    { pairingCode = it.filter(Char::isDigit).take(6) }) {
-                    if (pairingCode.length == 6 && pairingPort > 0) {
-                        ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
-                        pairingState = "working"
-                    }
-                }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -388,58 +339,4 @@ private fun openSelectedDebugSettings(context: android.content.Context, method: 
     }
     runCatching { context.startActivity(intent) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
-}
-
-@Composable
-private fun IslandStatusCapsule(
-    length: Float,
-    size: Float,
-    state: String,
-    fallbackStatus: String,
-    code: String,
-    canSubmit: Boolean,
-    onCodeChange: (String) -> Unit,
-    onSubmit: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Card(
-            modifier = Modifier.fillMaxWidth(length),
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = (14 * size).dp, vertical = (10 * size).dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val label = when (state) {
-                    "searching" -> R.string.pairing_island_searching
-                    "found" -> R.string.pairing_island_found
-                    "working" -> R.string.pairing_island_working
-                    "success" -> R.string.pairing_island_success
-                    "failed" -> R.string.pairing_island_failed
-                    else -> R.string.pairing_island_ready
-                }
-                Text(
-                    text = if (state == "idle") fallbackStatus else stringResource(label),
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                if (state == "found") {
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = onCodeChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.pairing_input_hint)) },
-                    )
-                    Button(onClick = onSubmit, enabled = code.length == 6 && canSubmit, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.pairing_enter_code))
-                    }
-                }
-            }
-        }
-    }
 }
