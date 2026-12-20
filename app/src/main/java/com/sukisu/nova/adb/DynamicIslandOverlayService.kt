@@ -59,7 +59,7 @@ class DynamicIslandOverlayService : Service() {
         val previousState = lastPairingState
         lastPairingState = state
         val persistent = islandPrefs.getBoolean("persistent", false)
-        if (!persistent && state !in setOf("searching", "found", "working", "success", "failed")) {
+        if (!persistent && state !in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")) {
             removeIsland()
             return
         }
@@ -79,8 +79,8 @@ class DynamicIslandOverlayService : Service() {
             when (state) {
                 "searching" -> R.string.pairing_island_searching
                 "found" -> R.string.pairing_island_found
-                "working" -> R.string.pairing_island_working
-                "success" -> R.string.pairing_island_success
+                "working", "connecting" -> R.string.pairing_island_working
+                "success", "connected" -> R.string.pairing_island_success
                 "failed" -> R.string.pairing_island_failed
                 else -> R.string.pairing_island_ready
             },
