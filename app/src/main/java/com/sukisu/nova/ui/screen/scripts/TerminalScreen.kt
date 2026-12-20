@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
+import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.ui.util.ShellCommandExecutor
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import kotlinx.coroutines.launch
@@ -47,19 +50,17 @@ fun TerminalScreen(onBack: () -> Unit) {
     var command by rememberSaveable { mutableStateOf("") }
     var output by rememberSaveable { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
+    var confirmVisible by remember { mutableStateOf(false) }
+    var pendingCommand by rememberSaveable { mutableStateOf("") }
 
-    fun execute() {
-        val input = command.trim()
-        if (input.isEmpty()) {
-            output = context.getString(R.string.terminal_empty)
-            return
-        }
+    fun executeConfirmed() {
+        val input = pendingCommand.trim()
+        if (input.isEmpty()) return
+        confirmVisible = false
         scope.launch {
             running = true
             output = "$ $input\n"
-            val result = runCatching {
-                ShellCommandExecutor.execute(input)
-            }
+            val result = runCatching { ShellCommandExecutor.execute(input) }
             output += if (result.isSuccess) {
                 result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
             } else {
@@ -67,6 +68,46 @@ fun TerminalScreen(onBack: () -> Unit) {
             }
             running = false
         }
+    }
+
+    val dangerousCommand = remember(pendingCommand) {
+        listOf("rm -rf", "mkfs", "dd if=", "pm uninstall", "pm clear", "settings put", "setprop", "reboot", "poweroff", "wipe", "format", "fastboot")
+            .any { pendingCommand.contains(it, ignoreCase = true) }
+    }
+    val backendLabel = if (AdbSessionManager.isConnected()) {
+        stringResource(R.string.terminal_backend_adb)
+    } else {
+        stringResource(R.string.terminal_backend_root)
+    }
+
+    if (confirmVisible) {
+        AlertDialog(
+            onDismissRequest = { confirmVisible = false },
+            title = { Text(stringResource(R.string.terminal_confirm_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.terminal_confirm_message))
+                    Text(pendingCommand, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    if (dangerousCommand) {
+                        Text(
+                            stringResource(R.string.terminal_confirm_danger),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { executeConfirmed() }) {
+                    Text(stringResource(R.string.terminal_confirm_execute))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmVisible = false }) {
+                    Text(stringResource(R.string.terminal_cancel))
+                }
+            },
+        )
     }
 
     Scaffold(
@@ -81,6 +122,7 @@ fun TerminalScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(backendLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -103,7 +145,7 @@ fun TerminalScreen(onBack: () -> Unit) {
                 enabled = !running,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { execute() }, enabled = !running, modifier = Modifier.weight(1f)) {
+                Button(onClick = { if (command.isBlank()) output = context.getString(R.string.terminal_empty) else { pendingCommand = command.trim(); confirmVisible = true } }, enabled = !running, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.terminal_run))
                 }
                 OutlinedButton(onClick = { output = "" }, enabled = !running, modifier = Modifier.weight(1f)) {
