@@ -94,8 +94,10 @@ fun HomePager(
         }
     }
     val homeViewModel = viewModel<HomeViewModel>()
+    var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
     LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) homeViewModel.onResume(true)
+        if (isCurrentPage && !wasCurrentPage) homeViewModel.refresh()
+        wasCurrentPage = isCurrentPage
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         homeViewModel.onResume(isCurrentPage)
