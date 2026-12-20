@@ -136,7 +136,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 status = context.getString(R.string.activation_not_activated)
                             },
                             modifier = Modifier.weight(1f),
-                        ) { Text("断开连接") }
+                        ) { Text(stringResource(R.string.activation_disconnect)) }
                     }
                     Text(
                         stringResource(R.string.activation_safety),
