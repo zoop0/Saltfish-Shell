@@ -30,6 +30,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +40,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sukisu.nova.ui.viewmodel.HomeViewModel
+import android.os.SystemClock
 
 @Composable
 fun HomePager(
@@ -46,6 +51,18 @@ fun HomePager(
     isCurrentPage: Boolean = true,
 ) {
     val context = LocalContext.current
+    val homeViewModel = viewModel<HomeViewModel>()
+    val homeLoadState by homeViewModel.uiState.collectAsState()
+    val authorizedCount = homeLoadState.content?.superuserCount
+    val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
+    val activationStarted = remember { activationPrefs.getLong("activated_elapsed_realtime", 0L) }
+    val runtimeText = if (activationStarted <= 0L || activationStarted > SystemClock.elapsedRealtime()) "未激活" else {
+        val elapsedSeconds = (SystemClock.elapsedRealtime() - activationStarted) / 1000L
+        val days = elapsedSeconds / 86400L
+        val hours = (elapsedSeconds % 86400L) / 3600L
+        val minutes = (elapsedSeconds % 3600L) / 60L
+        if (days > 0) "${days}天 ${hours}小时" else if (hours > 0) "${hours}小时 ${minutes}分钟" else "${minutes}分钟"
+    }
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
     }.getOrDefault("—")
@@ -100,7 +117,7 @@ fun HomePager(
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text("Shell 服务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text("尚未激活", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(if (activationStarted > 0L && activationStarted <= SystemClock.elapsedRealtime()) "已激活" else "尚未激活", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text(
@@ -124,8 +141,8 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("主题商店", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("浏览并应用外观主题", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("已授权的应用总数", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(authorizedCount?.toString() ?: "暂不可用", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
             Card(
@@ -135,9 +152,9 @@ fun HomePager(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("查看激活步骤", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("运行时长", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(runtimeText, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -149,9 +166,9 @@ fun HomePager(
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("设备信息", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                DeviceInfoRow("Manager version", versionName)
-                DeviceInfoRow("Device model", Build.MODEL.ifBlank { "—" })
-                DeviceInfoRow("Android version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                DeviceInfoRow("管理器版本", versionName)
+                DeviceInfoRow("设备型号", Build.MODEL.ifBlank { "—" })
+                DeviceInfoRow("安卓版本", "Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")
             }
         }
     }
@@ -194,10 +211,10 @@ fun StatusPager(
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("状态与终端", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("运行状态与终端", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ADB 连接", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("调试连接", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("未连接", color = MaterialTheme.colorScheme.error)
                 Text(
                     "完成无线调试配对和 ADB Shell 身份验证后，这里才会显示实时连接状态与终端监测信息。",
@@ -208,7 +225,7 @@ fun StatusPager(
         }
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("指令终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("需要先完成 Shell 激活", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "当前未建立真实 Shell 会话，命令执行入口保持关闭，不会模拟命令输出。",
