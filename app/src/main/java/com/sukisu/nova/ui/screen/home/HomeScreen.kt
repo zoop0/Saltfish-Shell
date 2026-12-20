@@ -80,9 +80,15 @@ fun HomePager(
         languageTag.startsWith("zh", ignoreCase = true) -> CustomTextKey.HOME_APP_NAME_ZH_CN
         else -> CustomTextKey.HOME_APP_NAME_EN
     }
-    val themeAppName = themeCustomTexts[localizedAppNameKey.key]?.trim().orEmpty()
-        .ifBlank { themeCustomTexts[CustomTextKey.HOME_TITLE.key]?.trim().orEmpty() }
-        .ifBlank { stringResource(R.string.app_name) }
+    val localizedThemeAppName = themeCustomTexts[localizedAppNameKey.key]?.trim().orEmpty()
+    val genericThemeHomeTitle = themeCustomTexts[CustomTextKey.HOME_TITLE.key]?.trim().orEmpty()
+    val themeAppName = localizedThemeAppName.ifBlank {
+        if (languageTag.startsWith("zh", ignoreCase = true)) {
+            stringResource(R.string.app_name)
+        } else {
+            genericThemeHomeTitle.ifBlank { stringResource(R.string.app_name) }
+        }
+    }
     val homeViewModel = viewModel<HomeViewModel>()
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount
