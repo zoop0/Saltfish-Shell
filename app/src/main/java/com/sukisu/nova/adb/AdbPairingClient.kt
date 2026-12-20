@@ -214,13 +214,13 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         outputStream = DataOutputStream(sslSocket.outputStream)
 
         val pairCodeBytes = pairCode.toByteArray()
-        val keyMaterial = if (Conscrypt.isConscrypt(sslSocket)) {
+        val keyMaterial = (if (Conscrypt.isConscrypt(sslSocket)) {
             Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
         } else if (Build.VERSION.SDK_INT >= 31) {
             android.net.ssl.SSLSockets.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
         } else {
             error("TLS key exporter is unavailable on this Android version")
-        }
+        }) ?: error("TLS key exporter returned no key material")
         val passwordBytes = ByteArray(pairCode.length + keyMaterial.size)
         pairCodeBytes.copyInto(passwordBytes)
         keyMaterial.copyInto(passwordBytes, pairCodeBytes.size)
