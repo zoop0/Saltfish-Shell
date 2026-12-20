@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.Observer
 import com.sukisu.nova.R
@@ -88,7 +89,7 @@ class AdbPairingService : Service() {
                 connectMdns = null
                 getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                     .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                    .remove("activated_elapsed_realtime").apply()
+                    .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString("state", "idle").putString("result", "").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -202,6 +203,7 @@ class AdbPairingService : Service() {
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", uid)
+                .putInt("activation_boot_count", runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
                 .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                 .apply()
             finishWithMessage(getString(R.string.activation_connected), success = true)
@@ -317,6 +319,7 @@ class AdbPairingService : Service() {
                 .putBoolean("activated", false)
                 .remove("backend")
                 .remove("shell_uid")
+                .remove("activation_boot_count")
                 .remove("activated_elapsed_realtime")
                 .apply()
         }

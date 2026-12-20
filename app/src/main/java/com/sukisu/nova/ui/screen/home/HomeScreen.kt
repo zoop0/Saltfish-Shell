@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import com.sukisu.nova.R
 import android.os.SystemClock
+import android.provider.Settings
 
 @Composable
 fun HomePager(
@@ -66,17 +68,27 @@ fun HomePager(
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
+    val currentBootCount = remember {
+        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
+    }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
+    var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
+    val activationValid = activationStarted > 0L &&
+        activationStarted <= SystemClock.elapsedRealtime() &&
+        (activationBootCount < 0 || currentBootCount < 0 || activationBootCount == currentBootCount)
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == "activated_elapsed_realtime") {
                 activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)
             }
+            if (key == null || key == "activation_boot_count") {
+                activationBootCount = activationPrefs.getInt("activation_boot_count", -1)
+            }
         }
         activationPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val runtimeText = if (activationStarted <= 0L || activationStarted > SystemClock.elapsedRealtime()) stringResource(R.string.home_shell_not_activated) else {
+    val runtimeText = if (!activationValid) stringResource(R.string.home_shell_not_activated) else {
         val elapsedSeconds = (SystemClock.elapsedRealtime() - activationStarted) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
@@ -152,7 +164,7 @@ fun HomePager(
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(if (activationStarted > 0L && activationStarted <= SystemClock.elapsedRealtime()) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text(

@@ -85,9 +85,19 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     var selected by remember { mutableStateOf(initialMethod) }
     var methodsExpanded by remember { mutableStateOf(true) }
+    fun hasCurrentActivation(): Boolean {
+        val started = prefs.getLong("activated_elapsed_realtime", 0L)
+        val savedBoot = prefs.getInt("activation_boot_count", -1)
+        val currentBoot = runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+        return prefs.getBoolean("activated", false) &&
+            started > 0L && started <= SystemClock.elapsedRealtime() &&
+            (savedBoot < 0 || currentBoot < 0 || savedBoot == currentBoot)
+    }
     var status by remember {
         mutableStateOf(
-            if (prefs.getBoolean("activated", false)) context.getString(R.string.activation_connected)
+            if (hasCurrentActivation()) context.getString(R.string.activation_connected)
             else context.getString(R.string.activation_not_activated)
         )
     }
@@ -98,7 +108,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") pairingState = statePrefs.getString("state", "idle") ?: "idle"
             if (key == "result") {
-                val activated = context.getSharedPreferences("saltfish_activation", 0).getBoolean("activated", false)
+                val activated = hasCurrentActivation()
                 if (pairingState == "success" || pairingState == "failed" || pairingState == "idle") {
                     isConnecting = false
                 }
@@ -113,7 +123,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
         isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
-        status = if (prefs.getBoolean("activated", false)) context.getString(R.string.activation_connected)
+        status = if (hasCurrentActivation()) context.getString(R.string.activation_connected)
             else pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.activation_not_activated)
     }
@@ -137,6 +147,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                     .putBoolean("activated", true)
                     .putString("backend", "root")
                     .putInt("shell_uid", 0)
+                    .putInt("activation_boot_count", runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
                     .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                     .apply()
                 status = context.getString(R.string.activation_connected)
