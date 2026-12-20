@@ -42,6 +42,7 @@ class AdbPairingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
+    private var verifyingConnection = false
     private val observer = Observer<Int> { port ->
         when {
             port > 0 -> {
@@ -60,7 +61,8 @@ class AdbPairingService : Service() {
 
     private val connectObserver = Observer<Int> { port ->
         when {
-            port > 0 -> {
+            port > 0 && !verifyingConnection -> {
+                verifyingConnection = true
                 connectMdns?.stop()
                 connectMdns = null
                 serviceScope.launch { verifyAdbShellConnection(port) }
@@ -82,6 +84,7 @@ class AdbPairingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT -> {
+                verifyingConnection = false
                 AdbSessionManager.close()
                 mdns?.stop()
                 connectMdns?.stop()
@@ -98,6 +101,7 @@ class AdbPairingService : Service() {
             }
             ACTION_START -> {
                 try {
+                    verifyingConnection = false
                     AdbSessionManager.close()
                     mdns?.stop()
                     mdns = null
@@ -200,6 +204,7 @@ class AdbPairingService : Service() {
             }
         }
         val uid = result.getOrNull()
+        verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
             getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                 .putBoolean("activated", true)
