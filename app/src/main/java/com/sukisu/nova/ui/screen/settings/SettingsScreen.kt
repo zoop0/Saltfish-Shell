@@ -66,11 +66,38 @@ fun SettingPager(
     var bootEnabled by remember { mutableStateOf(false) }
     var bootLoading by remember { mutableStateOf(true) }
     var suDowngradeEnabled by remember { mutableStateOf(false) }
+    var showUiStyleDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         bootEnabled = RootStartupManager.isEnabled(context)
         suDowngradeEnabled = context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false)
         bootLoading = false
     }
+
+    if (showUiStyleDialog) {
+        AlertDialog(
+            onDismissRequest = { showUiStyleDialog = false },
+            title = { Text(stringResource(R.string.settings_ui_mode)) },
+            text = { Text(stringResource(R.string.settings_ui_mode_summary)) },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        settings.setUiMode(UiMode.Material.value)
+                        showUiStyleDialog = false
+                    }) { Text(UiMode.Material.name) }
+                    TextButton(onClick = {
+                        settings.setUiMode(UiMode.Miuix.value)
+                        showUiStyleDialog = false
+                    }) { Text(UiMode.Miuix.name) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUiStyleDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -128,7 +155,7 @@ fun SettingPager(
                     title = stringResource(R.string.settings_su_downgrade),
                     description = stringResource(R.string.settings_su_downgrade_desc),
                     checked = suDowngradeEnabled,
-                    loading = bootLoading,
+                    loading = false,
                     onCheckedChange = { checked ->
                         context.getSharedPreferences("saltfish_security", 0)
                             .edit().putBoolean("auto_downgrade_su", checked).apply()
@@ -161,7 +188,7 @@ fun SettingPager(
                 SettingsAction(stringResource(R.string.settings_upload_bg), stringResource(R.string.settings_upload_bg_desc), Icons.Rounded.Palette,
                     onClick = { imagePicker.launch("image/*") })
                 SettingsAction(stringResource(R.string.settings_ui_style), stringResource(R.string.settings_ui_style_desc), Icons.Rounded.Palette,
-                    onClick = { settings.setUiMode(UiMode.Miuix.value) })
+                    onClick = { showUiStyleDialog = true })
                 SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.DynamicIslandSettings) })
             }
