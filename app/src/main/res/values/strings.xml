@@ -1975,7 +1975,7 @@
     <string name="activation_pc_requires_external">This method requires a computer running Android Platform Tools. Opening Developer Options alone does not activate Shell.</string>
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
-    <string name="settings_root_autostart_timed_root">Timed temporary Root does not survive reboot. Enable boot-persistent temporary Root or permanent Root first.</string>
+    <string name="settings_root_autostart_timed_root">A timed temporary Root grant may expire before setup finishes. Switch to the “until reboot” temporary Root mode or permanent Root, then enable boot startup.</string>
     <string name="settings_root_autostart_manager_unsupported">当前 Root 管理器不支持所需的 KernelSU 模块服务，未修改开机自启。</string>
     <string name="settings_root_autostart_root_required">未获得 Root 权限，或临时 Root 已过期。</string>
     <string name="settings_root_autostart_status_unavailable">无法读取临时 Root 状态，请更新 Root 管理器后重试。</string>
