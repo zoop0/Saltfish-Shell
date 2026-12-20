@@ -76,7 +76,7 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
     }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        notificationGranted = it
+        notificationGranted = hasNotificationAccess()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationGranted = hasNotificationAccess()
