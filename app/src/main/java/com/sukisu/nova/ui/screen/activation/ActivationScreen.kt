@@ -298,7 +298,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (islandEnabled && !overlayPermissionGranted && islandPosition == "bottom" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
-                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode,
+                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode, pairingPort > 0,
                     { pairingCode = it.filter(Char::isDigit).take(6) }) {
                     if (pairingCode.length == 6 && pairingPort > 0) {
                         ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
