@@ -1862,4 +1862,20 @@
     <string name="home_runtime_minutes">%1$d minutes</string>
     <string name="settings_qq_number">QQ group 832577003</string>
     <string name="settings_about_saltfish">About Saltfish Shell</string>
+    <string name="island_title">Dynamic Island</string>
+    <string name="island_enable">Enable Dynamic Island</string>
+    <string name="island_enable_desc">Show a compact status capsule on the activation screen</string>
+    <string name="island_preview_note">Preview only. The island appears on the activation screen according to your settings.</string>
+    <string name="island_position">Position</string>
+    <string name="island_position_top">Top</string>
+    <string name="island_position_bottom">Bottom</string>
+    <string name="island_length">Length: %1$d%%</string>
+    <string name="island_size">Size: %1$d%%</string>
+    <string name="island_persistent">Always show</string>
+    <string name="island_persistent_desc">Keep the island visible on the activation screen even when not connecting</string>
+    <string name="island_preview_standby">Saltfish Shell · Ready</string>
+    <string name="island_preview_pairing">Saltfish Shell · Pairing</string>
+    <string name="island_permission_notifications">Notifications permission</string>
+    <string name="island_permission_go">Grant</string>
+    <string name="settings_more_desc">Language, project links and team information</string>
 </resources>
