@@ -1903,4 +1903,5 @@
     <string name="pairing_search_timeout">No pairing service was found. Keep Wireless debugging enabled and retry.</string>
     <string name="pairing_island_ready">Saltfish Shell · Ready</string>
     <string name="pairing_discovery_failed">Wireless debugging discovery failed. Check that Wireless debugging is enabled and retry.</string>
+    <string name="island_permission_overlay">Display over other apps permission</string>
 </resources>
