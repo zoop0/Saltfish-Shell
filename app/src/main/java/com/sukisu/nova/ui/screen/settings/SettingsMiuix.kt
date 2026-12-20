@@ -303,8 +303,8 @@ fun SettingPagerMiuix(
                             onClick = actions.onOpenThemeStore
                         )
                         ArrowPreference(
-                            title = "恢复杂鱼面具原版外观",
-                            summary = "清除主题覆盖，恢复出厂默认样式",
+                            title = stringResource(R.string.settings_reset_store_theme_title),
+                            summary = stringResource(R.string.settings_reset_store_theme_summary),
                             startAction = {
                                 Icon(
                                     Icons.Rounded.RestartAlt,
