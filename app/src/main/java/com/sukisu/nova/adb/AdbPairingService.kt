@@ -97,7 +97,7 @@ class AdbPairingService : Service() {
                     .putBoolean("activated", false).remove("backend").remove("shell_uid")
                     .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("state", "idle").putString("result", "").putInt("found_port", -1).apply()
+                    .putString("state", "idle").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -114,7 +114,7 @@ class AdbPairingService : Service() {
                         .putBoolean("activated", false).remove("backend").remove("shell_uid")
                         .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("state", "searching").putString("result", "").putInt("found_port", -1).apply()
+                        .putString("state", "searching").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
                     // Wake the island for the active pairing session even when the
                     // user has not enabled permanent display.
