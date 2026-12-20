@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.provider.Settings
 import android.text.InputFilter
 import android.util.TypedValue
+import android.util.Log
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -135,7 +136,29 @@ class DynamicIslandOverlayService : Service() {
                     ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
                 codeInput?.clearFocus()
             }
-        }.onFailure { stopSelf() }
+        }.onFailure { error ->
+            // Opening Android Settings temporarily backgrounds the app. Keep the
+            // foreground service alive if an overlay update is rejected, so the
+            // pairing listener can retry when the pairing state changes.
+            Log.w("SaltfishDynamicIsland", "Unable to update pairing overlay", error)
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val state = pairingPrefs.getString("state", "idle") ?: "idle"
+        val pairingActive = state in setOf("searching", "found", "working", "connecting")
+        val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
+        if (pairingActive || manuallyEnabled) {
+            runCatching {
+                val restart = Intent(applicationContext, DynamicIslandOverlayService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(restart)
+                } else {
+                    startService(restart)
+                }
+            }.onFailure { Log.w("SaltfishDynamicIsland", "Unable to restart overlay service", it) }
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     private fun ensureIsland() {
