@@ -126,7 +126,7 @@ fun SettingPager(
                     trailing = stringResource(R.string.settings_choose), onClick = { languagePanel = true })
                 SettingsAction(stringResource(R.string.settings_open_source), stringResource(R.string.settings_open_source_desc), Icons.Rounded.Code,
                     onClick = { navigator.push(Route.About) })
-                SettingsAction(stringResource(R.string.settings_join_qq), "QQ群 832577003", Icons.Rounded.Code,
+                SettingsAction(stringResource(R.string.settings_join_qq), stringResource(R.string.settings_qq_number), Icons.Rounded.Code,
                     onClick = {
                         runCatching {
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
@@ -137,7 +137,7 @@ fun SettingPager(
             }
 
             SettingsSection(stringResource(R.string.settings_project_team)) {
-                SettingsAction("关于 Saltfish Shell", stringResource(R.string.settings_about_desc), Icons.Rounded.Code,
+                SettingsAction(stringResource(R.string.settings_about_saltfish), stringResource(R.string.settings_about_desc), Icons.Rounded.Code,
                     onClick = { navigator.push(Route.About) })
             }
         }
