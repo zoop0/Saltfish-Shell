@@ -1,51 +1,114 @@
 package com.sukisu.nova.ui.screen.donation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DonationScreen(onBack: () -> Unit) {
-    var amount by remember { mutableStateOf("10") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var qrBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var qrFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        runCatching { DonationQrAsset.load(context) }
+            .onSuccess { bytes ->
+                if (DonationQrAsset.isValidImage(bytes)) qrBytes = bytes else qrFailed = true
+            }
+            .onFailure { qrFailed = true }
+    }
+
+    fun copyRewardCode() {
+        val bytes = qrBytes ?: return
+        runCatching { DonationQrAsset.copyToClipboard(context, bytes) }
+            .onSuccess {
+                Toast.makeText(context, context.getString(R.string.donation_qr_copy_success), Toast.LENGTH_SHORT).show()
+            }
+            .onFailure {
+                Toast.makeText(context, context.getString(R.string.donation_qr_copy_failed), Toast.LENGTH_LONG).show()
+            }
+    }
+
+    fun saveRewardCode() {
+        val bytes = qrBytes ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        scope.launch {
+            runCatching { DonationQrAsset.save(context, bytes) }
+                .onSuccess {
+                    Toast.makeText(context, context.getString(R.string.donation_qr_saved), Toast.LENGTH_LONG).show()
+                }
+                .onFailure {
+                    Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) saveRewardCode()
+        else Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
+    }
+
+    val qrBitmap = remember(qrBytes) {
+        qrBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
 
     Scaffold(
         topBar = {
@@ -85,36 +148,41 @@ fun DonationScreen(onBack: () -> Unit) {
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(stringResource(R.string.donation_amount_title),
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.donation_qr_title),
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = amount,
-                        onValueChange = { value ->
-                            if (value.length <= 8 && value.count { it == '.' } <= 1 && value.substringAfter('.', "").length <= 2 && value.all { it.isDigit() || it == '.' }) amount = value
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        prefix = { Text("¥") },
-                        label = { Text(stringResource(R.string.donation_amount_label)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("6", "10", "20", "50").forEach { preset ->
-                            OutlinedButton(onClick = { amount = preset }, modifier = Modifier.weight(1f)) {
-                                Text("¥$preset")
-                            }
+                    if (qrBitmap != null) {
+                        Image(
+                            bitmap = qrBitmap!!,
+                            contentDescription = stringResource(R.string.donation_qr_title),
+                            modifier = Modifier.fillMaxWidth().height(300.dp)
+                                .combinedClickable(onClick = {}, onLongClick = { copyRewardCode() }),
+                            contentScale = ContentScale.Fit,
+                        )
+                        Text(stringResource(R.string.donation_qr_long_press),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = { copyRewardCode() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.donation_qr_copy))
                         }
+                        Button(onClick = { saveRewardCode() }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.SaveAlt, contentDescription = null)
+                            Text("  " + stringResource(R.string.donation_qr_save))
+                        }
+                    } else {
+                        Text(
+                            stringResource(if (qrFailed) R.string.donation_qr_load_failed else R.string.donation_qr_loading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.Favorite, contentDescription = null)
-                        Text("  " + stringResource(R.string.donation_generate_qr))
-                    }
-                    Text(stringResource(R.string.donation_payment_not_configured),
+                    Text(stringResource(R.string.donation_qr_steps),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+
             Text(
                 stringResource(R.string.donation_footer),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
