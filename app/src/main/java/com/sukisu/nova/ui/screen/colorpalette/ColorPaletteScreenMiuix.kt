@@ -297,7 +297,7 @@ fun ColorPaletteScreenMiuix(
             (ThemeSettingsCategory.fromSection(section) ?: ThemeSettingsCategory.COLORS).name
         )
     }
-    val selectedCategory = ThemeSettingsCategory.entries
+    val selectedCategory = listOf(ThemeSettingsCategory.COLORS)
         .firstOrNull { it.name == selectedCategoryKey }
         ?: ThemeSettingsCategory.COLORS
     LaunchedEffect(section) {
@@ -2185,7 +2185,7 @@ private fun MiuixCategoryGrid(
         insideMargin = PaddingValues(8.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ThemeSettingsCategory.entries.chunked(4).forEach { row ->
+            listOf(ThemeSettingsCategory.COLORS).chunked(4).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
