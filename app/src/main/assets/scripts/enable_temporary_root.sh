@@ -23,7 +23,14 @@ printf '%s\n' \
 printf '%s\n' \
   '#!/system/bin/sh' \
   '# Saltfish Shell dedicated boot launcher' \
-  "( sleep 20; if pm path '$APP_ID' >/dev/null 2>&1; then am start -n '$APP_ID/.ui.MainActivity' >/dev/null 2>&1; fi ) >/dev/null 2>&1 &" > "$MODULE_DIR/service.sh"
+  "APP_ID='$APP_ID'" \
+  '(' \
+  'i=0' \
+  'while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 60 ]; do sleep 2; i=$((i + 1)); done' \
+  'sleep 5' \
+  'USER_ID="$(am get-current-user 2>/dev/null || echo 0)"' \
+  'if pm path "$APP_ID" >/dev/null 2>&1; then am start --user "$USER_ID" -n "$APP_ID/.ui.MainActivity" >/dev/null 2>&1; fi' \
+  ') >/dev/null 2>&1 &' > "$MODULE_DIR/service.sh"
 chmod 0644 "$MODULE_DIR/module.prop"
 chmod 0755 "$MODULE_DIR/service.sh"
 touch "$MODULE_DIR/skip_mount"
