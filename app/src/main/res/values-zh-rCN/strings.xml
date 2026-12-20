@@ -1847,4 +1847,9 @@
     <string name="activation_wireless_hint">点击“开始连接”后会发送“正在搜索配对码”通知并打开系统无线调试设置。请在系统页面选择“使用配对码配对设备”。当前版本尚未接入自动 mDNS 配对码发现与 ADB TLS 连接，不能自动显示“已找到配对码”。</string>
     <string name="activation_searching">正在搜索配对码，请打开系统无线调试并选择使用配对码配对</string>
     <string name="activation_notification">无线调试配对</string>
+    <string name="home_runtime_days">%1$d天 %2$d小时</string>
+    <string name="home_runtime_hours">%1$d小时 %2$d分钟</string>
+    <string name="home_runtime_minutes">%1$d分钟</string>
+    <string name="settings_qq_number">QQ群 832577003</string>
+    <string name="settings_about_saltfish">关于 Saltfish Shell</string>
 </resources>
