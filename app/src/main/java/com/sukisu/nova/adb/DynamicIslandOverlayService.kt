@@ -69,7 +69,10 @@ class DynamicIslandOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         refreshIsland()
-        return START_STICKY
+        val state = pairingPrefs.getString("state", "idle") ?: "idle"
+        val active = state in setOf("searching", "found", "working", "connecting") ||
+            islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
+        return if (active && Settings.canDrawOverlays(this)) START_STICKY else START_NOT_STICKY
     }
 
     private fun refreshIsland() {
@@ -77,7 +80,7 @@ class DynamicIslandOverlayService : Service() {
         val previousState = lastPairingState
         lastPairingState = state
         val pairingActive = state in setOf("searching", "found", "working", "connecting")
-        val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
+        val manuallyEnabled = islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
         val overlayAllowed = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)
         if (overlayAllowed && (manuallyEnabled || pairingActive)) ensureForeground()
         else stopForegroundIfNeeded()
@@ -85,6 +88,10 @@ class DynamicIslandOverlayService : Service() {
         // a permanently visible island. Outside pairing, respect the appearance setting.
         if (!overlayAllowed || (!pairingActive && !manuallyEnabled)) {
             removeIsland()
+            if (!overlayAllowed || !manuallyEnabled) {
+                stopForegroundIfNeeded()
+                stopSelf()
+            }
             return
         }
         ensureIsland()
@@ -147,8 +154,8 @@ class DynamicIslandOverlayService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val state = pairingPrefs.getString("state", "idle") ?: "idle"
         val pairingActive = state in setOf("searching", "found", "working", "connecting")
-        val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
-        if (pairingActive || manuallyEnabled) {
+        val manuallyEnabled = islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
+        if (Settings.canDrawOverlays(this) && (pairingActive || manuallyEnabled)) {
             runCatching {
                 val restart = Intent(applicationContext, DynamicIslandOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -209,11 +216,12 @@ class DynamicIslandOverlayService : Service() {
                     return@setOnClickListener
                 }
                 val code = input.text?.toString().orEmpty()
+                val host = pairingPrefs.getString("found_host", "").orEmpty()
                 val port = pairingPrefs.getInt("found_port", -1)
-                if (code.length == 6 && port > 0) {
+                if (code.length == 6 && host.isNotBlank() && port > 0) {
                     runCatching {
                         ContextCompat.startForegroundService(this@DynamicIslandOverlayService,
-                            AdbPairingService.replyIntent(this@DynamicIslandOverlayService, port, code))
+                            AdbPairingService.replyIntent(this@DynamicIslandOverlayService, host, port, code))
                         pairingPrefs.edit().putString("state", "working").apply()
                         (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
                             ?.hideSoftInputFromWindow(input.windowToken, 0)

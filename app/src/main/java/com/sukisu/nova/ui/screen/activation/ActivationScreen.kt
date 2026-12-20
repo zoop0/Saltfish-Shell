@@ -298,14 +298,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     }
                                     ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
                                     ActivationMethod.TERMINAL -> {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                            // Android 11+ uses the supported system Wireless debugging flow.
-                                            beginWirelessPairing()
-                                        } else {
-                                            openDeveloperOptions(context)
-                                            navigator.push(Route.TerminalDebug)
-                                            isConnecting = false
-                                        }
+                                        // The terminal option opens the in-app terminal directly.
+                                        // It must not redirect users to Developer Options.
+                                        navigator.push(Route.TerminalDebug)
+                                        isConnecting = false
                                     }
                                     ActivationMethod.PC_CODE -> {
                                         openDeveloperOptions(context)
@@ -464,6 +460,16 @@ private fun startDynamicIslandOverlay(context: android.content.Context) {
 }
 
 private fun openDeveloperOptions(context: android.content.Context) {
+    val pairingPrefs = context.getSharedPreferences(AdbPairingService.PREFS, 0)
+    val pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
+    val islandEnabled = context.getSharedPreferences("saltfish_dynamic_island", 0).let { prefs ->
+        prefs.getBoolean("enabled", false) && prefs.getBoolean("persistent", false)
+    }
+    if (Settings.canDrawOverlays(context) &&
+        (pairingState in setOf("searching", "found", "working", "connecting") || islandEnabled)
+    ) {
+        runCatching { ContextCompat.startForegroundService(context, Intent(context, DynamicIslandOverlayService::class.java)) }
+    }
     runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
 }

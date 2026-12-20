@@ -8,16 +8,15 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
-import java.io.IOException
-import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.net.ServerSocket
 
 @RequiresApi(Build.VERSION_CODES.R)
 class AdbMdns(
     context: Context, private val serviceType: String,
-    private val observer: Observer<Int>
+    private val observer: Observer<ServiceEndpoint>
 ) {
+
+    data class ServiceEndpoint(val host: String, val port: Int)
 
     private var registered = false
     private var running = false
@@ -55,7 +54,7 @@ class AdbMdns(
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
-        if (info.serviceName == serviceName) observer.onChanged(-1)
+        if (info.serviceName == serviceName) observer.onChanged(ServiceEndpoint("", -1))
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
@@ -69,19 +68,12 @@ class AdbMdns(
                         .any { resolvedHost == it.hostAddress }
                 }
         }.getOrDefault(false)
-        if (running && belongsToThisDevice && isPortAvailable(resolvedService.port)) {
+        if (running && belongsToThisDevice && !resolvedHost.isNullOrBlank() && resolvedService.port > 0) {
             serviceName = resolvedService.serviceName
-            observer.onChanged(resolvedService.port)
+            // Keep the resolved interface address. adbd may listen on the Wi-Fi
+            // interface only; 127.0.0.1 is not a reliable substitute.
+            observer.onChanged(ServiceEndpoint(resolvedHost, resolvedService.port))
         }
-    }
-
-    private fun isPortAvailable(port: Int) = try {
-        ServerSocket().use {
-            it.bind(InetSocketAddress("127.0.0.1", port), 1)
-            false
-        }
-    } catch (e: IOException) {
-        true
     }
 
     internal class DiscoveryListener(private val adbMdns: AdbMdns) : NsdManager.DiscoveryListener {
@@ -93,7 +85,7 @@ class AdbMdns(
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
             Log.v(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
-            adbMdns.observer.onChanged(-2)
+            adbMdns.observer.onChanged(ServiceEndpoint("", -2))
         }
 
         override fun onDiscoveryStopped(serviceType: String) {

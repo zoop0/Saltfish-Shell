@@ -29,9 +29,10 @@ class AdbPairingService : Service() {
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
         private const val EXTRA_CODE = "pairing_code_extra"
+        private const val EXTRA_HOST = "pairing_host_extra"
         const val PREFS = "saltfish_pairing_state"
-        fun replyIntent(context: Context, port: Int, code: String) = Intent(context, AdbPairingService::class.java)
-            .setAction(ACTION_REPLY).putExtra(EXTRA_PORT, port).putExtra(EXTRA_CODE, code)
+        fun replyIntent(context: Context, host: String, port: Int, code: String) = Intent(context, AdbPairingService::class.java)
+            .setAction(ACTION_REPLY).putExtra(EXTRA_HOST, host).putExtra(EXTRA_PORT, port).putExtra(EXTRA_CODE, code)
         private const val INPUT_CODE = "pairing_code"
         private const val CHANNEL = "saltfish_adb_pairing_v2"
         private const val NOTIFICATION_ID = 721
@@ -43,29 +44,31 @@ class AdbPairingService : Service() {
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
     private var verifyingConnection = false
-    private val observer = Observer<Int> { port ->
+    private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
+        val port = endpoint.port
         when {
             port > 0 -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putInt("found_port", port).putString("state", "found").apply()
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(port))
+                    .putString("found_host", endpoint.host).putInt("found_port", port).putString("state", "found").apply()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(endpoint))
             }
             port == -2 -> finishWithMessage(getString(R.string.pairing_discovery_failed))
             port == -1 -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putInt("found_port", -1).putString("state", "searching").apply()
+                    .remove("found_host").putInt("found_port", -1).putString("state", "searching").apply()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, searchingNotification())
             }
         }
     }
 
-    private val connectObserver = Observer<Int> { port ->
+    private val connectObserver = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
+        val port = endpoint.port
         when {
             port > 0 && !verifyingConnection -> {
                 verifyingConnection = true
                 connectMdns?.stop()
                 connectMdns = null
-                serviceScope.launch { verifyAdbShellConnection(port) }
+                serviceScope.launch { verifyAdbShellConnection(endpoint) }
             }
             port == -2 -> finishWithMessage(getString(R.string.pairing_connect_failed))
         }
@@ -94,7 +97,7 @@ class AdbPairingService : Service() {
                     .putBoolean("activated", false).remove("backend").remove("shell_uid")
                     .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("state", "idle").putString("result", "").putInt("found_port", -1).apply()
+                    .putString("state", "idle").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -111,7 +114,7 @@ class AdbPairingService : Service() {
                         .putBoolean("activated", false).remove("backend").remove("shell_uid")
                         .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("state", "searching").putString("result", "").putInt("found_port", -1).apply()
+                        .putString("state", "searching").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
                     // Wake the island for the active pairing session even when the
                     // user has not enabled permanent display.
@@ -145,18 +148,19 @@ class AdbPairingService : Service() {
             ACTION_REPLY -> {
                 val code = (intent.getStringExtra(EXTRA_CODE)
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString()).orEmpty().trim()
+                val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, -1)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "working").apply()
                 val notification = workingNotification()
                 startAsForeground(notification)
-                if (!code.matches(Regex("\\d{6}")) || port <= 0) {
+                if (!code.matches(Regex("\\d{6}")) || host.isBlank() || port <= 0) {
                     finishWithMessage(getString(R.string.pairing_invalid_input))
                 } else {
                     serviceScope.launch {
                         val result = runCatching {
                             val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
                             val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
-                            AdbPairingClient("127.0.0.1", port, code, key).use { it.start() }
+                            AdbPairingClient(host, port, code, key).use { it.start() }
                         }
                         result.exceptionOrNull()?.let {
                             if (it is kotlinx.coroutines.CancellationException) throw it
@@ -200,11 +204,11 @@ class AdbPairingService : Service() {
         }
     }
 
-    private suspend fun verifyAdbShellConnection(port: Int) {
+    private suspend fun verifyAdbShellConnection(endpoint: AdbMdns.ServiceEndpoint) {
         val result = runCatching {
             val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
             val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
-            val client = AdbClient("127.0.0.1", port, key)
+            val client = AdbClient(endpoint.host, endpoint.port, key)
             try {
                 client.connect()
                 val output = StringBuilder()
@@ -261,12 +265,13 @@ class AdbPairingService : Service() {
             .setPriority(Notification.PRIORITY_HIGH)
             .build()
 
-    private fun inputNotification(port: Int): Notification {
+    private fun inputNotification(endpoint: AdbMdns.ServiceEndpoint): Notification {
         val replyIntent = Intent(this, AdbPairingService::class.java)
             .setAction(ACTION_REPLY)
-            .putExtra(EXTRA_PORT, port)
+            .putExtra(EXTRA_HOST, endpoint.host)
+            .putExtra(EXTRA_PORT, endpoint.port)
         val pending = PendingIntent.getForegroundService(
-            this, port, replyIntent,
+            this, endpoint.port, replyIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0,
         )
         val input = RemoteInput.Builder(INPUT_CODE)
