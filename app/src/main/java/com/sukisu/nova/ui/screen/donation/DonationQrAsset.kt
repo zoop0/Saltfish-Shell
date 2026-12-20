@@ -53,7 +53,7 @@ object DonationQrAsset {
     }
 
     fun copyToClipboard(context: Context, image: ByteArray) {
-        val (mime, extension) = imageFormat(image)
+        val (_, extension) = imageFormat(image)
         val file = File(context.cacheDir, "donation/reward_qr.$extension")
         file.parentFile?.mkdirs()
         file.writeBytes(image)
