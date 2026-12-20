@@ -87,9 +87,7 @@ object RootStartupManager {
                 val command = (listOf("sh", script.absolutePath) + args).joinToString(" ") { it.shellQuote() }
                 val result = shell.newJob().add(command).exec()
                 check(result.isSuccess) {
-                    result.err.joinToString("\n").ifBlank {
-                        context.getString(R.string.settings_root_autostart_script_failed, result.code)
-                    }
+                    context.getString(R.string.settings_root_autostart_script_failed, result.code)
                 }
 
                 val verifyCommand = if (enabled) {
