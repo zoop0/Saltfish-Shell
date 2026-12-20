@@ -45,11 +45,20 @@ object RootStartupManager {
             }
 
             val uid = Process.myUid()
+            val daemonPath = getKsuDaemonPath()
+            val managerProbe = shell.newJob().add("${daemonPath.shellQuote()} module list").exec()
+            check(managerProbe.isSuccess) {
+                "The active Root manager does not expose the KernelSU-compatible module service; boot startup was not changed"
+            }
             val temporaryStatusResult = shell.newJob()
-                .add("${getKsuDaemonPath().shellQuote()} temporary-root status $uid").exec()
-            val temporaryStatus = if (temporaryStatusResult.isSuccess) {
-                temporaryStatusResult.out.lastOrNull()?.trim() ?: "unknown"
-            } else "unknown"
+                .add("${daemonPath.shellQuote()} temporary-root status $uid").exec()
+            check(temporaryStatusResult.isSuccess) {
+                "Unable to identify the current temporary Root mode; update the Root manager before enabling boot startup"
+            }
+            val temporaryStatus = temporaryStatusResult.out.lastOrNull()?.trim().orEmpty()
+            check(temporaryStatus.isNotBlank() && temporaryStatus != "unknown") {
+                "The Root manager returned an unknown temporary Root state; boot startup was not changed"
+            }
             val temporaryRoot = temporaryStatus == "timed" || temporaryStatus == "boot"
             val assetName = when {
                 enabled && temporaryRoot -> "scripts/enable_temporary_root.sh"
@@ -59,9 +68,9 @@ object RootStartupManager {
             }
             val args = when (assetName) {
                 "scripts/enable_temporary_root.sh" ->
-                    listOf(packageName, getKsuDaemonPath(), uid.toString())
+                    listOf(packageName, daemonPath, uid.toString())
                 "scripts/disable_temporary_root.sh" ->
-                    listOf(getKsuDaemonPath(), uid.toString())
+                    listOf(daemonPath, uid.toString())
                 "scripts/enable_normal_root.sh" -> listOf(packageName)
                 else -> emptyList()
             }
