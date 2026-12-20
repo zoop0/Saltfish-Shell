@@ -100,6 +100,9 @@ fun ActivationScreen(onBack: () -> Unit) {
         onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var islandEnabled by remember { mutableStateOf(islandPrefs.getBoolean("enabled", false)) }
+    var overlayPermissionGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
+    }
     var islandPosition by remember { mutableStateOf(islandPrefs.getString("position", "top") ?: "top") }
     var islandPersistent by remember { mutableStateOf(islandPrefs.getBoolean("persistent", false)) }
     var islandLength by remember { mutableStateOf(islandPrefs.getFloat("length", 0.78f)) }
@@ -109,6 +112,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         pairingPort = pairingPrefs.getInt("found_port", -1)
         islandEnabled = islandPrefs.getBoolean("enabled", false)
         islandPosition = islandPrefs.getString("position", "top") ?: "top"
+        overlayPermissionGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
         islandPersistent = islandPrefs.getBoolean("persistent", false)
         islandLength = islandPrefs.getFloat("length", 0.78f)
         islandSize = islandPrefs.getFloat("size", 1f)
@@ -148,7 +152,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
+            if (islandEnabled && !overlayPermissionGranted && islandPosition == "top" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
                 IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode, pairingPort > 0,
                     { pairingCode = it.filter(Char::isDigit).take(6) }) {
                     if (pairingCode.length == 6 && pairingPort > 0) {
@@ -292,7 +296,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (islandEnabled && islandPosition == "bottom" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
+            if (islandEnabled && !overlayPermissionGranted && islandPosition == "bottom" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
                 IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode,
                     { pairingCode = it.filter(Char::isDigit).take(6) }) {
                     if (pairingCode.length == 6 && pairingPort > 0) {
