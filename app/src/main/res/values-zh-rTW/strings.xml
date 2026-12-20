@@ -1889,4 +1889,9 @@
     <string name="pairing_wrong_code">配對碼錯誤或已過期。</string>
     <string name="pairing_invalid_input">沒有收到有效的配對碼或服務連接埠。</string>
     <string name="pairing_notification_permission_required">顯示配對碼輸入框需要通知權限。請開啟通知後重試。</string>
+    <string name="pairing_island_searching">正在偵測配對碼…</string>
+    <string name="pairing_island_found">已找到配對服務 · 輸入配對碼</string>
+    <string name="pairing_island_working">正在驗證配對碼…</string>
+    <string name="pairing_island_success">配對成功</string>
+    <string name="pairing_island_failed">配對失敗</string>
 </resources>
