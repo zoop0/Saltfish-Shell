@@ -18,7 +18,7 @@ object RootStartupManager {
             val shell = getRootShell()
             if (!shell.isRoot) return@runCatching false
             val result = shell.newJob()
-                .add("[ -f ${MODULE_DIR}/module.prop ] && [ -x ${MODULE_DIR}/service.sh ] && echo enabled")
+                .add("[ -f ${MODULE_DIR}/module.prop ] && [ -x ${MODULE_DIR}/service.sh ] && [ ! -e ${MODULE_DIR}/disable ] && [ ! -e ${MODULE_DIR}/remove ] && echo enabled")
                 .exec()
             result.isSuccess && result.out.any { it.trim() == "enabled" }
         }.getOrDefault(false)
