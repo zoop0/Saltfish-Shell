@@ -111,7 +111,7 @@ class AdbPairingService : Service() {
                         .putBoolean("activated", false).remove("backend").remove("shell_uid")
                         .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("state", "searching").putInt("found_port", -1).apply()
+                        .putString("state", "searching").putString("result", "").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
                     if (mdns == null) {
                         mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
