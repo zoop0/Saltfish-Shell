@@ -1951,4 +1951,7 @@
     <string name="donation_qr_load_failed">赞赏码加载失败，请稍后重试。</string>
     <string name="donation_qr_loading">正在安全解密并加载赞赏码…</string>
     <string name="donation_qr_steps">打开微信扫描赞赏码，进入赞赏页面后由你自行输入金额并确认。是否赞赏及金额均由你决定。</string>
+    <string name="pairing_connecting">配对完成，正在建立 ADB Shell 连接…</string>
+    <string name="pairing_connect_failed">配对已完成，但 ADB Shell 连接失败。请确认无线调试仍保持开启后重试。</string>
+    <string name="pairing_unexpected_uid">已连接，但系统返回的 Shell UID 为 %1$d；为避免权限误判，本次不标记为激活成功。</string>
 </resources>
