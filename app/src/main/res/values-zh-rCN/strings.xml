@@ -1781,7 +1781,7 @@
     <string name="settings_title_custom">设置</string>
     <string name="settings_feature">功能</string>
     <string name="settings_root_autostart">针对 Root 设备开机自启</string>
-    <string name="settings_root_autostart_desc">自动识别普通 Root 与 KernelSU 临时 Root；临时 Root 模式需在授权有效时操作</string>
+    <string name="settings_root_autostart_desc">安装独立的 KernelSU 模块，在开机后启动 Saltfish Shell。此功能只负责启动应用；如果 Root 或 ADB 授权不跨重启，仍需重新激活。</string>
     <string name="settings_root_autostart_enabled">Root 开机自启已启用；重启后由 Root 管理器的模块服务启动 Saltfish Shell</string>
     <string name="settings_root_autostart_disabled">Root 开机自启已关闭</string>
     <string name="settings_root_autostart_failed">设置 Root 开机自启失败：%1$s</string>
