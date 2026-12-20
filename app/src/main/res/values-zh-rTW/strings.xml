@@ -1897,4 +1897,5 @@
     <string name="pairing_start_failed">無法啟動配對服務。請檢查通知權限後重試。</string>
     <string name="pairing_search_timeout">找不到配對服務。請保持無線偵錯開啟後重試。</string>
     <string name="pairing_island_ready">Saltfish Shell · 就緒</string>
+    <string name="pairing_discovery_failed">無線偵錯服務探索失敗。請確認已開啟無線偵錯後重試。</string>
 </resources>
