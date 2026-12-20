@@ -2,8 +2,6 @@ name: Android build
 # CI verifies the stable API 36 toolchain before producing the debug APK.
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 concurrency:
