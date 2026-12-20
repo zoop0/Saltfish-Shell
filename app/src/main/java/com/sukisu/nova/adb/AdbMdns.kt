@@ -36,13 +36,14 @@ class AdbMdns(
     fun stop() {
         if (!running) return
         running = false
-        if (registered) {
-            nsdManager.stopServiceDiscovery(listener)
-        }
+        // Discovery callbacks are asynchronous. Stop even if onDiscoveryStarted
+        // has not arrived yet; the matching callback also closes that race below.
+        runCatching { nsdManager.stopServiceDiscovery(listener) }
     }
 
     private fun onDiscoveryStart() {
         registered = true
+        if (!running) runCatching { nsdManager.stopServiceDiscovery(listener) }
     }
 
     private fun onDiscoveryStop() {
