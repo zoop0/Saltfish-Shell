@@ -1932,7 +1932,7 @@
     <string name="battery_magic_success">电池模拟状态已应用</string>
     <string name="battery_magic_reset_success">已恢复真实电池状态</string>
     <string name="battery_magic_failed">电池模拟失败：%1$s</string>
-    <string name="pairing_notification_fallback_hint">流动岛不可用，配对码输入框已发送到通知栏，请下拉通知并直接输入六位配对码。</string>
+    <string name="pairing_notification_fallback_hint">优先使用流动岛输入；如果流动岛未显示，请下拉通知栏，在配对通知中输入六位配对码。</string>
     <string name="performance_title">提升性能</string>
     <string name="performance_warning">此功能通过 Android Power 服务请求固定性能模式，仅在设备支持时生效，可能增加发热和耗电。测试完成后请关闭。</string>
     <string name="performance_enable">开启性能模式</string>
