@@ -189,7 +189,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (granted || canUseOverlayIsland(context)) {
             if (startPairingService(context)) {
                 startDynamicIslandOverlay(context)
-                openSelectedDebugSettings(context, selected)
+                openSelectedDebugSettings(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ActivationMethod.WIRELESS else selected)
             } else {
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
