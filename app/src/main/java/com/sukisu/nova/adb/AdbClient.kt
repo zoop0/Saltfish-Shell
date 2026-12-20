@@ -30,7 +30,7 @@ class AdbClient(
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
 
     fun connect() {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) { "ADB TLS requires Android 9 or later" }
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "ADB TLS requires Android 9 or later" }
         val raw = Socket()
         raw.tcpNoDelay = true
         raw.connect(InetSocketAddress(host, port), 8_000)
