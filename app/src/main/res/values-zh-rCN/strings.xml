@@ -1852,4 +1852,7 @@
     <string name="home_runtime_minutes">%1$d分钟</string>
     <string name="settings_qq_number">QQ群 832577003</string>
     <string name="settings_about_saltfish">关于 Saltfish Shell</string>
+    <string name="settings_adb_root">ADB Root</string>
+    <string name="mnt_detach">MNT_DETACH</string>
+    <string name="zip_file_unknown">unknown.zip</string>
 </resources>
