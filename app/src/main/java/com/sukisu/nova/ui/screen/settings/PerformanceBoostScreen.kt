@@ -31,10 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
-import com.sukisu.nova.ui.util.getRootShell
-import kotlinx.coroutines.Dispatchers
+import com.sukisu.nova.ui.util.ShellCommandExecutor
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,19 +113,19 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
 }
 
 private object PerformanceModeManager {
-    suspend fun setEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun setEnabled(enabled: Boolean) {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             "Fixed performance mode requires Android 11 or later"
         }
-        val shell = getRootShell()
-        val identity = shell.newJob().add("id -u").exec()
-        check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-            "Root permission was not granted"
+        val help = ShellCommandExecutor.execute("cmd power help")
+        check(help.contains("set-fixed-performance-mode-enabled")) {
+            "This device does not expose fixed performance mode"
         }
         val command = "cmd power set-fixed-performance-mode-enabled " + if (enabled) "true" else "false"
-        val result = shell.newJob().add(command).exec()
-        check(result.isSuccess) {
-            result.err.joinToString("\n").ifBlank { "Power service rejected the performance mode request" }
+        val output = ShellCommandExecutor.execute(command)
+        check(!output.contains("unknown command", ignoreCase = true) &&
+            !output.contains("error:", ignoreCase = true)) {
+            output.ifBlank { "Power service rejected the performance mode request" }
         }
     }
 }

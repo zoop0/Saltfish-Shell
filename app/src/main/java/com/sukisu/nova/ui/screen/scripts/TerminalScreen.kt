@@ -35,12 +35,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
-import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.ui.util.ShellCommandExecutor
 import com.sukisu.nova.ui.component.material.TopBarBackButton
-import com.sukisu.nova.ui.util.getRootShell
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,23 +58,7 @@ fun TerminalScreen(onBack: () -> Unit) {
             running = true
             output = "$ $input\n"
             val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    if (AdbSessionManager.isConnected()) {
-                        AdbSessionManager.execute(input)
-                    } else {
-                        val shell = getRootShell()
-                        val identity = shell.newJob().add("id -u").exec()
-                        check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-                            context.getString(R.string.terminal_no_backend)
-                        }
-                        val response = shell.newJob().add(input).exec()
-                        val combined = (response.out + response.err).joinToString("\n")
-                        check(response.isSuccess) {
-                            combined.ifBlank { context.getString(R.string.terminal_failed, "Root shell command failed") }
-                        }
-                        combined
-                    }
-                }
+                ShellCommandExecutor.execute(input)
             }
             output += if (result.isSuccess) {
                 result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }

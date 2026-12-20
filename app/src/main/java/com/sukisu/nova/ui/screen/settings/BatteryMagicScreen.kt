@@ -36,10 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
-import com.sukisu.nova.ui.util.getRootShell
-import kotlinx.coroutines.Dispatchers
+import com.sukisu.nova.ui.util.ShellCommandExecutor
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,14 +153,9 @@ private fun StatusChoice(
 }
 
 private object BatterySimulationManager {
-    suspend fun apply(level: Int, status: Int) = withContext(Dispatchers.IO) {
+    suspend fun apply(level: Int, status: Int) {
         require(level in 0..100) { "Battery level must be between 0 and 100" }
         require(status in setOf(2, 3, 4, 5)) { "Unsupported battery status" }
-        val shell = getRootShell()
-        val identity = shell.newJob().add("id -u").exec()
-        check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-            "Root permission was not granted"
-        }
         val ac = if (status == 2 || status == 5) 1 else 0
         val commands = listOf(
             "dumpsys battery set level $level",
@@ -171,25 +164,19 @@ private object BatterySimulationManager {
             "dumpsys battery set usb 0",
             "dumpsys battery set wireless 0",
         ).joinToString(" && ")
-        val result = shell.newJob().add(commands).exec()
-        check(result.isSuccess) {
-            result.err.joinToString("\n").ifBlank { "dumpsys battery simulation is not supported" }
+        val commandOutput = ShellCommandExecutor.execute(commands)
+        check(!commandOutput.contains("unknown command", ignoreCase = true) &&
+            !commandOutput.contains("permission denial", ignoreCase = true)) {
+            commandOutput.ifBlank { "dumpsys battery simulation is not supported" }
         }
-        val verify = shell.newJob().add("dumpsys battery").exec()
-        check(verify.isSuccess && verify.out.any { it.trim().equals("level: $level", ignoreCase = true) }) {
+        val verify = ShellCommandExecutor.execute("dumpsys battery")
+        check(verify.lines().any { it.trim().equals("level: $level", ignoreCase = true) } &&
+            verify.lines().any { it.trim().equals("status: $status", ignoreCase = true) }) {
             "Battery state verification failed"
         }
     }
 
-    suspend fun reset() = withContext(Dispatchers.IO) {
-        val shell = getRootShell()
-        val identity = shell.newJob().add("id -u").exec()
-        check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-            "Root permission was not granted"
-        }
-        val result = shell.newJob().add("dumpsys battery reset").exec()
-        check(result.isSuccess) {
-            result.err.joinToString("\n").ifBlank { "Unable to restore real battery state" }
-        }
+    suspend fun reset() {
+        ShellCommandExecutor.execute("dumpsys battery reset")
     }
 }
