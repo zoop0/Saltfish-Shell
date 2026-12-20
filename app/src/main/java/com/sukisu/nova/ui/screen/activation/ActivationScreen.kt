@@ -268,7 +268,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         }
                                     }
                                     ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
-                                    ActivationMethod.TERMINAL -> activateWithRoot(terminalFallback = true)
+                                    ActivationMethod.TERMINAL -> {
+                                        isConnecting = false
+                                        status = context.getString(R.string.activation_terminal_requires_root)
+                                    }
                                     ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> {
                                         openSelectedDebugSettings(context, selected)
                                         isConnecting = false
