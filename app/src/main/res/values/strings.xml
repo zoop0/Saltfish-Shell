@@ -159,7 +159,7 @@
     <string name="about_support">Support team</string>
     <string name="about_contributors">Upstream project contributors</string>
     <string name="about_contributors_hint">Drag to explore, pinch to zoom, tap an avatar to open the profile.</string>
-    <string name="about_wordmark_hint">Every letter is a contributor's name. Pinch to zoom in.</string>
+    <string name="about_wordmark_hint">Contributor names form the SFShll wordmark. Pinch to zoom in.</string>
     <string name="about_source_code"><![CDATA[My project: %1$s<br/>Join QQ group %2$s]]></string>
     <string name="profile" translatable="false">App Profile</string>
     <string name="profile_default">Default</string>
