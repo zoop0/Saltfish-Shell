@@ -172,10 +172,12 @@ fun ActivationScreen(onBack: () -> Unit) {
             } else {
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
+                if (!canUseOverlayIsland(context)) openPairingNotificationSettings(context)
             }
         } else {
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
+            openPairingNotificationSettings(context)
         }
     }
 
@@ -191,16 +193,14 @@ fun ActivationScreen(onBack: () -> Unit) {
         } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }
+            openPairingNotificationSettings(context)
         } else if (startPairingService(context)) {
             startDynamicIslandOverlay(context)
             openSelectedDebugSettings(context, selected)
         } else {
             isConnecting = false
             status = context.getString(R.string.pairing_start_failed)
+            if (!overlayAvailable) openPairingNotificationSettings(context)
         }
     }
 
@@ -368,6 +368,21 @@ private fun MethodRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+
+private fun openPairingNotificationSettings(context: android.content.Context) {
+    val manager = context.getSystemService(android.app.NotificationManager::class.java)
+    val channel = if (Build.VERSION.SDK_INT >= 26) manager?.getNotificationChannel("saltfish_adb_pairing_v2") else null
+    val intent = if (Build.VERSION.SDK_INT >= 26 && channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) {
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, "saltfish_adb_pairing_v2")
+    } else {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    runCatching { context.startActivity(intent) }
 }
 
 private fun canUseOverlayIsland(context: android.content.Context): Boolean {
