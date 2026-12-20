@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
 import java.net.NetworkInterface
+import java.net.InetAddress
 
 @RequiresApi(Build.VERSION_CODES.R)
 class AdbMdns(
@@ -59,13 +60,20 @@ class AdbMdns(
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
         val resolvedHost = resolvedService.host?.hostAddress
+        // Android may format the same IPv6 address differently when one side
+        // includes an interface scope (for example, "%wlan0"). Compare address
+        // bytes instead of textual hostAddress values so the local adbd endpoint
+        // is not discarded during the TLS-connect discovery phase.
+        val resolvedAddress = resolvedHost
+            ?.substringBefore('%')
+            ?.let { host -> runCatching { InetAddress.getByName(host).address }.getOrNull() }
         val belongsToThisDevice = runCatching {
-            resolvedHost != null && NetworkInterface.getNetworkInterfaces()
+            resolvedAddress != null && NetworkInterface.getNetworkInterfaces()
                 .asSequence()
                 .any { networkInterface ->
                     networkInterface.inetAddresses
                         .asSequence()
-                        .any { resolvedHost == it.hostAddress }
+                        .any { resolvedAddress.contentEquals(it.address) }
                 }
         }.getOrDefault(false)
         if (running && belongsToThisDevice && !resolvedHost.isNullOrBlank() && resolvedService.port > 0) {

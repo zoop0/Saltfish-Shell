@@ -24,6 +24,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.adb.DynamicIslandOverlayService
+import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
 import com.sukisu.nova.ui.theme.MaterialExpressivePalette
@@ -187,6 +188,37 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
+    /**
+     * The pairing overlay is temporary: keep it alive only while pairing is active
+     * or the user explicitly enabled its persistent mode. Re-check on resume because
+     * Android Settings can hide/stop third-party overlay windows while in the foreground.
+     */
+    override fun onResume() {
+        super.onResume()
+        ensureDynamicIslandService()
+    }
+
+    private fun ensureDynamicIslandService() {
+        val pairingState = getSharedPreferences(AdbPairingService.PREFS, MODE_PRIVATE)
+            .getString("state", "idle") ?: "idle"
+        val pairingActive = pairingState in setOf("searching", "found", "working", "connecting")
+        val islandPrefs = getSharedPreferences("saltfish_dynamic_island", MODE_PRIVATE)
+        val persistentEnabled = islandPrefs.getBoolean("enabled", false) &&
+            islandPrefs.getBoolean("persistent", false)
+        if (!Settings.canDrawOverlays(this) || (!pairingActive && !persistentEnabled)) return
+
+        runCatching {
+            val serviceIntent = Intent(this, DynamicIslandOverlayService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        }.onFailure {
+            android.util.Log.w("SaltfishDynamicIsland", "Unable to restore overlay on resume", it)
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -199,13 +231,7 @@ class MainActivity : ComponentActivity() {
             ThemeTrialManager.cleanupOrphan(this)
         }
 
-        val islandPrefs = getSharedPreferences("saltfish_dynamic_island", MODE_PRIVATE)
-        if (Settings.canDrawOverlays(this) &&
-            islandPrefs.getBoolean("enabled", false) &&
-            islandPrefs.getBoolean("persistent", false)
-        ) {
-            runCatching { startService(Intent(this, DynamicIslandOverlayService::class.java)) }
-        }
+        ensureDynamicIslandService()
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
