@@ -23,13 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -100,15 +98,33 @@ fun DonationScreen(onBack: () -> Unit) {
         else Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
     }
 
-    fun saveRewardCode() {
+    fun performSave() {
         val bytes = qrBytes ?: return
+        scope.launch {
+            runCatching { DonationQrAsset.save(context, bytes) }
+                .onSuccess {
+                    Toast.makeText(context, context.getString(R.string.donation_qr_saved), Toast.LENGTH_LONG).show()
+                }
+                .onFailure {
+                    Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
+    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) performSave()
+        else Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
+    }
+
+    fun saveRewardCode() {
+        if (qrBytes == null) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
         ) {
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            return
+        } else {
+            performSave()
         }
-        saveBytes(bytes)
     }
 
     val qrBitmap = remember(qrBytes) {
@@ -168,12 +184,11 @@ fun DonationScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.donation_qr_long_press),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(onClick = { copyRewardCode() }, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { copyRewardCode() }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.donation_qr_copy))
                         }
                         Button(onClick = { saveRewardCode() }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.SaveAlt, contentDescription = null)
-                            Text("  " + stringResource(R.string.donation_qr_save))
+                            Text(stringResource(R.string.donation_qr_save))
                         }
                     } else {
                         Text(
