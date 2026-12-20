@@ -215,6 +215,18 @@ fun SettingPagerMaterial(
                                 )
                             }
                         )
+                    add {
+                        val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
+                        SegmentedListItem(
+                            onClick = actions.onOpenThemeStore,
+                            headlineContent = { Text(themeStoreTitle) },
+                            supportingContent = { Text(stringResource(R.string.theme_store_summary)) },
+                            leadingContent = { IconTile(Icons.Filled.Storefront, themeStoreTitle) },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            }
+                        )
+                    }
                     }
                 }
             )
