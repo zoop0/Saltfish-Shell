@@ -158,18 +158,20 @@ fun AboutScreenMaterial(
                     }
                 }
             }
-            item {
-                SegmentedColumn(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    content = state.links.map { linkInfo ->
-                        {
-                            SegmentedListItem(
-                                onClick = { actions.onOpenLink(linkInfo.url) },
-                                headlineContent = { Text(linkInfo.fullText) }
-                            )
+            if (state.links.isNotEmpty()) {
+                item {
+                    SegmentedColumn(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        content = state.links.map { linkInfo ->
+                            {
+                                SegmentedListItem(
+                                    onClick = { actions.onOpenLink(linkInfo.url) },
+                                    headlineContent = { Text(linkInfo.fullText) }
+                                )
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
             if (contributors.isNotEmpty()) {
                 item {
