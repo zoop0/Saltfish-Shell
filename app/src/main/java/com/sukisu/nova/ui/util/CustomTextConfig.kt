@@ -30,6 +30,9 @@ enum class CustomTextKey(
 ) {
     // 首頁抬頭
     HOME_TITLE("home.title", R.string.settings_home_title, R.string.app_name, CustomTextGroup.HOME),
+    HOME_APP_NAME_ZH_CN("app.name.zh-CN", R.string.custom_text_home_app_name_zh_cn, R.string.app_name, CustomTextGroup.HOME),
+    HOME_APP_NAME_ZH_TW("app.name.zh-TW", R.string.custom_text_home_app_name_zh_tw, R.string.app_name, CustomTextGroup.HOME),
+    HOME_APP_NAME_EN("app.name.en", R.string.custom_text_home_app_name_en, R.string.app_name, CustomTextGroup.HOME),
 
     // 首頁狀態英雄卡
     HOME_STATUS_WORKING("home.status_working", R.string.home_working, R.string.home_working, CustomTextGroup.HOME),

@@ -1978,6 +1978,7 @@
     <string name="settings_root_autostart_script_failed">The boot startup script failed (exit code %1$d).</string>
     <string name="settings_root_autostart_verify_failed">Boot startup installation verification failed.</string>
     <string name="settings_root_autostart_cleanup_failed">Boot startup cleanup verification failed.</string>
-    <string name="settings_reset_store_theme_title">恢復原版介面</string>
-    <string name="settings_reset_store_theme_summary">清除主題覆蓋，恢復預設樣式。</string>
+    <string name="custom_text_home_app_name_zh_cn">應用程式名稱 · 簡體中文</string>
+    <string name="custom_text_home_app_name_zh_tw">應用程式名稱 · 繁體中文</string>
+    <string name="custom_text_home_app_name_en">應用程式名稱 · 英文</string>
 </resources>

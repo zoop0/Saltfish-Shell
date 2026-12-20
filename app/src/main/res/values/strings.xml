@@ -1983,6 +1983,7 @@
     <string name="settings_root_autostart_script_failed">开机自启脚本执行失败，退出代码：%1$d。</string>
     <string name="settings_root_autostart_verify_failed">开机自启安装后的验证失败。</string>
     <string name="settings_root_autostart_cleanup_failed">开机自启清理后的验证失败。</string>
-    <string name="settings_reset_store_theme_title">Restore original upstream appearance</string>
-    <string name="settings_reset_store_theme_summary">Clear the theme override and restore the default appearance.</string>
+    <string name="custom_text_home_app_name_zh_cn">App name · Simplified Chinese</string>
+    <string name="custom_text_home_app_name_zh_tw">App name · Traditional Chinese</string>
+    <string name="custom_text_home_app_name_en">App name · English</string>
 </resources>

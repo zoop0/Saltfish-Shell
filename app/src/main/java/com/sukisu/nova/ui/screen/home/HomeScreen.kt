@@ -54,6 +54,9 @@ import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
+import com.sukisu.nova.ui.util.CustomTextKey
+import com.sukisu.nova.ui.util.LocalCustomTexts
+import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import android.os.SystemClock
@@ -66,6 +69,20 @@ fun HomePager(
     isCurrentPage: Boolean = true,
 ) {
     val context = LocalContext.current
+    val themeCustomTexts = LocalCustomTexts.current
+    val languageTag = LocaleHelper.getCurrentLanguage(context).ifBlank {
+        context.resources.configuration.locales[0].toLanguageTag()
+    }
+    val localizedAppNameKey = when {
+        languageTag.startsWith("zh-TW", ignoreCase = true) ||
+            languageTag.startsWith("zh-HK", ignoreCase = true) ||
+            languageTag.contains("Hant", ignoreCase = true) -> CustomTextKey.HOME_APP_NAME_ZH_TW
+        languageTag.startsWith("zh", ignoreCase = true) -> CustomTextKey.HOME_APP_NAME_ZH_CN
+        else -> CustomTextKey.HOME_APP_NAME_EN
+    }
+    val themeAppName = themeCustomTexts[localizedAppNameKey.key]?.trim().orEmpty()
+        .ifBlank { themeCustomTexts[CustomTextKey.HOME_TITLE.key]?.trim().orEmpty() }
+        .ifBlank { stringResource(R.string.app_name) }
     val homeViewModel = viewModel<HomeViewModel>()
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount
@@ -139,7 +156,7 @@ fun HomePager(
                 )
             }
             Text(
-                "Saltfish Shell",
+                themeAppName,
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
