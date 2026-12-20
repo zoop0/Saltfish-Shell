@@ -1857,4 +1857,9 @@
     <string name="activation_wireless_hint">After tapping Start connection, a pairing-code notification is sent and system Wireless debugging settings are opened. Choose Pair device with pairing code. Automatic mDNS discovery and ADB TLS connection are not yet integrated in this version.</string>
     <string name="activation_searching">Searching for pairing code. Open system Wireless debugging and choose Pair device with pairing code.</string>
     <string name="activation_notification">Wireless debugging pairing</string>
+    <string name="home_runtime_days">%1$d days %2$d hours</string>
+    <string name="home_runtime_hours">%1$d hours %2$d minutes</string>
+    <string name="home_runtime_minutes">%1$d minutes</string>
+    <string name="settings_qq_number">QQ group 832577003</string>
+    <string name="settings_about_saltfish">About Saltfish Shell</string>
 </resources>
