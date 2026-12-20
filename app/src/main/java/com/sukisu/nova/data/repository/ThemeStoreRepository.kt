@@ -259,8 +259,9 @@ class ThemeStoreRepository(
     private val catalogClient: OkHttpClient by lazy {
         client.newBuilder()
             .cache(null)
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
             .build()
     }
 
