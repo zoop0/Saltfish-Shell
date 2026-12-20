@@ -1957,4 +1957,7 @@
     <string name="donation_qr_load_failed">Could not load the reward code. Please try again later.</string>
     <string name="donation_qr_loading">Decrypting and loading the reward code…</string>
     <string name="donation_qr_steps">Open WeChat and scan the reward code. Enter the amount yourself on the reward page and confirm. Both the decision to donate and the amount are entirely yours.</string>
+    <string name="pairing_connecting">Pairing completed. Establishing the ADB Shell connection…</string>
+    <string name="pairing_connect_failed">Pairing completed, but the ADB Shell connection failed. Keep Wireless debugging enabled and try again.</string>
+    <string name="pairing_unexpected_uid">Connected, but the system returned Shell UID %1$d. Activation was not marked successful to avoid misidentifying privileges.</string>
 </resources>
