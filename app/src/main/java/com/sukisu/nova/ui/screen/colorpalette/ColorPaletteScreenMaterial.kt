@@ -278,7 +278,7 @@ fun ColorPaletteScreenMaterial(
             (ThemeSettingsCategory.fromSection(section) ?: ThemeSettingsCategory.COLORS).name
         )
     }
-    val selectedCategory = ThemeSettingsCategory.entries
+    val selectedCategory = listOf(ThemeSettingsCategory.COLORS)
         .firstOrNull { it.name == selectedCategoryKey }
         ?: ThemeSettingsCategory.COLORS
     LaunchedEffect(section) {
@@ -2106,7 +2106,7 @@ private fun MaterialCategoryGrid(
             modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            ThemeSettingsCategory.entries.chunked(4).forEach { row ->
+            listOf(ThemeSettingsCategory.COLORS).chunked(4).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
