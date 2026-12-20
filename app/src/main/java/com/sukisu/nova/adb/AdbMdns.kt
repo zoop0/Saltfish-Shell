@@ -8,8 +8,11 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
-import java.net.NetworkInterface
+import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
 
 @RequiresApi(Build.VERSION_CODES.R)
 class AdbMdns(
@@ -76,12 +79,29 @@ class AdbMdns(
                         .any { resolvedAddress.contentEquals(it.address) }
                 }
         }.getOrDefault(false)
-        if (running && belongsToThisDevice && !resolvedHost.isNullOrBlank() && resolvedService.port > 0) {
+        // Match Shizuku's discovery rule: accept only an ADB service whose
+        // advertised port is already bound on this device.
+        if (running && belongsToThisDevice && resolvedService.port in 1..65535 &&
+            isPortInUseOnLoopback(resolvedService.port)
+        ) {
             serviceName = resolvedService.serviceName
-            // Keep the resolved interface address. adbd may listen on the Wi-Fi
-            // interface only; 127.0.0.1 is not a reliable substitute.
-            observer.onChanged(ServiceEndpoint(resolvedHost, resolvedService.port))
+            // Shizuku connects to the local adbd endpoint through loopback;
+            // this avoids NSD interface-address and IPv6 scope mismatches.
+            observer.onChanged(ServiceEndpoint("127.0.0.1", resolvedService.port))
         }
+    }
+
+    private fun isPortInUseOnLoopback(port: Int): Boolean = try {
+        ServerSocket().use { socket ->
+            socket.reuseAddress = false
+            socket.bind(InetSocketAddress("127.0.0.1", port), 1)
+            false
+        }
+    } catch (_: IOException) {
+        true
+    } catch (error: SecurityException) {
+        Log.w(TAG, "Unable to verify local ADB port $port", error)
+        false
     }
 
     internal class DiscoveryListener(private val adbMdns: AdbMdns) : NsdManager.DiscoveryListener {
