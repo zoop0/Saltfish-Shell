@@ -1773,7 +1773,7 @@
     <string name="settings_title_custom">設定</string>
     <string name="settings_feature">功能</string>
     <string name="settings_root_autostart">Root 裝置開機自動啟動</string>
-    <string name="settings_root_autostart_desc">自動識別一般 Root 與 KernelSU 臨時 Root；臨時 Root 模式須在授權有效時操作</string>
+    <string name="settings_root_autostart_desc">安裝獨立的 KernelSU 模組，在開機後啟動 Saltfish Shell。此功能只負責啟動應用；如果 Root 或 ADB 授權不跨重新啟動，仍需重新啟用。</string>
     <string name="settings_root_autostart_enabled">Root 開機自啟已啟用；重新啟動後由 Root 管理器的模組服務啟動 Saltfish Shell</string>
     <string name="settings_root_autostart_disabled">Root 開機自啟已關閉</string>
     <string name="settings_root_autostart_failed">設定 Root 開機自啟失敗：%1$s</string>
