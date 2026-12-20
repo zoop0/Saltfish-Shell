@@ -111,7 +111,7 @@ fun SettingPager(
                     onClick = { navigator.push(Route.ThemeStore()) })
                 SettingsAction("自定义商店", "自定义配色、玻璃质感、仿 iOS 与仿小米风格", Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ColorPalette()) })
-                SettingsAction("自定义主题", "进入主题编辑页面；可设置背景图片与主题外观", Icons.Rounded.Brush,
+                SettingsAction("自定义主题", "进入主题编辑页面；可设置背景图片与主题外观", Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.AdaptiveThemeBuilder) })
                 SettingsAction("上传背景图片", "选择图片并裁剪为应用背景", Icons.Rounded.Palette,
                     onClick = { imagePicker.launch("image/*") })
