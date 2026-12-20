@@ -189,6 +189,14 @@ fun AdaptiveThemeBuilderScreen() {
                     ) {
                         MaterialText(stringResource(R.string.theme_adaptive_edit_appearance))
                     }
+
+                    FilledTonalButton(
+                        onClick = { navigator.push(Route.ThemeStore()) },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        MaterialText(stringResource(R.string.theme_store_title))
+                    }
                 }
             }
             item(key = "light") {
