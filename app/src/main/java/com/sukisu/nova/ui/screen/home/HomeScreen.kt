@@ -52,6 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sukisu.nova.ui.navigation3.Navigator
+import com.sukisu.nova.ui.LocalMainPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
@@ -73,6 +76,8 @@ fun HomePager(
     isCurrentPage: Boolean = true,
 ) {
     val context = LocalContext.current
+    val mainPagerState = LocalMainPagerState.current
+    val scope = rememberCoroutineScope()
     val themeCustomTexts = LocalCustomTexts.current
     val languageTag = LocaleHelper.getCurrentLanguage(context).ifBlank {
         context.resources.configuration.locales[0].toLanguageTag()
@@ -256,7 +261,8 @@ fun HomePager(
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
-                onClick = { navigator.push(Route.SuperUser) },
+                onClick = { scope.launch { mainPagerState.animateToPage(1) } },
+                enabled = authorizedCount > 0,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
