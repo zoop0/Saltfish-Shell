@@ -92,6 +92,7 @@ class AdbPairingService : Service() {
                     .putString("state", "idle").putString("result", "").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
+                return START_NOT_STICKY
             }
             ACTION_START -> {
                 try {
