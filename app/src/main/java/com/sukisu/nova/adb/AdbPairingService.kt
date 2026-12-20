@@ -30,7 +30,7 @@ class AdbPairingService : Service() {
         fun replyIntent(context: Context, port: Int, code: String) = Intent(context, AdbPairingService::class.java)
             .setAction(ACTION_REPLY).putExtra(EXTRA_PORT, port).putExtra(EXTRA_CODE, code)
         private const val INPUT_CODE = "pairing_code"
-        private const val CHANNEL = "saltfish_adb_pairing"
+        private const val CHANNEL = "saltfish_adb_pairing_v2"
         private const val NOTIFICATION_ID = 721
         fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
     }
@@ -38,10 +38,18 @@ class AdbPairingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mdns: AdbMdns? = null
     private val observer = Observer<Int> { port ->
-        if (port > 0) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putInt("found_port", port).putString("state", "found").apply()
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(port))
+        when {
+            port > 0 -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putInt("found_port", port).putString("state", "found").apply()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, inputNotification(port))
+            }
+            port == -2 -> finishWithMessage(getString(R.string.pairing_discovery_failed))
+            port == -1 -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putInt("found_port", -1).putString("state", "searching").apply()
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, searchingNotification())
+            }
         }
     }
 
