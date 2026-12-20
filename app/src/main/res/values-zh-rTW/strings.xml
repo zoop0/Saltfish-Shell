@@ -1971,4 +1971,11 @@
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
     <string name="settings_root_autostart_timed_root">限時臨時 Root 不會在重新啟動後持續生效。請先啟用開機持久臨時 Root 或永久 Root。</string>
+    <string name="settings_root_autostart_manager_unsupported">The active Root manager does not support the required KernelSU module service. Boot startup was not changed.</string>
+    <string name="settings_root_autostart_root_required">Root permission was not granted, or temporary Root has expired.</string>
+    <string name="settings_root_autostart_status_unavailable">Unable to read the temporary Root state. Update the Root manager and try again.</string>
+    <string name="settings_root_autostart_status_unknown">The Root manager returned an unknown temporary Root state. Boot startup was not changed.</string>
+    <string name="settings_root_autostart_script_failed">The boot startup script failed (exit code %1$d).</string>
+    <string name="settings_root_autostart_verify_failed">Boot startup installation verification failed.</string>
+    <string name="settings_root_autostart_cleanup_failed">Boot startup cleanup verification failed.</string>
 </resources>
