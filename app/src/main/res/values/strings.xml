@@ -1878,4 +1878,20 @@
     <string name="island_permission_notifications">Notifications permission</string>
     <string name="island_permission_go">Grant</string>
     <string name="settings_more_desc">Language, project links and team information</string>
+    <string name="pairing_notification_channel">ADB wireless pairing</string>
+    <string name="pairing_searching_title">Searching for wireless debugging pairing service</string>
+    <string name="pairing_searching_text">Open Wireless debugging and choose Pair device with pairing code.</string>
+    <string name="pairing_service_found_title">Pairing service found</string>
+    <string name="pairing_service_found_text">Enter the six-digit pairing code from Android Wireless debugging.</string>
+    <string name="pairing_input_hint">Pairing code</string>
+    <string name="pairing_enter_code">Enter pairing code</string>
+    <string name="pairing_working_title">Pairing with Android</string>
+    <string name="pairing_working_text">Verifying the pairing code and exchanging ADB keys…</string>
+    <string name="pairing_result_title">Saltfish Shell pairing</string>
+    <string name="pairing_success">Wireless debugging paired successfully. Start the ADB connection step next.</string>
+    <string name="pairing_failed">Pairing failed.</string>
+    <string name="pairing_failed_detail">Pairing failed (%1$s). Check the code and try again.</string>
+    <string name="pairing_wrong_code">The pairing code is incorrect or expired.</string>
+    <string name="pairing_invalid_input">No valid pairing code or service port was received.</string>
+    <string name="pairing_notification_permission_required">Notification permission is required to display the pairing-code input. Enable notifications and try again.</string>
 </resources>
