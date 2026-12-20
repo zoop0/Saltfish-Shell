@@ -1898,4 +1898,5 @@
     <string name="pairing_island_ready">Saltfish Shell · 就绪</string>
     <string name="pairing_discovery_failed">无线调试服务发现失败。请确认已开启无线调试后重试。</string>
     <string name="island_permission_overlay">悬浮窗权限</string>
+    <string name="pairing_local_network_required">需要本地网络访问权限才能发现 ADB 配对服务。</string>
 </resources>
