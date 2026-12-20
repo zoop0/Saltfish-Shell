@@ -94,6 +94,7 @@ import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.navigation3.rememberNavigator
 import com.sukisu.nova.ui.screen.about.AboutScreen
+import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -335,6 +336,7 @@ class MainActivity : ComponentActivity() {
                             }) {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
+                            entry<Route.Donation>(swipeDismiss = swipeDismiss) { DonationScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.DynamicIslandSettings>(swipeDismiss = swipeDismiss) {
                                 DynamicIslandSettingsScreen(onBack = { navigator.pop() })
