@@ -27,5 +27,5 @@ add_library(adbroot SHARED adbroot.cc)
 target_link_libraries(adbroot ${log-lib})
 
 
-add_library(adb_pairing SHARED adb_pairing.cpp)
-target_link_libraries(adb_pairing log boringssl::crypto_static cxx::cxx)
+add_library(adb SHARED adb_pairing.cpp)
+target_link_libraries(adb log boringssl::crypto_static cxx::cxx)
