@@ -85,7 +85,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     .putInt("activation_boot_count", currentBoot)
                     .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                     .apply()
-                output += "\\n\\n" + context.getString(
+                output += "\n\n" + context.getString(
                     if (backend == "root") R.string.terminal_auto_check_root_success
                     else R.string.terminal_auto_check_adb_success
                 )
