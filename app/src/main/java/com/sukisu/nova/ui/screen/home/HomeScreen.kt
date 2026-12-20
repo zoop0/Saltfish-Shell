@@ -55,6 +55,7 @@ import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import com.sukisu.nova.R
+import com.sukisu.nova.adb.AdbSessionManager
 import android.os.SystemClock
 import android.provider.Settings
 
@@ -73,15 +74,24 @@ fun HomePager(
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
     }
     var activationEnabled by remember { mutableStateOf(activationPrefs.getBoolean("activated", false)) }
+    var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
-    val activationValid = activationEnabled && activationStarted > 0L &&
+    val backendValid = when (activationBackend) {
+        "root" -> true
+        "adb_shell" -> AdbSessionManager.isConnected()
+        else -> false
+    }
+    val activationValid = activationEnabled && backendValid && activationStarted > 0L &&
         activationStarted <= SystemClock.elapsedRealtime() &&
         ((currentBootCount < 0 && activationBootCount < 0) || activationBootCount == currentBootCount)
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == "activated") {
                 activationEnabled = activationPrefs.getBoolean("activated", false)
+            }
+            if (key == null || key == "backend") {
+                activationBackend = activationPrefs.getString("backend", "").orEmpty()
             }
             if (key == null || key == "activated_elapsed_realtime") {
                 activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)
