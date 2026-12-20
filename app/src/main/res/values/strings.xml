@@ -1939,4 +1939,11 @@
     <string name="battery_magic_reset_success">Real battery state restored</string>
     <string name="battery_magic_failed">Battery simulation failed: %1$s</string>
     <string name="pairing_notification_fallback_hint">The Dynamic Island is unavailable. The pairing-code field is in the notification shade; pull down notifications and enter the six-digit code there.</string>
+    <string name="performance_title">Performance boost</string>
+    <string name="performance_warning">This requests Android fixed-performance mode from the Power service. It is available only on supported devices and may increase heat and battery use. Disable it after testing.</string>
+    <string name="performance_enable">Enable performance mode</string>
+    <string name="performance_disable">Disable performance mode</string>
+    <string name="performance_enabled">Performance mode enabled</string>
+    <string name="performance_disabled">Performance mode disabled</string>
+    <string name="performance_failed">Unable to change performance mode: %1$s</string>
 </resources>

@@ -96,6 +96,7 @@ import com.sukisu.nova.ui.navigation3.rememberNavigator
 import com.sukisu.nova.ui.screen.about.AboutScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
+import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -339,6 +340,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.Donation>(swipeDismiss = swipeDismiss) { DonationScreen(onBack = { navigator.pop() }) }
                             entry<Route.BatteryMagic>(swipeDismiss = swipeDismiss) { BatteryMagicScreen(onBack = { navigator.pop() }) }
+                            entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.DynamicIslandSettings>(swipeDismiss = swipeDismiss) {
                                 DynamicIslandSettingsScreen(onBack = { navigator.pop() })
