@@ -65,8 +65,10 @@ fun SettingPager(
     val scope = rememberCoroutineScope()
     var bootEnabled by remember { mutableStateOf(false) }
     var bootLoading by remember { mutableStateOf(true) }
+    var suDowngradeEnabled by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         bootEnabled = RootStartupManager.isEnabled()
+        suDowngradeEnabled = context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false)
         bootLoading = false
     }
     val imagePicker = rememberLauncherForActivityResult(
@@ -122,12 +124,21 @@ fun SettingPager(
                         }
                     },
                 )
-                SettingsAction(
-                    stringResource(R.string.settings_su_downgrade),
-                    stringResource(R.string.settings_su_downgrade_desc),
-                    Icons.Rounded.PowerSettingsNew,
-                    trailing = stringResource(R.string.settings_open),
-                    onClick = { navigator.push(Route.SuperUser) },
+                SettingsToggleAction(
+                    title = stringResource(R.string.settings_su_downgrade),
+                    description = stringResource(R.string.settings_su_downgrade_desc),
+                    checked = suDowngradeEnabled,
+                    loading = bootLoading,
+                    onCheckedChange = { checked ->
+                        context.getSharedPreferences("saltfish_security", 0)
+                            .edit().putBoolean("auto_downgrade_su", checked).apply()
+                        suDowngradeEnabled = checked
+                        Toast.makeText(
+                            context,
+                            context.getString(if (checked) R.string.settings_su_downgrade_enabled else R.string.settings_su_downgrade_disabled),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
                 )
             }
 

@@ -107,6 +107,7 @@ fun AppProfileScreen(uid: Int) {
     val failToUpdateAppProfile = stringResource(R.string.failed_to_update_app_profile).format(primaryAppInfo.label)
     val failToUpdateSepolicy = stringResource(R.string.failed_to_update_sepolicy).format(primaryAppInfo.label)
     val suNotAllowed = stringResource(R.string.su_not_allowed).format(primaryAppInfo.label)
+    val autoDowngradeApplied = stringResource(R.string.settings_su_downgrade_applied)
 
     fun showMessage(message: String) {
         scope.launch {
@@ -140,7 +141,20 @@ fun AppProfileScreen(uid: Int) {
         saving = true
         scope.launch {
             try {
-                val profileToSave = if (primaryAppInfo.special) updatedProfile.copy(allowSu = false) else updatedProfile
+                val requestedProfile = if (primaryAppInfo.special) updatedProfile.copy(allowSu = false) else updatedProfile
+                val applyAutoDowngrade = requestedProfile.allowSu && !profile.allowSu &&
+                    context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false)
+                val profileToSave = if (applyAutoDowngrade) {
+                    requestedProfile.copy(
+                        uid = uid,
+                        gid = uid,
+                        groups = emptyList(),
+                        capabilities = emptyList(),
+                        rootUseDefault = false,
+                        rootTemplate = null,
+                        flags = requestedProfile.flags or Natives.FLAG_KSU_NO_NEW_PRIVS,
+                    )
+                } else requestedProfile
                 if (profileToSave.allowSu && profile.allowSu
                     && !Natives.getAppProfile(packageName, uid).allowSu) {
                     // Never regrant from a stale editor after ksud has revoked a lease.
@@ -166,6 +180,7 @@ fun AppProfileScreen(uid: Int) {
                     showMessage(failToUpdateAppProfile)
                 } else {
                     profile = profileToSave
+                    if (applyAutoDowngrade) showMessage(autoDowngradeApplied)
                     if (!profileToSave.allowSu) temporaryEnabled = selectTemporary
                     else if (updateLease) temporaryEnabled = seconds != null
                     viewModel.loadAppList()

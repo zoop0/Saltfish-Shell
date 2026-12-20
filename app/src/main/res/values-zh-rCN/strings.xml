@@ -1788,7 +1788,10 @@
     <string name="settings_open">打开</string>
     <string name="settings_root_autostart_unavailable">Root 开机自启尚未接入真实服务</string>
     <string name="settings_su_downgrade">针对 Root 设备自动降权 SU</string>
-    <string name="settings_su_downgrade_desc">打开应用权限列表，可为指定应用配置 UID、GID、权限组与能力集；不会擅自修改所有应用</string>
+    <string name="settings_su_downgrade_desc">新授予 SU 时，将授权进程的 UID/GID 降为应用自身 UID，清空附加组和 capabilities；依赖 Root 的功能可能受影响。</string>
+    <string name="settings_su_downgrade_enabled">SU 自动降权已启用：仅对之后新授予的应用生效</string>
+    <string name="settings_su_downgrade_disabled">SU 自动降权已关闭</string>
+    <string name="settings_su_downgrade_applied">已按应用自身 UID/GID 授予 SU，并清空附加组与能力集</string>
     <string name="settings_su_downgrade_unavailable">SU 自动降权尚未接入真实服务</string>
     <string name="settings_shell_features">功能 · Shell 指令</string>
     <string name="settings_performance">提升性能</string>

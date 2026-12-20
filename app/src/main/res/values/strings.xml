@@ -1798,7 +1798,10 @@
     <string name="settings_open">Open</string>
     <string name="settings_root_autostart_unavailable">Root startup service is not connected yet</string>
     <string name="settings_su_downgrade">Automatic SU privilege reduction</string>
-    <string name="settings_su_downgrade_desc">Open app permissions to configure UID, GID, groups and capabilities per app; no global changes are made</string>
+    <string name="settings_su_downgrade_desc">When granting SU to an app, run its SU process as that app\\'s own UID/GID, with no extra groups or capabilities. Some root features may stop working.</string>
+    <string name="settings_su_downgrade_enabled">Automatic SU downgrade enabled for future grants</string>
+    <string name="settings_su_downgrade_disabled">Automatic SU downgrade disabled</string>
+    <string name="settings_su_downgrade_applied">SU granted with the app's own UID/GID and no extra capabilities</string>
     <string name="settings_su_downgrade_unavailable">Automatic SU privilege reduction is not connected yet</string>
     <string name="settings_shell_features">Shell commands</string>
     <string name="settings_performance">Performance boost</string>
