@@ -170,69 +170,67 @@ fun AboutScreenMaterial(
             }
             if (contributors.isNotEmpty()) {
                 item {
-                    Row(
-                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.about_contributors),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = contributors.size.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                    TonalCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            ContributorWall(
-                                contributors = contributors,
-                                onSelect = { actions.onOpenLink(it.profileUrl) },
+                            Text(
+                                text = stringResource(R.string.about_contributors),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = stringResource(R.string.about_contributors_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = contributors.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                        TonalCard(shape = MaterialTheme.shapes.extraLarge) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                ContributorWall(
+                                    contributors = contributors,
+                                    onSelect = { actions.onOpenLink(it.profileUrl) },
+                                )
+                                Text(
+                                    text = stringResource(R.string.about_contributors_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TonalCard(shape = MaterialTheme.shapes.extraLarge) {
+                            ContributorNameWordmark(
+                                names = contributors.map { it.login },
+                                modifier = Modifier.padding(18.dp),
                             )
                         }
                     }
-                    TonalCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) {
-                        ContributorNameWordmark(
-                            names = contributors.map { it.login },
-                            modifier = Modifier.padding(18.dp),
-                        )
-                    }
-            item {
-                Text(
-                    text = stringResource(R.string.about_project_team),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
-                )
-                SegmentedColumn(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_author)) }, supportingContent = { Text("小涵") }) }
-                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_developer)) }, supportingContent = { Text("楠风科技") }) }
-                    item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_support)) }, supportingContent = { Text("NH科技工作室") }) }
                 }
             }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.about_project_team),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
+                    )
+                    SegmentedColumn(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_author)) }, supportingContent = { Text("小涵") }) }
+                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_developer)) }, supportingContent = { Text("楠风科技") }) }
+                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_support)) }, supportingContent = { Text("NH科技工作室") }) }
+                    }
                 }
             }
             item {
