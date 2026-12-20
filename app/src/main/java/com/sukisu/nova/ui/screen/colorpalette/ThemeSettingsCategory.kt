@@ -95,15 +95,7 @@ enum class ThemeSettingsCategory(
                 ?.takeIf { it.isNotEmpty() }
                 ?: return null
             return when (id) {
-                "preview" -> null
                 "colors", "color_mode", "theme_mode", "palette" -> COLORS
-                "background", "wallpaper" -> BACKGROUND
-                "appearance", "icon_text", "icon", "text", "custom_texts" -> ICON_TEXT
-                "home", "home_card", "sticker" -> HOME_CARD
-                "bottom_bar", "chrome", "navigation", "navbar" -> BOTTOM_BAR
-                "behavior", "gestures", "predictive_back", "scale", "interaction" -> INTERACTION
-                "details", "module_description" -> DETAILS
-                "theme_package", "theme_store", "adaptive" -> THEME_PACKAGE
                 else -> null
             }
         }
