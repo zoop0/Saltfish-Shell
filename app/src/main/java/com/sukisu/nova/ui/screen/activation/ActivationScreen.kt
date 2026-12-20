@@ -89,6 +89,10 @@ fun ActivationScreen(onBack: () -> Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == "state") pairingState = prefs.getString("state", "idle") ?: "idle"
             if (key == "found_port") pairingPort = prefs.getInt("found_port", -1)
+            if (key == "result" && prefs.getString("state", "idle") == "success") {
+                isConnecting = false
+                status = context.getString(R.string.pairing_success)
+            }
         }
         pairingPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -137,8 +141,14 @@ fun ActivationScreen(onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting)) {
-                IslandStatusCapsule(islandLength, islandSize, if (pairingState != "idle") pairingState else status)
+            if (islandEnabled && islandPosition == "top" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
+                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode,
+                    { pairingCode = it.filter(Char::isDigit).take(6) }) {
+                    if (pairingCode.length == 6 && pairingPort > 0) {
+                        ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
+                        pairingState = "working"
+                    }
+                }
             }
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -242,7 +252,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
-                        if (pairingState == "found" && pairingPort > 0) {
+                        if (pairingState == "found" && !islandEnabled) {
                             Text(stringResource(R.string.pairing_island_found), fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer)
                             OutlinedTextField(
@@ -270,8 +280,14 @@ fun ActivationScreen(onBack: () -> Unit) {
                 Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (islandEnabled && islandPosition == "bottom" && (islandPersistent || isConnecting)) {
-                IslandStatusCapsule(islandLength, islandSize, status)
+            if (islandEnabled && islandPosition == "bottom" && (islandPersistent || isConnecting || pairingState in setOf("searching", "found", "working"))) {
+                IslandStatusCapsule(islandLength, islandSize, pairingState, status, pairingCode,
+                    { pairingCode = it.filter(Char::isDigit).take(6) }) {
+                    if (pairingCode.length == 6 && pairingPort > 0) {
+                        ContextCompat.startForegroundService(context, AdbPairingService.replyIntent(context, pairingPort, pairingCode))
+                        pairingState = "working"
+                    }
+                }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -316,30 +332,54 @@ private fun openSelectedDebugSettings(context: android.content.Context, method: 
 }
 
 @Composable
-private fun IslandStatusCapsule(length: Float, size: Float, status: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-    ) {
+private fun IslandStatusCapsule(
+    length: Float,
+    size: Float,
+    state: String,
+    fallbackStatus: String,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Card(
             modifier = Modifier.fillMaxWidth(length),
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
         ) {
-            Text(
-                text = when (status) {
-                    "searching" -> "正在检测配对码"
-                    "found" -> "已发现配对服务 · 等待输入配对码"
-                    "working" -> "正在验证配对码"
-                    "success" -> "配对成功"
-                    else -> status
-                },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = (14 * size).dp, vertical = (8 * size).dp),
-                color = MaterialTheme.colorScheme.inverseOnSurface,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = (14 * size).dp, vertical = (10 * size).dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val label = when (state) {
+                    "searching" -> R.string.pairing_searching_text
+                    "found" -> R.string.pairing_island_found
+                    "working" -> R.string.pairing_working_text
+                    "success" -> R.string.pairing_success
+                    "failed" -> R.string.pairing_failed
+                    else -> R.string.pairing_island_ready
+                }
+                Text(
+                    text = if (state == "idle") fallbackStatus else stringResource(label),
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                if (state == "found") {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = onCodeChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.pairing_input_hint)) },
+                    )
+                    Button(onClick = onSubmit, enabled = code.length == 6, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.pairing_enter_code))
+                    }
+                }
+            }
         }
     }
 }
