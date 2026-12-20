@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
+import com.sukisu.nova.adb.DynamicIslandOverlayService
 
 private const val ISLAND_PREFS = "saltfish_dynamic_island"
 
@@ -66,12 +67,19 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
     }
+    var overlayGranted by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context))
+    }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationGranted = it
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
+        if (enabled && overlayGranted) {
+            runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
+        }
     }
     fun save() {
         prefs.edit().putBoolean("enabled", enabled).putString("position", position)
@@ -105,7 +113,15 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                             Text(stringResource(R.string.island_enable), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.island_enable_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = enabled, onCheckedChange = { enabled = it; save() })
+                        Switch(checked = enabled, onCheckedChange = {
+                            enabled = it
+                            save()
+                            if (it && overlayGranted) {
+                                runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
+                            } else if (!it) {
+                                context.stopService(Intent(context, DynamicIslandOverlayService::class.java))
+                            }
+                        })
                     }
                     IslandPreview(position = position, length = length, size = size, persistent = persistent)
                     Text(stringResource(R.string.island_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -141,6 +157,20 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            if (!overlayGranted) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_overlay),
+                    action = stringResource(R.string.island_permission_go),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}"),
+                            ))
+                        }
+                    },
+                )
+            }
             if (!notificationGranted) {
                 PermissionGrantRow(
                     title = stringResource(R.string.island_permission_notifications),
