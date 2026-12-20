@@ -83,11 +83,11 @@ fun SettingPager(
                     TextButton(onClick = {
                         settings.setUiMode(UiMode.Material.value)
                         showUiStyleDialog = false
-                    }) { Text(UiMode.Material.name) }
+                    }) { Text(stringResource(R.string.settings_ui_mode_material)) }
                     TextButton(onClick = {
                         settings.setUiMode(UiMode.Miuix.value)
                         showUiStyleDialog = false
-                    }) { Text(UiMode.Miuix.name) }
+                    }) { Text(stringResource(R.string.settings_ui_mode_miuix)) }
                 }
             },
             dismissButton = {
