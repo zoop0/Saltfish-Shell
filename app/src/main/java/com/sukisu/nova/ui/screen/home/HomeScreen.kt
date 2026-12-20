@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.LocalCustomTexts
@@ -92,6 +94,14 @@ fun HomePager(
         }
     }
     val homeViewModel = viewModel<HomeViewModel>()
+    var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
+    LaunchedEffect(isCurrentPage) {
+        if (isCurrentPage && !wasCurrentPage) homeViewModel.refresh()
+        wasCurrentPage = isCurrentPage
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        homeViewModel.onResume(isCurrentPage)
+    }
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount ?: 0
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
