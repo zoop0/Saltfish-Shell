@@ -91,10 +91,11 @@ class DynamicIslandOverlayService : Service() {
         }
         runCatching {
             val view = container ?: return
+            val layoutParams = params ?: return
             if (view.parent == null) {
-                windowManager.addView(view, params)
+                windowManager.addView(view, layoutParams)
             } else {
-                windowManager.updateViewLayout(view, params)
+                windowManager.updateViewLayout(view, layoutParams)
             }
         }.onFailure { stopSelf() }
     }
