@@ -34,6 +34,7 @@ class DynamicIslandOverlayService : Service() {
     private var codeInput: EditText? = null
     private var submitButton: Button? = null
     private var params: LayoutParams? = null
+    private var lastPairingState: String? = null
 
     private val islandListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshIsland() }
     private val pairingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshIsland() }
@@ -55,6 +56,8 @@ class DynamicIslandOverlayService : Service() {
             return
         }
         val state = pairingPrefs.getString("state", "idle") ?: "idle"
+        val previousState = lastPairingState
+        lastPairingState = state
         val persistent = islandPrefs.getBoolean("persistent", false)
         if (!persistent && state !in setOf("searching", "found", "working", "success", "failed")) {
             removeIsland()
@@ -96,6 +99,17 @@ class DynamicIslandOverlayService : Service() {
                 windowManager.addView(view, layoutParams)
             } else {
                 windowManager.updateViewLayout(view, layoutParams)
+            }
+            if (state == "found" && previousState != "found") {
+                codeInput?.post {
+                    codeInput?.requestFocus()
+                    (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.showSoftInput(codeInput, InputMethodManager.SHOW_IMPLICIT)
+                }
+            } else if (state != "found" && previousState == "found") {
+                (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
+                codeInput?.clearFocus()
             }
         }.onFailure { stopSelf() }
     }
