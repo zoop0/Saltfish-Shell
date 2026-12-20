@@ -133,6 +133,12 @@ fun MoreSettingsScreen(
                 onClick = onOpenRepository,
             )
             MoreSettingsAction(
+                title = stringResource(R.string.settings_feedback),
+                summary = stringResource(R.string.settings_feedback_desc),
+                icon = { Icon(Icons.Rounded.OpenInNew, contentDescription = null) },
+                onClick = onJoinGroup,
+            )
+            MoreSettingsAction(
                 title = stringResource(R.string.about),
                 summary = stringResource(R.string.about_project_team),
                 icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
