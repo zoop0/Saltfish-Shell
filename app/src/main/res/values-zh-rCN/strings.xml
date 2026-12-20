@@ -1871,4 +1871,5 @@
     <string name="island_permission_notifications">通知权限</string>
     <string name="island_permission_go">前往授权</string>
     <string name="settings_more_desc">语言、项目链接与团队信息</string>
+    <string name="profile">应用配置</string>
 </resources>
