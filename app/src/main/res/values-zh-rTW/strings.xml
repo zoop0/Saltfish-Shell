@@ -1933,7 +1933,7 @@
     <string name="battery_magic_success">電池模擬狀態已套用</string>
     <string name="battery_magic_reset_success">已還原真實電池狀態</string>
     <string name="battery_magic_failed">電池模擬失敗：%1$s</string>
-    <string name="pairing_notification_fallback_hint">流動島無法使用，配對碼輸入框已傳送至通知欄，請下拉通知並直接輸入六位配對碼。</string>
+    <string name="pairing_notification_fallback_hint">優先使用流動島輸入；如果流動島未顯示，請下拉通知欄，在配對通知中輸入六位配對碼。</string>
     <string name="performance_title">提升效能</string>
     <string name="performance_warning">此功能透過 Android Power 服務要求固定效能模式，僅在裝置支援時生效，可能增加發熱與耗電。測試完成後請關閉。</string>
     <string name="performance_enable">開啟效能模式</string>
