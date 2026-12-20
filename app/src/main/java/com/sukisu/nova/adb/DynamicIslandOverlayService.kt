@@ -1,6 +1,10 @@
 package com.sukisu.nova.adb
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -24,6 +28,7 @@ import android.widget.TextView
 import android.text.InputType
 import androidx.core.content.ContextCompat
 import com.sukisu.nova.R
+import com.sukisu.nova.ui.MainActivity
 
 class DynamicIslandOverlayService : Service() {
     private val islandPrefs by lazy { getSharedPreferences("saltfish_dynamic_island", MODE_PRIVATE) }
@@ -35,12 +40,27 @@ class DynamicIslandOverlayService : Service() {
     private var submitButton: Button? = null
     private var params: LayoutParams? = null
     private var lastPairingState: String? = null
+    private var foregroundActive = false
+
+    companion object {
+        private const val CHANNEL_ID = "saltfish_dynamic_island"
+        private const val NOTIFICATION_ID = 7312
+    }
 
     private val islandListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshIsland() }
     private val pairingListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refreshIsland() }
 
     override fun onCreate() {
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.island_notification_channel),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply { setShowBadge(false) },
+            )
+        }
         islandPrefs.registerOnSharedPreferenceChangeListener(islandListener)
         pairingPrefs.registerOnSharedPreferenceChangeListener(pairingListener)
     }
@@ -57,9 +77,12 @@ class DynamicIslandOverlayService : Service() {
         val pairingActive = state in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")
         val persistent = islandPrefs.getBoolean("persistent", false)
         val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
+        val overlayAllowed = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)
+        if (overlayAllowed && manuallyEnabled && persistent) ensureForeground()
+        else stopForegroundIfNeeded()
         // Always prefer the island while pairing, even if the user has not enabled
         // a permanently visible island. Outside pairing, respect the appearance setting.
-        if (Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(this) || (!pairingActive && !manuallyEnabled) || (!pairingActive && !persistent)) {
+        if (!overlayAllowed || (!pairingActive && !manuallyEnabled) || (!pairingActive && !persistent)) {
             removeIsland()
             return
         }
@@ -185,6 +208,32 @@ class DynamicIslandOverlayService : Service() {
         }
     }
 
+    private fun ensureForeground() {
+        if (foregroundActive) return
+        val openApp = PendingIntent.getActivity(
+            this,
+            7312,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setContentTitle(getString(R.string.island_notification_title))
+            .setContentText(getString(R.string.island_notification_summary))
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        startForeground(NOTIFICATION_ID, notification)
+        foregroundActive = true
+    }
+
+    private fun stopForegroundIfNeeded() {
+        if (!foregroundActive) return
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        foregroundActive = false
+    }
+
     private fun removeIsland() {
         (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
@@ -200,6 +249,7 @@ class DynamicIslandOverlayService : Service() {
         islandPrefs.unregisterOnSharedPreferenceChangeListener(islandListener)
         pairingPrefs.unregisterOnSharedPreferenceChangeListener(pairingListener)
         removeIsland()
+        stopForegroundIfNeeded()
         container = null
         super.onDestroy()
     }
