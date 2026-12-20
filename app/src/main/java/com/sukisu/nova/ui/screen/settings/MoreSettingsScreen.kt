@@ -135,7 +135,7 @@ fun MoreSettingsScreen(
             )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_qq_number),
-                summary = stringResource(R.string.settings_more_desc),
+                summary = stringResource(R.string.settings_qq_group_summary),
                 icon = { Icon(Icons.Rounded.Group, contentDescription = null) },
                 onClick = onJoinGroup,
             )
