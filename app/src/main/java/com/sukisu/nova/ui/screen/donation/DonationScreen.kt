@@ -80,24 +80,6 @@ fun DonationScreen(onBack: () -> Unit) {
             }
     }
 
-    fun saveBytes(bytes: ByteArray) {
-        scope.launch {
-            runCatching { DonationQrAsset.save(context, bytes) }
-                .onSuccess {
-                    Toast.makeText(context, context.getString(R.string.donation_qr_saved), Toast.LENGTH_LONG).show()
-                }
-                .onFailure {
-                    Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
-                }
-        }
-    }
-
-    val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val bytes = qrBytes
-        if (granted && bytes != null) saveBytes(bytes)
-        else Toast.makeText(context, context.getString(R.string.donation_qr_save_failed), Toast.LENGTH_LONG).show()
-    }
-
     fun performSave() {
         val bytes = qrBytes ?: return
         scope.launch {
