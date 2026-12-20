@@ -150,6 +150,7 @@ fun AppProfileScreen(uid: Int) {
                         gid = uid,
                         groups = emptyList(),
                         capabilities = emptyList(),
+                        rules = "",
                         rootUseDefault = false,
                         rootTemplate = null,
                         flags = requestedProfile.flags or Natives.FLAG_KSU_NO_NEW_PRIVS,

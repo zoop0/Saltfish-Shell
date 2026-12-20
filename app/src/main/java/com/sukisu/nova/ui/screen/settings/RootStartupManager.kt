@@ -44,10 +44,9 @@ object RootStartupManager {
             val service = listOf(
                 "#!/system/bin/sh",
                 "# Dedicated Saltfish Shell boot launcher",
-                "sleep 20",
-                "am start -n ${packageName}/.ui.MainActivity >/dev/null 2>&1",
+                "( sleep 20; am start -n ${packageName}/.ui.MainActivity >/dev/null 2>&1 ) >/dev/null 2>&1 &",
             )
-            "mkdir -p ${MODULE_DIR.shellQuote()} && " +
+            "mkdir -p ${MODULE_DIR.shellQuote()} && rm -f ${"${MODULE_DIR}/disable".shellQuote()} ${"${MODULE_DIR}/remove".shellQuote()} && " +
                 "printf '%s\\n' ${moduleProp.joinToString(" ") { it.shellQuote() }} > ${"${MODULE_DIR}/module.prop".shellQuote()} && " +
                 "printf '%s\\n' ${service.joinToString(" ") { it.shellQuote() }} > ${"${MODULE_DIR}/service.sh".shellQuote()} && " +
                 "chmod 0755 ${"${MODULE_DIR}/service.sh".shellQuote()} && " +
@@ -63,7 +62,7 @@ object RootStartupManager {
         }
         if (enabled) {
             val verify = shell.newJob()
-                .add("[ -f ${MODULE_DIR}/module.prop ] && [ -x ${MODULE_DIR}/service.sh ]")
+                .add("[ -f ${MODULE_DIR}/module.prop ] && [ -x ${MODULE_DIR}/service.sh ] && [ ! -e ${MODULE_DIR}/disable ] && [ ! -e ${MODULE_DIR}/remove ]")
                 .exec()
             check(verify.isSuccess) { "Boot module verification failed" }
         }
