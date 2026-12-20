@@ -39,7 +39,7 @@ fun AboutScreen() {
     val htmlString = stringResource(
         id = R.string.about_source_code,
         "<b><a href=\"https://github.com/zoop0/Saltfish-Shell\">GitHub</a></b>",
-        "<b><a href=\"https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003\">QQ 群 832577003</a></b>",
+        "<b><a href=\"https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003\">QQ群</a></b>",
     )
     val state = AboutUiState(
         title = customText(CustomTextKey.PAGE_ABOUT),
