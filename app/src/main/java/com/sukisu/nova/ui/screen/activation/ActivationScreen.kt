@@ -462,7 +462,9 @@ private fun startDynamicIslandOverlay(context: android.content.Context) {
 private fun openDeveloperOptions(context: android.content.Context) {
     val pairingPrefs = context.getSharedPreferences(AdbPairingService.PREFS, 0)
     val pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
-    val islandEnabled = context.getSharedPreferences("saltfish_dynamic_island", 0).getBoolean("enabled", false)
+    val islandEnabled = context.getSharedPreferences("saltfish_dynamic_island", 0).let { prefs ->
+        prefs.getBoolean("enabled", false) && prefs.getBoolean("persistent", false)
+    }
     if (Settings.canDrawOverlays(context) &&
         (pairingState in setOf("searching", "found", "working", "connecting") || islandEnabled)
     ) {
