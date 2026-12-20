@@ -1774,9 +1774,13 @@
     <string name="settings_feature">功能</string>
     <string name="settings_root_autostart">Root 裝置開機自動啟動</string>
     <string name="settings_root_autostart_desc">僅對已偵測到 Root 環境的裝置生效</string>
+    <string name="settings_root_autostart_enabled">Root 開機自啟已啟用；重新啟動後由 KernelSU 服務啟動 Saltfish Shell</string>
+    <string name="settings_root_autostart_disabled">Root 開機自啟已關閉</string>
+    <string name="settings_root_autostart_failed">設定 Root 開機自啟失敗：%1$s</string>
+    <string name="settings_open">開啟</string>
     <string name="settings_root_autostart_unavailable">Root 開機自動啟動尚未接入實際服務</string>
     <string name="settings_su_downgrade">Root 裝置自動降低 SU 權限</string>
-    <string name="settings_su_downgrade_desc">僅對支援對應 SU 策略的 Root 環境開放</string>
+    <string name="settings_su_downgrade_desc">開啟應用程式權限清單，可為指定應用程式設定 UID、GID、權限群組與能力集；不會擅自修改所有應用程式</string>
     <string name="settings_su_downgrade_unavailable">SU 自動降權尚未接入實際服務</string>
     <string name="settings_shell_features">功能 · Shell 指令</string>
     <string name="settings_performance">提升效能</string>
