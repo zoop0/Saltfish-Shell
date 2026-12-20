@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,7 +76,7 @@ fun HomePager(
                 }
             }
             IconButton(onClick = { navigator.push(Route.ThemeStore()) }) {
-                Icon(Icons.Rounded.Search, contentDescription = "搜索主题")
+                Icon(Icons.Rounded.Home, contentDescription = "主页")
             }
             IconButton(onClick = { navigator.push(Route.About) }) {
                 Icon(Icons.Rounded.AccountCircle, contentDescription = "关于")
