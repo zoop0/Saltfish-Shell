@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
@@ -288,6 +289,10 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             tools:targetApi="UPSIDE_DOWN_CAKE" />
+
+        <service
+            android:name=".adb.DynamicIslandOverlayService"
+            android:exported="false" />
 
         <service
             android:name=".ui.util.DownloadService"
