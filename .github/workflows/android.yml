@@ -37,8 +37,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Run unit tests and build debug APK
+        env:
+          KPM_TOOLS_BASE_URL: https://raw.githubusercontent.com/SukiSU-Nova/SukiSU_patch/main/kpm
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
