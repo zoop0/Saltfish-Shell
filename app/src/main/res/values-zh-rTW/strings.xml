@@ -1843,7 +1843,7 @@
     <string name="activation_root">Root 連線</string>
     <string name="activation_root_desc">僅適用於裝置已具備並授權 Root 服務的情況</string>
     <string name="activation_wireless_title">無線偵錯配對</string>
-    <string name="activation_wireless_hint">點選「開始連線」後會傳送「正在搜尋配對碼」通知並開啟系統無線偵錯設定。請在系統頁面選擇「使用配對碼配對裝置」。目前版本尚未接入自動 mDNS 配對碼探索與 ADB TLS 連線，不能自動顯示「已找到配對碼」。</string>
+    <string name="activation_wireless_hint">點選「開始連線」後會開啟系統無線偵錯並自動搜尋配對服務。找到配對服務後，優先透過流動島輸入配對碼；若裝置不支援流動島或未授予懸浮視窗權限，則可在通知欄通知中直接輸入。配對完成後仍須建立並驗證 ADB 連線，才能視為啟用成功。</string>
     <string name="activation_searching">正在搜尋配對碼，請開啟系統無線偵錯並選擇使用配對碼配對</string>
     <string name="activation_notification">無線偵錯配對</string>
     <string name="home_runtime_days">%1$d天 %2$d小時</string>
@@ -1882,9 +1882,9 @@
     <string name="settings_more_desc">語言、專案連結與團隊資訊</string>
     <string name="pairing_notification_channel">ADB 無線偵錯配對</string>
     <string name="pairing_searching_title">正在搜尋無線偵錯配對服務</string>
-    <string name="pairing_searching_text">請開啟無線偵錯，並選擇「使用配對碼配對裝置」。</string>
+    <string name="pairing_searching_text">請保持無線偵錯開啟，並在系統頁面選擇「使用配對碼配對裝置」；Saltfish Shell 會自動偵測配對服務。</string>
     <string name="pairing_service_found_title">已找到配對服務</string>
-    <string name="pairing_service_found_text">請輸入 Android 無線偵錯頁面顯示的六位配對碼。</string>
+    <string name="pairing_service_found_text">已找到配對服務。請在流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
     <string name="pairing_input_hint">配對碼</string>
     <string name="pairing_enter_code">輸入配對碼</string>
     <string name="pairing_working_title">正在與 Android 配對</string>
@@ -1895,13 +1895,13 @@
     <string name="pairing_failed_detail">配對失敗（%1$s）。請檢查配對碼後重試。</string>
     <string name="pairing_wrong_code">配對碼錯誤或已過期。</string>
     <string name="pairing_invalid_input">沒有收到有效的配對碼或服務連接埠。</string>
-    <string name="pairing_notification_permission_required">顯示配對碼輸入框需要通知權限。請開啟通知後重試。</string>
+    <string name="pairing_notification_permission_required">流動島無法使用時，需要通知權限才能在通知欄輸入配對碼。請開啟 Saltfish Shell 通知後重試。</string>
     <string name="pairing_island_searching">正在偵測配對碼…</string>
     <string name="pairing_island_found">已找到配對服務 · 輸入配對碼</string>
     <string name="pairing_island_working">正在驗證配對碼…</string>
     <string name="pairing_island_success">配對成功</string>
     <string name="pairing_island_failed">配對失敗</string>
-    <string name="pairing_start_failed">無法啟動配對服務。請檢查通知權限後重試。</string>
+    <string name="pairing_start_failed">無法啟動配對服務。請檢查通知權限及流動島懸浮視窗權限後重試。</string>
     <string name="pairing_search_timeout">找不到配對服務。請保持無線偵錯開啟後重試。</string>
     <string name="pairing_island_ready">Saltfish Shell · 就緒</string>
     <string name="pairing_discovery_failed">無線偵錯服務探索失敗。請確認已開啟無線偵錯後重試。</string>
