@@ -101,10 +101,12 @@ class DynamicIslandOverlayService : Service() {
                 windowManager.updateViewLayout(view, layoutParams)
             }
             if (state == "found" && previousState != "found") {
-                codeInput?.post {
-                    codeInput?.requestFocus()
-                    (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
-                        ?.showSoftInput(codeInput, InputMethodManager.SHOW_IMPLICIT)
+                codeInput?.let { input ->
+                    input.post {
+                        input.requestFocus()
+                        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                            ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                    }
                 }
             } else if (state != "found" && previousState == "found") {
                 (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
