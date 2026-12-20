@@ -1,6 +1,9 @@
 package com.sukisu.nova.ui.screen.about
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -224,12 +227,56 @@ fun AboutScreenMaterial(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
                     )
-                    SegmentedColumn(
+                    TonalCard(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
                     ) {
-                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_author)) }, supportingContent = { Text("小涵") }) }
-                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_developer)) }, supportingContent = { Text("楠风科技") }) }
-                        item { SegmentedListItem(headlineContent = { Text(stringResource(R.string.about_support)) }, supportingContent = { Text("NH科技工作室") }) }
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Image(
+                                    painter = painterResource(R.drawable.author_xiaohan),
+                                    contentDescription = "小涵",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(64.dp).clip(CircleShape),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("小涵", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.about_author), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Image(
+                                    painter = painterResource(R.drawable.studio_nanfeng),
+                                    contentDescription = "楠风科技",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("楠风科技", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.about_developer), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Box(
+                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("NH", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("NH科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.about_support), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
                 }
             }
