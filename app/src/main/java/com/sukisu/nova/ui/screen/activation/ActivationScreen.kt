@@ -115,7 +115,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             if (key == "state") pairingState = statePrefs.getString("state", "idle") ?: "idle"
             if (key == "result") {
                 val activated = hasCurrentActivation()
-                if (pairingState == "success" || pairingState == "failed" || pairingState == "idle") {
+                if (pairingState == "connected" || pairingState == "success" || pairingState == "failed" || pairingState == "idle") {
                     isConnecting = false
                 }
                 status = if (activated) context.getString(R.string.activation_connected)
