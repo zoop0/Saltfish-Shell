@@ -51,15 +51,15 @@ class DynamicIslandOverlayService : Service() {
     }
 
     private fun refreshIsland() {
-        if (Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(this) || !islandPrefs.getBoolean("enabled", false)) {
-            removeIsland()
-            return
-        }
         val state = pairingPrefs.getString("state", "idle") ?: "idle"
         val previousState = lastPairingState
         lastPairingState = state
+        val pairingActive = state in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")
         val persistent = islandPrefs.getBoolean("persistent", false)
-        if (!persistent && state !in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")) {
+        val manuallyEnabled = islandPrefs.getBoolean("enabled", false)
+        // Always prefer the island while pairing, even if the user has not enabled
+        // a permanently visible island. Outside pairing, respect the appearance setting.
+        if (Build.VERSION.SDK_INT < 26 || !Settings.canDrawOverlays(this) || (!pairingActive && !manuallyEnabled) || (!pairingActive && !persistent)) {
             removeIsland()
             return
         }
