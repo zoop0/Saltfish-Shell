@@ -3,7 +3,19 @@ package com.sukisu.nova.adb
 
 import android.os.Build
 import android.util.Log
-import com.sukisu.nova.adb.AdbProtocol.*
+import com.sukisu.nova.adb.AdbProtocol.A_AUTH
+import com.sukisu.nova.adb.AdbProtocol.A_CNXN
+import com.sukisu.nova.adb.AdbProtocol.A_STLS
+import com.sukisu.nova.adb.AdbProtocol.A_VERSION
+import com.sukisu.nova.adb.AdbProtocol.A_MAXDATA
+import com.sukisu.nova.adb.AdbProtocol.A_STLS_VERSION
+import com.sukisu.nova.adb.AdbProtocol.ADB_AUTH_TOKEN
+import com.sukisu.nova.adb.AdbProtocol.ADB_AUTH_SIGNATURE
+import com.sukisu.nova.adb.AdbProtocol.ADB_AUTH_RSAPUBLICKEY
+import com.sukisu.nova.adb.AdbProtocol.A_OPEN
+import com.sukisu.nova.adb.AdbProtocol.A_OKAY
+import com.sukisu.nova.adb.AdbProtocol.A_WRTE
+import com.sukisu.nova.adb.AdbProtocol.A_CLSE
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
