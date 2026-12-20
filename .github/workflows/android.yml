@@ -2,9 +2,6 @@ name: Android build
 # CI verifies the stable API 36 toolchain before producing the debug APK.
 
 on:
-  push:
-    branches: [master, android-rebuild, android-rebuild-ci, android-rebuild-ci2, android-rebuild-ci3]
-  pull_request:
   workflow_dispatch:
 
 permissions:
