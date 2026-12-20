@@ -290,7 +290,6 @@ fun SettingPagerMiuix(
                         )
 
 
-                    }
                         val themeStoreTitle = customText(CustomTextKey.PAGE_THEME_STORE)
                         ArrowPreference(
                             title = themeStoreTitle,
@@ -305,6 +304,7 @@ fun SettingPagerMiuix(
                             },
                             onClick = actions.onOpenThemeStore
                         )
+                    }
 
                     AppCard(
                         modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
