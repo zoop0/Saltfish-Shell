@@ -116,8 +116,12 @@ fun ActivationScreen(onBack: () -> Unit) {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            startPairingService(context)
-            openSelectedDebugSettings(context, selected)
+            if (startPairingService(context)) {
+                openSelectedDebugSettings(context, selected)
+            } else {
+                isConnecting = false
+                status = context.getString(R.string.pairing_start_failed)
+            }
         } else {
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
@@ -183,8 +187,12 @@ fun ActivationScreen(onBack: () -> Unit) {
                                                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                                         }
                                     } else {
-                                        startPairingService(context)
-                                        openSelectedDebugSettings(context, selected)
+                                        if (startPairingService(context)) {
+                                            openSelectedDebugSettings(context, selected)
+                                        } else {
+                                            isConnecting = false
+                                            status = context.getString(R.string.pairing_start_failed)
+                                        }
                                     }
                                 } else {
                                     openSelectedDebugSettings(context, selected)
@@ -313,13 +321,13 @@ private fun MethodRow(
     }
 }
 
-private fun startPairingService(context: android.content.Context) {
+private fun startPairingService(context: android.content.Context): Boolean =
     runCatching {
         ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
+        true
     }.onFailure {
         android.util.Log.e("SaltfishPairing", "Unable to start ADB pairing service", it)
-    }
-}
+    }.getOrDefault(false)
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
     val intent = when (method) {
