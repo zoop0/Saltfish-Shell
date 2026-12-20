@@ -1,0 +1,22 @@
+package com.sukisu.nova.adb
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+
+class DynamicIslandBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
+        val prefs = context.getSharedPreferences("saltfish_dynamic_island", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", false) || !prefs.getBoolean("persistent", false)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) return
+        runCatching {
+            context.startService(Intent(context, DynamicIslandOverlayService::class.java))
+        }.onFailure {
+            Log.w("SaltfishDynamicIsland", "Unable to restore persistent island after boot", it)
+        }
+    }
+}

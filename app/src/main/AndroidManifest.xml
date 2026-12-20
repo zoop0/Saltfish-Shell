@@ -290,6 +290,14 @@
             android:foregroundServiceType="dataSync"
             tools:targetApi="UPSIDE_DOWN_CAKE" />
 
+        <receiver
+            android:name=".adb.DynamicIslandBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".adb.DynamicIslandOverlayService"
             android:exported="false" />
