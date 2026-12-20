@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
+import com.sukisu.nova.R
 
 @Composable
 fun SettingPager(
@@ -78,53 +80,53 @@ fun SettingPager(
             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text("设置", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings_title_custom), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-            SettingsSection("功能") {
+            SettingsSection(stringResource(R.string.settings_feature)) {
                 SettingsAction(
-                    "针对 Root 设备开机自启",
-                    "仅对已检测到 Root 环境的设备生效",
+                    stringResource(R.string.settings_root_autostart),
+                    stringResource(R.string.settings_root_autostart_desc),
                     Icons.Rounded.PowerSettingsNew,
                     enabled = false,
-                    onClick = { Toast.makeText(context, "Root 开机自启尚未接入真实服务", Toast.LENGTH_SHORT).show() },
+                    onClick = { Toast.makeText(context, stringResource(R.string.settings_root_autostart_unavailable), Toast.LENGTH_SHORT).show() },
                 )
                 SettingsAction(
-                    "针对 Root 设备自动降权 SU",
-                    "仅对支持对应 SU 策略的 Root 环境开放",
+                    stringResource(R.string.settings_su_downgrade),
+                    stringResource(R.string.settings_su_downgrade_desc),
                     Icons.Rounded.PowerSettingsNew,
                     enabled = false,
-                    onClick = { Toast.makeText(context, "SU 自动降权尚未接入真实服务", Toast.LENGTH_SHORT).show() },
+                    onClick = { Toast.makeText(context, stringResource(R.string.settings_su_downgrade_unavailable), Toast.LENGTH_SHORT).show() },
                 )
             }
 
-            SettingsSection("功能 · Shell 指令") {
-                SettingsAction("提升性能", "通过已验证的 Shell 会话执行性能配置", Icons.Rounded.Speed,
-                    onClick = { Toast.makeText(context, "请先完成 Shell 激活；性能指令执行器尚未接入", Toast.LENGTH_SHORT).show() })
-                SettingsAction("指令终端", "打开 Shell 命令终端", Icons.Rounded.Terminal,
+            SettingsSection(stringResource(R.string.settings_shell_features)) {
+                SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
+                    onClick = { Toast.makeText(context, stringResource(R.string.settings_shell_activate_first), Toast.LENGTH_SHORT).show() })
+                SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Tool) })
-                SettingsAction("电池魔术师", "进入电量显示模拟工具", Icons.Rounded.BatteryChargingFull,
-                    onClick = { Toast.makeText(context, "电池魔术师页面尚未实现，当前不会修改系统电量", Toast.LENGTH_SHORT).show() })
+                SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
+                    onClick = { Toast.makeText(context, stringResource(R.string.settings_battery_unavailable), Toast.LENGTH_SHORT).show() })
             }
 
-            SettingsSection("外观与主题") {
-                SettingsAction("主题商店", "浏览、下载并应用主题", Icons.Rounded.Palette,
+            SettingsSection(stringResource(R.string.settings_appearance)) {
+                SettingsAction(stringResource(R.string.settings_theme_store), stringResource(R.string.settings_theme_store_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ThemeStore()) })
-                SettingsAction("自定义商店", "自定义配色、玻璃质感、仿 iOS 与仿小米风格", Icons.Rounded.Palette,
+                SettingsAction(stringResource(R.string.settings_custom_store), stringResource(R.string.settings_custom_store_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ColorPalette()) })
-                SettingsAction("自定义主题", "进入主题编辑页面；可设置背景图片与主题外观", Icons.Rounded.Palette,
+                SettingsAction(stringResource(R.string.settings_custom_theme), stringResource(R.string.settings_custom_theme_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.AdaptiveThemeBuilder) })
-                SettingsAction("上传背景图片", "选择图片并裁剪为应用背景", Icons.Rounded.Palette,
+                SettingsAction(stringResource(R.string.settings_upload_bg), stringResource(R.string.settings_upload_bg_desc), Icons.Rounded.Palette,
                     onClick = { imagePicker.launch("image/*") })
-                SettingsAction("界面风格", "切换 Material 与 Miuix 风格", Icons.Rounded.Palette,
+                SettingsAction(stringResource(R.string.settings_ui_style), stringResource(R.string.settings_ui_style_desc), Icons.Rounded.Palette,
                     onClick = { settings.setUiMode(UiMode.Miuix.value) })
             }
 
-            SettingsSection("更多设置") {
-                SettingsAction("语言", "简体中文 · 繁體中文 · English", Icons.Rounded.Language,
-                    trailing = "选择", onClick = { languagePanel = true })
-                SettingsAction("查看开源项目", "Saltfish Shell 项目仓库", Icons.Rounded.Code,
+            SettingsSection(stringResource(R.string.settings_more)) {
+                SettingsAction(stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc), Icons.Rounded.Language,
+                    trailing = stringResource(R.string.settings_choose), onClick = { languagePanel = true })
+                SettingsAction(stringResource(R.string.settings_open_source), stringResource(R.string.settings_open_source_desc), Icons.Rounded.Code,
                     onClick = { navigator.push(Route.About) })
-                SettingsAction("加入我们的QQ群", "QQ群 832577003", Icons.Rounded.Code,
+                SettingsAction(stringResource(R.string.settings_join_qq), "QQ群 832577003", Icons.Rounded.Code,
                     onClick = {
                         runCatching {
                             val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
@@ -134,8 +136,8 @@ fun SettingPager(
                     })
             }
 
-            SettingsSection("项目团队") {
-                SettingsAction("关于 Saltfish Shell", "作者、研发团队与上游贡献者", Icons.Rounded.Code,
+            SettingsSection(stringResource(R.string.settings_project_team)) {
+                SettingsAction("关于 Saltfish Shell", stringResource(R.string.settings_about_desc), Icons.Rounded.Code,
                     onClick = { navigator.push(Route.About) })
             }
         }
@@ -144,7 +146,7 @@ fun SettingPager(
     if (languagePanel) {
         AlertDialog(
             onDismissRequest = { languagePanel = false },
-            title = { Text("语言") },
+            title = { Text(stringResource(R.string.settings_language)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { settings.setLanguage(context, "zh-CN"); languagePanel = false }) { Text("简体中文") }
@@ -152,7 +154,7 @@ fun SettingPager(
                     TextButton(onClick = { settings.setLanguage(context, "en"); languagePanel = false }) { Text("English") }
                 }
             },
-            confirmButton = { TextButton(onClick = { languagePanel = false }) { Text("关闭") } },
+            confirmButton = { TextButton(onClick = { languagePanel = false }) { Text(stringResource(R.string.common_close)) } },
         )
     }
 }
