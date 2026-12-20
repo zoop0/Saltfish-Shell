@@ -1993,4 +1993,6 @@
     <string name="island_notification_channel">流动岛</string>
     <string name="island_notification_title">流动岛正在运行</string>
     <string name="island_notification_summary">常驻悬浮层已启用，点击打开 Saltfish Shell。</string>
+    <string name="home_backend_adb">当前后端：ADB Shell（UID 2000）</string>
+    <string name="home_backend_root">当前后端：Root（UID 0）</string>
 </resources>
