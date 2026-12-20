@@ -48,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.MainActivity
 import com.sukisu.nova.R
 
@@ -76,11 +78,18 @@ fun ActivationScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(context.getString(R.string.activation_not_activated)) }
     var isConnecting by remember { mutableStateOf(false) }
     val islandPrefs = remember { context.getSharedPreferences("saltfish_dynamic_island", 0) }
-    val islandEnabled = remember { islandPrefs.getBoolean("enabled", false) }
-    val islandPosition = remember { islandPrefs.getString("position", "top") ?: "top" }
-    val islandPersistent = remember { islandPrefs.getBoolean("persistent", false) }
-    val islandLength = remember { islandPrefs.getFloat("length", 0.78f) }
-    val islandSize = remember { islandPrefs.getFloat("size", 1f) }
+    var islandEnabled by remember { mutableStateOf(islandPrefs.getBoolean("enabled", false)) }
+    var islandPosition by remember { mutableStateOf(islandPrefs.getString("position", "top") ?: "top") }
+    var islandPersistent by remember { mutableStateOf(islandPrefs.getBoolean("persistent", false)) }
+    var islandLength by remember { mutableStateOf(islandPrefs.getFloat("length", 0.78f)) }
+    var islandSize by remember { mutableStateOf(islandPrefs.getFloat("size", 1f)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        islandEnabled = islandPrefs.getBoolean("enabled", false)
+        islandPosition = islandPrefs.getString("position", "top") ?: "top"
+        islandPersistent = islandPrefs.getBoolean("persistent", false)
+        islandLength = islandPrefs.getFloat("length", 0.78f)
+        islandSize = islandPrefs.getFloat("size", 1f)
+    }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
