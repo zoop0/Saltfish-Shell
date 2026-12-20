@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,7 +107,7 @@ fun DonationScreen(onBack: () -> Unit) {
                         }
                     }
                     Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Rounded.QrCode2, contentDescription = null)
+                        Icon(Icons.Rounded.Favorite, contentDescription = null)
                         Text("  " + stringResource(R.string.donation_generate_qr))
                     }
                     Text(stringResource(R.string.donation_payment_not_configured),
