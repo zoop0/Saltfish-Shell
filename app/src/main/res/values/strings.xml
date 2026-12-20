@@ -1989,4 +1989,11 @@
     <string name="settings_reset_store_theme_title">Restore original upstream appearance</string>
     <string name="settings_reset_store_theme_summary">Clear the theme override and restore the default appearance.</string>
     <string name="settings_qq_group_summary">832577003</string>
+    <string name="terminal_backend_adb">Current backend: ADB Shell (UID 2000)</string>
+    <string name="terminal_backend_root">No active ADB Shell; Root authorization will be requested</string>
+    <string name="terminal_confirm_title">Confirm command execution</string>
+    <string name="terminal_confirm_message">Run this command using the current backend?</string>
+    <string name="terminal_confirm_danger">This command may modify system settings or delete data. Verify the command and target before proceeding.</string>
+    <string name="terminal_cancel">Cancel</string>
+    <string name="terminal_confirm_execute">Execute</string>
 </resources>
