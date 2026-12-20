@@ -30,7 +30,7 @@ class AdbMessage(
     fun toByteArray(): ByteArray = ByteBuffer.allocate(HEADER_LENGTH + (data?.size ?: 0))
         .order(ByteOrder.LITTLE_ENDIAN)
         .putInt(command).putInt(arg0).putInt(arg1).putInt(dataLength)
-        .putInt(dataChecksum).putInt(magic).apply { data?.let(::put) }.array()
+        .putInt(dataChecksum).putInt(magic).apply { data?.let { put(it) } }.array()
 
     companion object {
         const val HEADER_LENGTH = 24
