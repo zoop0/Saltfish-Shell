@@ -1946,4 +1946,15 @@
     <string name="performance_enabled">Performance mode enabled</string>
     <string name="performance_disabled">Performance mode disabled</string>
     <string name="performance_failed">Unable to change performance mode: %1$s</string>
+    <string name="donation_qr_title">WeChat reward code</string>
+    <string name="donation_qr_long_press">Press and hold the QR image to copy it, or save it to your gallery.</string>
+    <string name="donation_qr_copy">Copy reward code</string>
+    <string name="donation_qr_copy_success">Reward code image copied. Paste it in WeChat or scan it from your gallery.</string>
+    <string name="donation_qr_copy_failed">Copy failed. Try saving the image instead.</string>
+    <string name="donation_qr_save">Save to gallery</string>
+    <string name="donation_qr_saved">Reward code saved to the Saltfish Shell folder in Pictures.</string>
+    <string name="donation_qr_save_failed">Save failed. Check storage permission and available space.</string>
+    <string name="donation_qr_load_failed">Could not load the reward code. Please try again later.</string>
+    <string name="donation_qr_loading">Decrypting and loading the reward code…</string>
+    <string name="donation_qr_steps">Open WeChat and scan the reward code. Enter the amount yourself on the reward page and confirm. Both the decision to donate and the amount are entirely yours.</string>
 </resources>
