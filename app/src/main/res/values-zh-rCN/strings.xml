@@ -1855,4 +1855,20 @@
     <string name="settings_adb_root">ADB Root</string>
     <string name="mnt_detach">MNT_DETACH</string>
     <string name="zip_file_unknown">unknown.zip</string>
+    <string name="island_title">流动岛</string>
+    <string name="island_enable">启用流动岛</string>
+    <string name="island_enable_desc">在激活页面显示胶囊状态栏</string>
+    <string name="island_preview_note">此处为预览。流动岛会根据设置显示在激活页面。</string>
+    <string name="island_position">显示位置</string>
+    <string name="island_position_top">顶部</string>
+    <string name="island_position_bottom">底部</string>
+    <string name="island_length">长度：%1$d%%</string>
+    <string name="island_size">大小：%1$d%%</string>
+    <string name="island_persistent">是否常驻</string>
+    <string name="island_persistent_desc">未连接时也在激活页面保持显示</string>
+    <string name="island_preview_standby">Saltfish Shell · 就绪</string>
+    <string name="island_preview_pairing">Saltfish Shell · 正在配对</string>
+    <string name="island_permission_notifications">通知权限</string>
+    <string name="island_permission_go">前往授权</string>
+    <string name="settings_more_desc">语言、项目链接与团队信息</string>
 </resources>
