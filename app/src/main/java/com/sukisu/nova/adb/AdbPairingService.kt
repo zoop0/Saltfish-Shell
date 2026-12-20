@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.Observer
 import com.sukisu.nova.R
@@ -24,6 +25,7 @@ class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
+        private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
         private const val EXTRA_CODE = "pairing_code_extra"
         const val PREFS = "saltfish_pairing_state"
@@ -33,10 +35,12 @@ class AdbPairingService : Service() {
         private const val CHANNEL = "saltfish_adb_pairing_v2"
         private const val NOTIFICATION_ID = 721
         fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
+        fun disconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_DISCONNECT)
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mdns: AdbMdns? = null
+    private var connectMdns: AdbMdns? = null
     private val observer = Observer<Int> { port ->
         when {
             port > 0 -> {
@@ -53,6 +57,17 @@ class AdbPairingService : Service() {
         }
     }
 
+    private val connectObserver = Observer<Int> { port ->
+        when {
+            port > 0 -> {
+                connectMdns?.stop()
+                connectMdns = null
+                serviceScope.launch { verifyAdbShellConnection(port) }
+            }
+            port == -2 -> finishWithMessage(getString(R.string.pairing_connect_failed))
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -65,8 +80,26 @@ class AdbPairingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_DISCONNECT -> {
+                mdns?.stop()
+                connectMdns?.stop()
+                mdns = null
+                connectMdns = null
+                getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+                    .putBoolean("activated", false).remove("backend").remove("shell_uid")
+                    .remove("activated_elapsed_realtime").apply()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("state", "idle").putString("result", "").putInt("found_port", -1).apply()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
             ACTION_START -> {
                 try {
+                    connectMdns?.stop()
+                    connectMdns = null
+                    getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+                        .putBoolean("activated", false).remove("backend").remove("shell_uid")
+                        .remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString("state", "searching").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
@@ -104,7 +137,12 @@ class AdbPairingService : Service() {
                         }
                         if (result.isSuccess && result.getOrDefault(false)) {
                             mdns?.stop()
-                            finishWithMessage(getString(R.string.pairing_success))
+                            mdns = null
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString("state", "connecting")
+                                .putString("result", getString(R.string.pairing_connecting)).apply()
+                            startAsForeground(workingNotification())
+                            startAdbConnectDiscovery()
                         } else {
                             val reason = result.exceptionOrNull()?.let {
                                 Log.w("SaltfishAdbPairing", "Pairing failed", it)
@@ -121,6 +159,49 @@ class AdbPairingService : Service() {
             else -> return START_NOT_STICKY
         }
         return START_REDELIVER_INTENT
+    }
+
+    private fun startAdbConnectDiscovery() {
+        connectMdns?.stop()
+        connectMdns = AdbMdns(this, AdbMdns.TLS_CONNECT, connectObserver).also { it.start() }
+        serviceScope.launch {
+            kotlinx.coroutines.delay(60_000)
+            if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "") == "connecting") {
+                connectMdns?.stop()
+                connectMdns = null
+                finishWithMessage(getString(R.string.pairing_connect_failed))
+            }
+        }
+    }
+
+    private suspend fun verifyAdbShellConnection(port: Int) {
+        val result = runCatching {
+            val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
+            val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
+            val output = StringBuilder()
+            AdbClient("127.0.0.1", port, key).use { client ->
+                client.connect()
+                client.shellCommand("id -u") { bytes -> output.append(String(bytes, Charsets.UTF_8)) }
+            }
+            output.toString().trim().toIntOrNull()
+                ?: error("ADB Shell did not return a valid UID")
+        }
+        val uid = result.getOrNull()
+        if (result.isSuccess && uid == 2000) {
+            getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+                .putBoolean("activated", true)
+                .putString("backend", "adb_shell")
+                .putInt("shell_uid", uid)
+                .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
+                .apply()
+            finishWithMessage(getString(R.string.activation_connected), success = true)
+        } else {
+            result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
+            finishWithMessage(
+                if (uid != null) getString(R.string.pairing_unexpected_uid, uid)
+                else getString(R.string.pairing_connect_failed),
+            )
+        }
     }
 
     private fun startAsForeground(notification: Notification) {
@@ -184,15 +265,15 @@ class AdbPairingService : Service() {
             .setOngoing(true)
             .build()
 
-    private fun finishWithMessage(message: String) {
+    private fun finishWithMessage(message: String, success: Boolean = false) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString("state", if (message == getString(R.string.pairing_success)) "success" else "failed")
+            .putString("state", if (success) "success" else "failed")
             .putString("result", message).apply()
         stopForeground(STOP_FOREGROUND_REMOVE)
         getSystemService(NotificationManager::class.java).notify(
             NOTIFICATION_ID,
             Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_sys_warning)
                 .setContentTitle(getString(R.string.pairing_result_title))
                 .setContentText(message)
                 .setAutoCancel(true)
@@ -203,7 +284,9 @@ class AdbPairingService : Service() {
 
     override fun onDestroy() {
         mdns?.stop()
+        connectMdns?.stop()
         mdns = null
+        connectMdns = null
         serviceScope.cancel()
         super.onDestroy()
     }
