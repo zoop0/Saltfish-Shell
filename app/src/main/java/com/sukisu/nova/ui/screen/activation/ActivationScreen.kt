@@ -339,7 +339,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
-                        if (pairingState == "found" && !canUseOverlayIsland(context)) {
+                        if (pairingState == "found") {
                             Text(
                                 stringResource(R.string.pairing_notification_fallback_hint),
                                 style = MaterialTheme.typography.bodySmall,
