@@ -1970,4 +1970,11 @@
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
     <string name="settings_root_autostart_timed_root">限时临时 Root 不会在重启后持续生效。请先启用开机持久临时 Root 或永久 Root。</string>
+    <string name="settings_root_autostart_manager_unsupported">目前的 Root 管理器不支援所需的 KernelSU 模組服務，未修改開機自啟。</string>
+    <string name="settings_root_autostart_root_required">未取得 Root 權限，或臨時 Root 已過期。</string>
+    <string name="settings_root_autostart_status_unavailable">無法讀取臨時 Root 狀態，請更新 Root 管理器後重試。</string>
+    <string name="settings_root_autostart_status_unknown">Root 管理器回傳未知的臨時 Root 狀態，未修改開機自啟。</string>
+    <string name="settings_root_autostart_script_failed">開機自啟指令碼執行失敗，結束代碼：%1$d。</string>
+    <string name="settings_root_autostart_verify_failed">開機自啟安裝後驗證失敗。</string>
+    <string name="settings_root_autostart_cleanup_failed">開機自啟清理後驗證失敗。</string>
 </resources>
