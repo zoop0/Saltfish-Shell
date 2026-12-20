@@ -186,6 +186,9 @@ class DynamicIslandOverlayService : Service() {
     }
 
     private fun removeIsland() {
+        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(codeInput?.windowToken, 0)
+        codeInput?.clearFocus()
         container?.let { view ->
             runCatching { if (view.parent != null) windowManager.removeView(view) }
         }
