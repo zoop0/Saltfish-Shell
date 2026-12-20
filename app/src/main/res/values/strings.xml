@@ -1975,4 +1975,5 @@
     <string name="activation_pc_requires_external">This method requires a computer running Android Platform Tools. Opening Developer Options alone does not activate Shell.</string>
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
+    <string name="settings_root_autostart_timed_root">Timed temporary Root does not survive reboot. Enable boot-persistent temporary Root or permanent Root first.</string>
 </resources>

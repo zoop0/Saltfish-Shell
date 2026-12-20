@@ -1969,4 +1969,5 @@
     <string name="activation_pc_requires_external">此方式需要连接安装 Android Platform Tools 的电脑。仅打开开发者选项并不代表 Shell 已激活。</string>
     <string name="settings_ui_mode_miuix">Miuix</string>
     <string name="settings_ui_mode_material">Material</string>
+    <string name="settings_root_autostart_timed_root">限时临时 Root 不会在重启后持续生效。请先启用开机持久临时 Root 或永久 Root。</string>
 </resources>

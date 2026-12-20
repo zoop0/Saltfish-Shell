@@ -7,7 +7,7 @@ APP_UID="$3"
 [ -x "$KSUD" ] || exit 11
 STATUS="$("$KSUD" temporary-root status "$APP_UID" 2>/dev/null || true)"
 case "$STATUS" in
-  timed|boot) ;;
+  boot) ;;
   *) exit 12 ;;
 esac
 MODULE_DIR="/data/adb/modules/saltfish_shell_autostart"

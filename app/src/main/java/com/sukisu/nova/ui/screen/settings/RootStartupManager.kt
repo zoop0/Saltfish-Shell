@@ -5,6 +5,7 @@ import android.os.Process
 import com.sukisu.nova.ui.util.createRootShell
 import com.sukisu.nova.ui.util.getKsuDaemonPath
 import com.sukisu.nova.ui.util.shellQuote
+import com.sukisu.nova.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -60,6 +61,9 @@ object RootStartupManager {
                 "The Root manager returned an unknown temporary Root state; boot startup was not changed"
             }
             val temporaryRoot = temporaryStatus == "timed" || temporaryStatus == "boot"
+            check(!enabled || temporaryStatus != "timed") {
+                context.getString(R.string.settings_root_autostart_timed_root)
+            }
             val assetName = when {
                 enabled && temporaryRoot -> "scripts/enable_temporary_root.sh"
                 !enabled && temporaryRoot -> "scripts/disable_temporary_root.sh"
