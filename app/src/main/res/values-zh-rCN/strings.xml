@@ -1763,6 +1763,8 @@
     <string name="home_authorized_apps">已授权的应用总数</string>
     <string name="home_unavailable">暂不可用</string>
     <string name="home_runtime">运行时长</string>
+    <string name="home_runtime_zero">0秒 00:00:00</string>
+    <string name="home_runtime_elapsed">%1$d天 %2$02d:%3$02d:%4$02d</string>
     <string name="home_device_info">设备信息</string>
     <string name="home_manager_version_cn">管理器版本</string>
     <string name="home_device_model_cn">设备型号</string>
