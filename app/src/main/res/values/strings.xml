@@ -1934,7 +1934,7 @@
     <string name="battery_magic_full">Full</string>
     <string name="battery_magic_apply">Apply simulation</string>
     <string name="battery_magic_reset">Restore real battery state</string>
-    <string name="battery_magic_warning">This changes Android's reported battery state for testing only. It does not change the physical battery. Restore the real state when finished.</string>
+    <string name="battery_magic_warning">This changes the battery state reported by Android for testing only. It does not change the physical battery. Restore the real state when finished.</string>
     <string name="battery_magic_success">Battery simulation applied</string>
     <string name="battery_magic_reset_success">Real battery state restored</string>
     <string name="battery_magic_failed">Battery simulation failed: %1$s</string>
