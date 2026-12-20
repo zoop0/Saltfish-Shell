@@ -133,7 +133,12 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                             if (it && overlayGranted) {
                                 runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
                             } else if (!it) {
-                                context.stopService(Intent(context, DynamicIslandOverlayService::class.java))
+                                val pairingState = context.getSharedPreferences(
+                                    com.sukisu.nova.adb.AdbPairingService.PREFS, Activity.MODE_PRIVATE,
+                                ).getString("state", "idle")
+                                if (pairingState !in setOf("searching", "found", "working", "connecting", "success", "connected", "failed")) {
+                                    context.stopService(Intent(context, DynamicIslandOverlayService::class.java))
+                                }
                             }
                         })
                     }
