@@ -58,15 +58,17 @@ class AdbMdns(
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
-        if (running && NetworkInterface.getNetworkInterfaces()
+        val resolvedHost = resolvedService.host?.hostAddress
+        val belongsToThisDevice = runCatching {
+            resolvedHost != null && NetworkInterface.getNetworkInterfaces()
                 .asSequence()
                 .any { networkInterface ->
                     networkInterface.inetAddresses
                         .asSequence()
-                        .any { resolvedService.host.hostAddress == it.hostAddress }
+                        .any { resolvedHost == it.hostAddress }
                 }
-            && isPortAvailable(resolvedService.port)
-        ) {
+        }.getOrDefault(false)
+        if (running && belongsToThisDevice && isPortAvailable(resolvedService.port)) {
             serviceName = resolvedService.serviceName
             observer.onChanged(resolvedService.port)
         }
@@ -90,6 +92,7 @@ class AdbMdns(
 
         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
             Log.v(TAG, "onStartDiscoveryFailed: $serviceType, $errorCode")
+            adbMdns.observer.onChanged(-2)
         }
 
         override fun onDiscoveryStopped(serviceType: String) {
@@ -116,7 +119,9 @@ class AdbMdns(
     }
 
     internal class ResolveListener(private val adbMdns: AdbMdns) : NsdManager.ResolveListener {
-        override fun onResolveFailed(nsdServiceInfo: NsdServiceInfo, i: Int) {}
+        override fun onResolveFailed(nsdServiceInfo: NsdServiceInfo, i: Int) {
+            Log.w(TAG, "onResolveFailed: ${nsdServiceInfo.serviceName}, $i")
+        }
 
         override fun onServiceResolved(nsdServiceInfo: NsdServiceInfo) {
             adbMdns.onServiceResolved(nsdServiceInfo)
