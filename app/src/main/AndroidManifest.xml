@@ -286,8 +286,8 @@
         <service
             android:name=".adb.AdbPairingService"
             android:exported="false"
-            android:foregroundServiceType="shortService"
-            tools:targetApi="S" />
+            android:foregroundServiceType="dataSync"
+            tools:targetApi="UPSIDE_DOWN_CAKE" />
 
         <service
             android:name=".ui.util.DownloadService"
