@@ -154,7 +154,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) {
+        if (granted || canUseOverlayIsland(context)) {
             if (startPairingService(context)) {
                 startDynamicIslandOverlay(context)
                 openSelectedDebugSettings(context, selected)
@@ -173,7 +173,9 @@ fun ActivationScreen(onBack: () -> Unit) {
         val overlayAvailable = canUseOverlayIsland(context)
         val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        if (notificationPermissionMissing && !overlayAvailable) {
+        // Request notification access even when the island can be shown: the notification
+        // RemoteInput action is the recovery path if an OEM blocks overlay windows or IME.
+        if (notificationPermissionMissing) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
             isConnecting = false
@@ -358,8 +360,9 @@ private fun MethodRow(
 }
 
 private fun canUseOverlayIsland(context: android.content.Context): Boolean {
-    val prefs = context.getSharedPreferences("saltfish_dynamic_island", 0)
-    return prefs.getBoolean("enabled", false) && Build.VERSION.SDK_INT >= 23 && Settings.canDrawOverlays(context)
+    // Pairing owns a temporary island; the user's persistent-island toggle only
+    // controls the idle/persistent presentation, not this pairing interaction.
+    return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
 }
 
 private fun startPairingService(context: android.content.Context): Boolean {
@@ -379,10 +382,7 @@ private fun startPairingService(context: android.content.Context): Boolean {
 }
 
 private fun startDynamicIslandOverlay(context: android.content.Context) {
-    val prefs = context.getSharedPreferences("saltfish_dynamic_island", 0)
-    if (prefs.getBoolean("enabled", false) && Build.VERSION.SDK_INT >= 26 &&
-        Settings.canDrawOverlays(context)
-    ) {
+    if (Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)) {
         runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
             .onFailure { android.util.Log.w("SaltfishPairing", "Unable to show Dynamic Island overlay", it) }
     }
