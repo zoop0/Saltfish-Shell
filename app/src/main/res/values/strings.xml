@@ -1894,4 +1894,9 @@
     <string name="pairing_wrong_code">The pairing code is incorrect or expired.</string>
     <string name="pairing_invalid_input">No valid pairing code or service port was received.</string>
     <string name="pairing_notification_permission_required">Notification permission is required to display the pairing-code input. Enable notifications and try again.</string>
+    <string name="pairing_island_searching">Detecting pairing code…</string>
+    <string name="pairing_island_found">Pairing service found · Enter code</string>
+    <string name="pairing_island_working">Verifying pairing code…</string>
+    <string name="pairing_island_success">Paired successfully</string>
+    <string name="pairing_island_failed">Pairing failed</string>
 </resources>
