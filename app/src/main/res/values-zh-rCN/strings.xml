@@ -148,7 +148,7 @@
     <string name="home_click_to_learn_kernelsu">了解如何安装 SukiSU 以及如何开发模块</string>
     <string name="home_support_title">支持开发</string>
     <string name="home_support_content">SukiSU 将保持免费开源，向开发者捐赠以表示支持</string>
-    <string name="about_source_code"><![CDATA[查看本项目开源源码：%1$s<br/>加入QQ群 %2$s]]></string>
+    <string name="about_source_code"><![CDATA[我的项目：%1$s<br/>加入QQ群 %2$s]]></string>
     <string name="profile_default">默认</string>
     <string name="profile_template">模板</string>
     <string name="profile_custom">自定义</string>
