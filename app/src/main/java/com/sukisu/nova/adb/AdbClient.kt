@@ -1,0 +1,133 @@
+/* Adapted from RikkaApps/Shizuku (Apache-2.0); see LICENSE and upstream source attribution. */
+package com.sukisu.nova.adb
+
+import android.os.Build
+import android.util.Log
+import com.sukisu.nova.adb.AdbProtocol.*
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.net.ssl.SSLSocket
+
+class AdbClient(
+    private val host: String,
+    private val port: Int,
+    private val key: AdbKey,
+) : Closeable {
+    private var socket: Socket? = null
+    private var plainInput: DataInputStream? = null
+    private var plainOutput: DataOutputStream? = null
+    private var tlsSocket: SSLSocket? = null
+    private var tlsInput: DataInputStream? = null
+    private var tlsOutput: DataOutputStream? = null
+    private var useTls = false
+
+    private val input get() = if (useTls) requireNotNull(tlsInput) else requireNotNull(plainInput)
+    private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
+
+    fun connect() {
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) { "ADB TLS requires Android 9 or later" }
+        val raw = Socket()
+        raw.tcpNoDelay = true
+        raw.connect(InetSocketAddress(host, port), 8_000)
+        raw.soTimeout = 12_000
+        socket = raw
+        plainInput = DataInputStream(raw.getInputStream())
+        plainOutput = DataOutputStream(raw.getOutputStream())
+
+        write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
+        var message = read()
+        if (message.command == A_STLS) {
+            write(A_STLS, A_STLS_VERSION, 0)
+            val tls = key.sslContext.socketFactory.createSocket(raw, host, port, true) as SSLSocket
+            tls.soTimeout = 12_000
+            tls.startHandshake()
+            tlsSocket = tls
+            tlsInput = DataInputStream(tls.inputStream)
+            tlsOutput = DataOutputStream(tls.outputStream)
+            useTls = true
+            message = read()
+        }
+        if (message.command == A_AUTH && message.arg0 == ADB_AUTH_TOKEN) {
+            write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
+            message = read()
+            if (message.command != A_CNXN) {
+                write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
+                message = read()
+            }
+        }
+        check(message.command == A_CNXN) { "ADB connection handshake was rejected (command=0x${message.command.toString(16)})" }
+        Log.i(TAG, "ADB TLS connection established to $host:$port")
+    }
+
+    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) {
+        require(command.isNotBlank()) { "Command must not be blank" }
+        val localId = 1
+        write(A_OPEN, localId, 0, "shell:$command")
+        var message = read()
+        when (message.command) {
+            A_OKAY -> {
+                val remoteId = message.arg0
+                while (true) {
+                    message = read()
+                    when (message.command) {
+                        A_WRTE -> {
+                            if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
+                            write(A_OKAY, localId, remoteId)
+                        }
+                        A_CLSE -> {
+                            write(A_CLSE, localId, remoteId)
+                            break
+                        }
+                        else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
+                    }
+                }
+            }
+            A_CLSE -> write(A_CLSE, localId, message.arg0)
+            else -> error("ADB shell channel was not opened")
+        }
+    }
+
+    private fun write(command: Int, arg0: Int, arg1: Int, data: ByteArray? = null) =
+        write(AdbMessage(command, arg0, arg1, data))
+
+    private fun write(command: Int, arg0: Int, arg1: Int, data: String) =
+        write(AdbMessage(command, arg0, arg1, data))
+
+    private fun write(message: AdbMessage) {
+        output.write(message.toByteArray())
+        output.flush()
+    }
+
+    private fun read(): AdbMessage {
+        val header = ByteArray(AdbMessage.HEADER_LENGTH)
+        input.readFully(header)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+        val command = buffer.int
+        val arg0 = buffer.int
+        val arg1 = buffer.int
+        val dataLength = buffer.int
+        val checksum = buffer.int
+        val magic = buffer.int
+        require(dataLength in 0..AdbMessage.MAX_DATA_LENGTH) { "Invalid ADB packet length: $dataLength" }
+        val data = if (dataLength == 0) null else ByteArray(dataLength).also(input::readFully)
+        return AdbMessage(command, arg0, arg1, dataLength, checksum, magic, data).also { it.validateOrThrow() }
+    }
+
+    override fun close() {
+        runCatching { tlsInput?.close() }
+        runCatching { tlsOutput?.close() }
+        runCatching { tlsSocket?.close() }
+        runCatching { plainInput?.close() }
+        runCatching { plainOutput?.close() }
+        runCatching { socket?.close() }
+    }
+
+    companion object {
+        private const val TAG = "SaltfishAdbClient"
+    }
+}
