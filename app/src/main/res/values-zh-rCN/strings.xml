@@ -1900,4 +1900,14 @@
     <string name="island_permission_overlay">悬浮窗权限</string>
     <string name="pairing_local_network_required">需要本地网络访问权限才能发现 ADB 配对服务。</string>
     <string name="island_permission_local_network">本地网络访问权限</string>
+    <string name="donation_entry_title">支持项目开发</string>
+    <string name="donation_entry_summary">支持我们持续完善 Saltfish Shell</string>
+    <string name="donation_title">支持项目开发</string>
+    <string name="donation_hero_title">支持 Saltfish Shell</string>
+    <string name="donation_hero_summary">你的支持将帮助我们维护项目、提升稳定性，并加快新功能和版本更新。</string>
+    <string name="donation_amount_title">选择捐献金额</string>
+    <string name="donation_amount_label">输入金额</string>
+    <string name="donation_generate_qr">生成微信支付二维码</string>
+    <string name="donation_payment_not_configured">微信支付商户 API 尚未接入，目前无法生成真实收款二维码；不会发起任何付款。</string>
+    <string name="donation_footer">你的每一份支持，都会成为我们持续更新的动力，让 Saltfish Shell 变得更好。</string>
 </resources>
