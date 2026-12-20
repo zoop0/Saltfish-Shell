@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.MainActivity
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.util.getRootShell
@@ -91,9 +92,14 @@ fun ActivationScreen(onBack: () -> Unit) {
         val currentBoot = runCatching {
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
         }.getOrDefault(-1)
-        return prefs.getBoolean("activated", false) &&
+        val backendAlive = when (prefs.getString("backend", null)) {
+            "root" -> true
+            "adb_shell" -> AdbSessionManager.isConnected()
+            else -> false
+        }
+        return prefs.getBoolean("activated", false) && backendAlive &&
             started > 0L && started <= SystemClock.elapsedRealtime() &&
-            (currentBoot < 0 || savedBoot < 0 || savedBoot == currentBoot)
+            ((currentBoot < 0 && savedBoot < 0) || savedBoot == currentBoot)
     }
     var status by remember {
         mutableStateOf(
