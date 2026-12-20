@@ -193,7 +193,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                     }
                 }
             } else {
-                Text(selected.detail, style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
