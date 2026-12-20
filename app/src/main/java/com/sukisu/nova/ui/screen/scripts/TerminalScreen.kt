@@ -23,7 +23,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +48,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminalScreen(onBack: () -> Unit) {
+fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by rememberSaveable { mutableStateOf("") }
@@ -52,6 +56,51 @@ fun TerminalScreen(onBack: () -> Unit) {
     var running by remember { mutableStateOf(false) }
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(runStartupCheck) {
+        if (!runStartupCheck) return@LaunchedEffect
+        val diagnostic = "id -u && getprop ro.build.version.sdk && getprop ro.build.version.release"
+        command = diagnostic
+        pendingCommand = diagnostic
+        running = true
+        output = "$ $diagnostic\\n"
+        val result = runCatching { ShellCommandExecutor.execute(diagnostic) }
+        if (result.isSuccess) {
+            val details = result.getOrNull().orEmpty()
+            output += details.ifBlank { context.getString(R.string.terminal_no_output) }
+            val uid = details.lineSequence().firstOrNull()?.trim()
+            val backend = when {
+                uid == "0" -> "root"
+                uid == "2000" && AdbSessionManager.isConnected() -> "adb_shell"
+                else -> null
+            }
+            if (backend != null) {
+                val currentBoot = runCatching {
+                    Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+                }.getOrDefault(-1)
+                context.getSharedPreferences("saltfish_activation", 0).edit()
+                    .putBoolean("activated", true)
+                    .putString("backend", backend)
+                    .putInt("shell_uid", uid!!.toInt())
+                    .putInt("activation_boot_count", currentBoot)
+                    .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
+                    .apply()
+                output += "\\n\\n" + context.getString(
+                    if (backend == "root") R.string.terminal_auto_check_root_success
+                    else R.string.terminal_auto_check_adb_success
+                )
+            } else {
+                output += "\\n\\n" + context.getString(R.string.terminal_auto_check_no_permission)
+            }
+        } else {
+            output += context.getString(
+                R.string.terminal_failed,
+                result.exceptionOrNull()?.message.orEmpty(),
+            )
+            output += "\\n\\n" + context.getString(R.string.terminal_auto_check_no_permission)
+        }
+        running = false
+    }
 
     fun executeConfirmed() {
         val input = pendingCommand.trim()
