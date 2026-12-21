@@ -61,14 +61,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.LocalCustomTexts
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.R
-import com.sukisu.nova.adb.AdbSessionManager
 import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.delay
