@@ -2099,4 +2099,15 @@
     <string name="home_shell_permission_granted">Shell permission granted</string>
     <string name="home_shell_permission_verified">A live ADB Shell session is connected and its identity has been verified.</string>
     <string name="home_grant_shell_permission">Grant Shell permission</string>
+    <string name="app_update_title">App update available</string>
+    <string name="app_update_version">Version %1$s is available.</string>
+    <string name="app_update_force_notice">This update is required. You must install it before continuing.</string>
+    <string name="app_update_optional_notice">You can install this update now or skip it for now.</string>
+    <string name="app_update_now">Update now</string>
+    <string name="app_update_skip">Skip for now</string>
+    <string name="app_update_installing">Preparing update…</string>
+    <string name="app_update_install_submitted">The system installer has opened. Complete the installation to continue.</string>
+    <string name="app_update_install_failed">Update failed: %1$s</string>
+    <string name="app_update_allow_installs">Allow app installs</string>
+    <string name="app_update_unknown_error">Unknown error</string>
 </resources>
