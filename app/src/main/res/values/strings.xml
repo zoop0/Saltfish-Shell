@@ -2055,7 +2055,7 @@
     <string name="live_fps_foreground">Foreground app: %1$s</string>
     <string name="live_fps_shell_required">Activate Saltfish Shell ADB Shell first. FPS monitoring does not silently fall back to Root.</string>
     <string name="game_performance_title">Game high performance</string>
-    <string name="game_performance_desc">Choose a supported display refresh rate and enable fixed performance mode when the system supports it.</string>
+    <string name="game_performance_desc">Choose a refresh rate supported by this display. Use Performance Boost separately if you also want Android fixed-performance mode.</string>
     <string name="game_performance_supported">Supported display modes: %1$s</string>
     <string name="game_performance_rate">%1$d Hz</string>
     <string name="game_performance_warning">Not every phone or game supports 90/120/144 FPS. This changes the display refresh-rate preference and may enable fixed performance mode; it cannot force a game to render at that FPS. Restore defaults after gaming to return to the previous system values.</string>
