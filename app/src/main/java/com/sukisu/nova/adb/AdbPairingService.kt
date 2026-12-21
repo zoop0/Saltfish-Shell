@@ -184,7 +184,8 @@ class AdbPairingService : Service() {
             ACTION_REPLY -> {
                 // The notification RemoteInput and accessibility auto-capture can
                 // race. Accept exactly one code for each discovered pairing endpoint.
-                if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle") != "found") {
+                val pairingState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                if (pairingState !in setOf("searching", "found")) {
                     Log.i("SaltfishAdbPairing", "Ignoring duplicate or stale pairing-code submission")
                     return START_NOT_STICKY
                 }
@@ -192,7 +193,13 @@ class AdbPairingService : Service() {
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString()).orEmpty().trim()
                 val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, -1)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "working").apply()
+                mdns?.stop()
+                mdns = null
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("state", "working")
+                    .putString("found_host", host)
+                    .putInt("found_port", port)
+                    .apply()
                 val notification = workingNotification()
                 startAsForeground(notification)
                 if (!code.matches(Regex("\\d{6}")) || host.isBlank() || port <= 0) {
