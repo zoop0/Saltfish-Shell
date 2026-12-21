@@ -295,7 +295,8 @@
     } catch(e) { message(e.message,true); }
   }
 
-  $("projectButton").onclick = () => $("versions").scrollIntoView({behavior:"smooth",block:"start"});\n  $("connect").onclick = connect;
+  $("projectButton").onclick = () => $("versions").scrollIntoView({behavior:"smooth",block:"start"});
+  $("connect").onclick = connect;
   $("disconnect").onclick = disconnect;
   $("upload").onclick = uploadCandidate;
   $("refresh").onclick = refresh;
