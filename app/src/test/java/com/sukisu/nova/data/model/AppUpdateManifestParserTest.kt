@@ -10,6 +10,7 @@ class AppUpdateManifestParserTest {
         packageName: String = "com.sukisu.nova",
         downloadUrl: String = "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.2.0/SaltfishShell.apk",
         sha256: String = "a".repeat(64),
+        forceUpdate: Boolean? = null,
     ) = """
         {
           "schema": 1,
@@ -18,6 +19,7 @@ class AppUpdateManifestParserTest {
           "versionName": "1.2.0",
           "versionCode": 120,
           "changelog": "Bug fixes",
+          ${forceUpdate?.let { "\"forceUpdate\": $it," } ?: ""}
           "apk": {
             "fileName": "SaltfishShell.apk",
             "downloadUrl": "$downloadUrl",
@@ -35,6 +37,7 @@ class AppUpdateManifestParserTest {
         assertEquals("1.2.0", result.versionName)
         assertEquals("a".repeat(64), result.sha256)
         assertEquals("Bug fixes", result.changelog)
+        assertEquals(false, result.forceUpdate)
     }
 
     @Test
