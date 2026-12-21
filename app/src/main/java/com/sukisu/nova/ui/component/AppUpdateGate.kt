@@ -59,12 +59,16 @@ fun AppUpdateGate(enabled: Boolean) {
     var canInstallPackages by remember {
         mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
     }
+    var hasCompletedInitialCheck by remember { mutableStateOf(false) }
+    var refreshCounter by remember { mutableStateOf(0) }
+    var skippedVersionCode by remember { mutableStateOf(0L) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
+        if (hasCompletedInitialCheck) refreshCounter += 1
     }
 
-    LaunchedEffect(enabled) {
+    LaunchedEffect(enabled, refreshCounter) {
         if (!enabled || BuildConfig.IS_PR_BUILD) return@LaunchedEffect
         val settings = SettingsRepositoryImpl()
         val result = withContext(Dispatchers.IO) {
@@ -82,8 +86,10 @@ fun AppUpdateGate(enabled: Boolean) {
         }
         update = result?.takeIf {
             it.versionCode > BuildConfig.VERSION_CODE.toLong() &&
-                (it.forceUpdate || settings.checkUpdate)
+                (it.forceUpdate || settings.checkUpdate) &&
+                (it.forceUpdate || it.versionCode != skippedVersionCode)
         }
+        hasCompletedInitialCheck = true
     }
 
     val currentUpdate = update ?: return
@@ -182,7 +188,10 @@ fun AppUpdateGate(enabled: Boolean) {
                     if (!currentUpdate.forceUpdate) {
                         TextButton(
                             enabled = !isInstalling,
-                            onClick = { update = null },
+                            onClick = {
+                                skippedVersionCode = currentUpdate.versionCode
+                                update = null
+                            },
                         ) {
                             Text(stringResource(R.string.app_update_skip))
                         }
