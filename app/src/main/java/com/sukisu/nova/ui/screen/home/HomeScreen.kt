@@ -55,6 +55,8 @@ import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.LocalMainPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
@@ -65,6 +67,7 @@ import com.sukisu.nova.ui.util.LocalCustomTexts
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.AdbPairingService
 import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.delay
@@ -329,21 +332,113 @@ fun ShellPermissionsPager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var shellUid by remember { mutableStateOf<Int?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var verificationFailed by remember { mutableStateOf(false) }
+
+    fun verifyShellSession() {
+        if (checking) return
+        checking = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    check(AdbSessionManager.isConnected()) { "ADB Shell session is disconnected" }
+                    val uid = AdbSessionManager.execute("id -u").trim().toIntOrNull()
+                        ?: error("ADB Shell returned an invalid UID")
+                    check(uid == 2000) { "Unexpected Shell UID: $uid" }
+                    uid
+                }
+            }
+            shellUid = result.getOrNull()
+            verificationFailed = result.isFailure
+            checking = false
+        }
+    }
+
+    LaunchedEffect(isCurrentPage) {
+        if (isCurrentPage) verifyShellSession()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (isCurrentPage) verifyShellSession()
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.home_shell_session_missing), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.home_shell_permissions),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Terminal,
+                        contentDescription = null,
+                        tint = if (shellUid == 2000) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(
+                            stringResource(
+                                when {
+                                    checking -> R.string.home_shell_verifying
+                                    shellUid == 2000 -> R.string.home_shell_session_active
+                                    verificationFailed -> R.string.home_shell_verify_failed
+                                    else -> R.string.home_shell_session_missing
+                                },
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (shellUid == 2000) {
+                            Text(
+                                stringResource(R.string.home_shell_uid, shellUid!!),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
                 Text(
                     stringResource(R.string.home_shell_permission_rule),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.home_go_activate))
+                if (shellUid == 2000) {
+                    OutlinedButton(
+                        onClick = {
+                            context.startService(AdbPairingService.disconnectIntent(context))
+                            AdbSessionManager.close()
+                            shellUid = null
+                            verificationFailed = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.home_shell_disconnect))
+                    }
+                } else {
+                    Button(
+                        onClick = { navigator.push(Route.Activation) },
+                        enabled = !checking,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.home_go_activate))
+                    }
+                }
+                OutlinedButton(
+                    onClick = { verifyShellSession() },
+                    enabled = !checking,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.home_shell_refresh_status))
                 }
             }
         }
