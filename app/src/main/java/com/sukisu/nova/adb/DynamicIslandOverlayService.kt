@@ -187,6 +187,8 @@ class DynamicIslandOverlayService : Service() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * scale)
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(2), dp(4), dp(4))
+            isClickable = true
+            setOnClickListener { openApp() }
         }
         val input = EditText(this).apply {
             hint = getString(R.string.pairing_input_hint)
@@ -225,6 +227,9 @@ class DynamicIslandOverlayService : Service() {
                         pairingPrefs.edit().putString("state", "working").apply()
                         (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
                             ?.hideSoftInputFromWindow(input.windowToken, 0)
+                    }.onFailure { error ->
+                        statusView?.text = getString(R.string.pairing_start_failed)
+                        Log.w("SaltfishDynamicIsland", "Unable to submit pairing code", error)
                     }
                 }
             }
@@ -281,6 +286,15 @@ class DynamicIslandOverlayService : Service() {
         container?.let { view ->
             runCatching { if (view.parent != null) windowManager.removeView(view) }
         }
+    }
+
+    private fun openApp() {
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
+        }.onFailure { Log.w("SaltfishDynamicIsland", "Unable to open Saltfish Shell", it) }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

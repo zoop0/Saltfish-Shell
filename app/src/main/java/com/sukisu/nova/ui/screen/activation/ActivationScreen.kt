@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.PairingCodeAccessibilityService
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
@@ -68,6 +69,7 @@ import kotlinx.coroutines.withContext
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
+    WIRELESS_AUTO(R.string.activation_wireless_auto, R.string.activation_wireless_auto_desc),
     TERMINAL(R.string.activation_terminal, R.string.activation_terminal_desc),
     PC_CODE(R.string.activation_pc_code, R.string.activation_pc_code_desc),
     PC_TOOL(R.string.activation_pc_tool, R.string.activation_pc_tool_desc),
@@ -85,7 +87,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     val initialMethod = remember {
         runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }
             .getOrNull()
-            ?.takeIf { it != ActivationMethod.WIRELESS || wirelessAvailable }
+            ?.takeIf { (it != ActivationMethod.WIRELESS && it != ActivationMethod.WIRELESS_AUTO) || wirelessAvailable }
             ?: if (wirelessAvailable) ActivationMethod.WIRELESS else ActivationMethod.TERMINAL
     }
     var selected by remember { mutableStateOf(initialMethod) }
@@ -115,6 +117,13 @@ fun ActivationScreen(onBack: () -> Unit) {
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
     var pairingError by remember { mutableStateOf<String?>(null) }
+    fun selectMethod(method: ActivationMethod) {
+        selected = method
+        if (method != ActivationMethod.WIRELESS_AUTO) {
+            pairingPrefs.edit().putBoolean("auto_start_pending", false).apply()
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
+        }
+    }
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") pairingState = statePrefs.getString("state", "idle") ?: "idle"
@@ -189,13 +198,15 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (granted || canUseOverlayIsland(context)) {
             if (startPairingService(context)) {
                 startDynamicIslandOverlay(context)
-                openSelectedDebugSettings(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ActivationMethod.WIRELESS else selected)
+                openSelectedDebugSettings(context, selected)
             } else {
+                PairingCodeAccessibilityService.setCaptureActive(context, false)
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
                 if (!canUseOverlayIsland(context)) openPairingNotificationSettings(context)
             }
         } else {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
@@ -203,6 +214,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
 
     fun beginWirelessPairing() {
+        pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
         val notifications = context.getSystemService(android.app.NotificationManager::class.java)
         val overlayAvailable = canUseOverlayIsland(context)
         val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
@@ -212,13 +224,15 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (notificationPermissionMissing) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
         } else if (startPairingService(context)) {
             startDynamicIslandOverlay(context)
-            openSelectedDebugSettings(context, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ActivationMethod.WIRELESS else selected)
+            openSelectedDebugSettings(context, selected)
         } else {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_start_failed)
             if (!overlayAvailable) openPairingNotificationSettings(context)
@@ -231,8 +245,25 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (granted) {
             beginWirelessPairing()
         } else {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_local_network_required)
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (pairingPrefs.getBoolean("auto_start_pending", false) &&
+            selected == ActivationMethod.WIRELESS_AUTO &&
+            PairingCodeAccessibilityService.isEnabled(context)
+        ) {
+            pairingPrefs.edit().putBoolean("auto_start_pending", false).apply()
+            PairingCodeAccessibilityService.setCaptureActive(context, true)
+            isConnecting = true
+            status = context.getString(R.string.activation_wait_pairing)
+            if (Build.VERSION.SDK_INT >= 37 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+            ) localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+            else beginWirelessPairing()
         }
     }
 
@@ -285,9 +316,22 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
                                 pairingError = null
-                                status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
+                                status = context.getString(if (selected == ActivationMethod.WIRELESS || selected == ActivationMethod.WIRELESS_AUTO) R.string.activation_wait_pairing else R.string.activation_wait_auth)
                                 when (selected) {
-                                    ActivationMethod.WIRELESS -> {
+                                    ActivationMethod.WIRELESS, ActivationMethod.WIRELESS_AUTO -> {
+                                        if (selected == ActivationMethod.WIRELESS_AUTO) {
+                                            if (PairingCodeAccessibilityService.isEnabled(context)) {
+                                                pairingPrefs.edit().putBoolean("auto_start_pending", false).apply()
+                                                PairingCodeAccessibilityService.setCaptureActive(context, true)
+                                            } else {
+                                                pairingPrefs.edit().putBoolean("auto_start_pending", true).apply()
+                                                PairingCodeAccessibilityService.setCaptureActive(context, false)
+                                                isConnecting = false
+                                                status = context.getString(R.string.activation_accessibility_required)
+                                                runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                                                return@Button
+                                            }
+                                        }
                                         if (Build.VERSION.SDK_INT >= 37 &&
                                             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
                                         ) {
@@ -320,6 +364,8 @@ fun ActivationScreen(onBack: () -> Unit) {
                         OutlinedButton(
                             onClick = {
                                 isConnecting = false
+                                PairingCodeAccessibilityService.setCaptureActive(context, false)
+                                pairingPrefs.edit().putBoolean("auto_start_pending", false).apply()
                                 context.startService(AdbPairingService.disconnectIntent(context))
                                 status = context.getString(R.string.activation_not_activated)
                             },
@@ -351,20 +397,21 @@ fun ActivationScreen(onBack: () -> Unit) {
                     }
                     if (methodsExpanded) {
                         if (wirelessAvailable) {
-                            MethodRow(ActivationMethod.WIRELESS, selected) { selected = it }
+                            MethodRow(ActivationMethod.WIRELESS, selected) { selectMethod(it) }
+                            MethodRow(ActivationMethod.WIRELESS_AUTO, selected) { selectMethod(it) }
                         }
-                        MethodRow(ActivationMethod.TERMINAL, selected) { selected = it }
+                        MethodRow(ActivationMethod.TERMINAL, selected) { selectMethod(it) }
                         Text(stringResource(R.string.activation_pc), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp))
-                        MethodRow(ActivationMethod.PC_CODE, selected) { selected = it }
-                        MethodRow(ActivationMethod.PC_TOOL, selected) { selected = it }
-                        MethodRow(ActivationMethod.ROOT, selected) { selected = it }
+                        MethodRow(ActivationMethod.PC_CODE, selected) { selectMethod(it) }
+                        MethodRow(ActivationMethod.PC_TOOL, selected) { selectMethod(it) }
+                        MethodRow(ActivationMethod.ROOT, selected) { selectMethod(it) }
                     }
                 }
             }
 
-            if (selected == ActivationMethod.WIRELESS) {
+            if (selected == ActivationMethod.WIRELESS || selected == ActivationMethod.WIRELESS_AUTO) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -378,6 +425,11 @@ fun ActivationScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
+                        if (selected == ActivationMethod.WIRELESS_AUTO) {
+                            Text(stringResource(R.string.activation_wireless_auto_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
                         if (pairingState == "found") {
                             Text(
                                 stringResource(R.string.pairing_notification_fallback_hint),
@@ -475,7 +527,9 @@ private fun openDeveloperOptions(context: android.content.Context) {
 }
 
 private fun openSelectedDebugSettings(context: android.content.Context, method: ActivationMethod) {
-    if (method == ActivationMethod.WIRELESS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    if ((method == ActivationMethod.WIRELESS || method == ActivationMethod.WIRELESS_AUTO) &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    ) {
         val wirelessIntent = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
         val openedWireless = runCatching {
             if (wirelessIntent.resolveActivity(context.packageManager) != null) {

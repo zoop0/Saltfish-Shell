@@ -354,7 +354,10 @@ class AdbPairingService : Service() {
     private fun finishWithMessage(message: String, success: Boolean = false) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", if (success) "connected" else "failed")
-            .putString("result", message).apply()
+            .putString("result", message)
+            .putBoolean("auto_capture_active", false)
+            .putBoolean("auto_start_pending", false)
+            .apply()
         if (success) {
             startAsForeground(
                 Notification.Builder(this, CHANNEL)
