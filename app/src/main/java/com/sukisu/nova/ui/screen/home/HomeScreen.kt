@@ -100,13 +100,23 @@ fun HomePager(
         }
     }
     val homeViewModel = viewModel<HomeViewModel>()
+    var shellSessionConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage && !wasCurrentPage) homeViewModel.refresh()
         wasCurrentPage = isCurrentPage
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        shellSessionConnected = AdbSessionManager.isConnected()
         homeViewModel.onResume(isCurrentPage)
+    }
+    LaunchedEffect(isCurrentPage) {
+        if (isCurrentPage) {
+            while (true) {
+                shellSessionConnected = AdbSessionManager.isConnected()
+                delay(1_000)
+            }
+        }
     }
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
@@ -267,7 +277,7 @@ fun HomePager(
                     Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        stringResource(if (activationValid) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
+                        stringResource(if (shellSessionConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
@@ -335,7 +345,12 @@ fun ShellPermissionsPager(
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
 
     LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) shellConnected = AdbSessionManager.isConnected()
+        if (isCurrentPage) {
+            while (true) {
+                shellConnected = AdbSessionManager.isConnected()
+                delay(1_000)
+            }
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         shellConnected = AdbSessionManager.isConnected()
