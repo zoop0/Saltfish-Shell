@@ -50,7 +50,7 @@
     <aside>
       <section class="panel">
         <h2>项目列表</h2>
-        <button class="project active" type="button"><strong>Saltfish Shell</strong><br><span class="muted small">zoop0/Saltfish-Shell · Android</span></button>
+        <button id="projectButton" class="project active" type="button"><strong>Saltfish Shell</strong><br><span class="muted small">zoop0/Saltfish-Shell · Android</span></button>
       </section>
       <section class="panel">
         <h2>正式更新通道</h2>
@@ -295,7 +295,7 @@
     } catch(e) { message(e.message,true); }
   }
 
-  $("connect").onclick = connect;
+  $("projectButton").onclick = () => $("versions").scrollIntoView({behavior:"smooth",block:"start"});\n  $("connect").onclick = connect;
   $("disconnect").onclick = disconnect;
   $("upload").onclick = uploadCandidate;
   $("refresh").onclick = refresh;
