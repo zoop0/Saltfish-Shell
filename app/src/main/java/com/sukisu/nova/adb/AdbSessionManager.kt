@@ -26,6 +26,16 @@ object AdbSessionManager {
         String(output.toByteArray(), Charsets.UTF_8)
     }
 
+    fun executeStreaming(command: String, onOutput: (String) -> Unit): String = synchronized(lock) {
+        val active = checkNotNull(client) { "ADB shell is not connected" }
+        val output = ByteArrayOutputStream()
+        active.shellCommand(command) { bytes ->
+            output.write(bytes)
+            onOutput(String(output.toByteArray(), Charsets.UTF_8))
+        }
+        String(output.toByteArray(), Charsets.UTF_8)
+    }
+
     fun close() {
         synchronized(lock) {
             client?.close()
