@@ -5,4 +5,5 @@ data class LatestVersionInfo(
     val downloadUrl: String = "",
     val changelog: String = "",
     val sha256: String = "",
+    val versionName: String = "",
 )
