@@ -269,11 +269,11 @@ fun AboutScreenMaterial(
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("NH", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
+                                    Text("NN", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("NH科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("NN科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(stringResource(R.string.about_support), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
