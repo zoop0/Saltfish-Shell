@@ -61,13 +61,14 @@ fun BypassChargingScreen(onBack: () -> Unit) {
         val result = runCatching {
             val paths = BYPASS_NODES.joinToString(" ") { "'$it'" }
             val output = ShellCommandExecutor.execute(
-                "for p in $paths; do if [ -f \"\$p\" ]; then v=\$(cat \"\$p\" 2>/dev/null); printf '%s|%s\\n' \"\$p\" \"\$v\"; break; fi; done",
+                "for p in $paths; do if [ -f \"\$p\" ]; then v=\$(cat \"\$p\" 2>/dev/null); printf '%s|%s\\n' \"\$p\" \"\$v\"; fi; done",
                 requireRoot = true,
             )
-            output.lineSequence().firstOrNull { it.contains('|') }?.let {
-                val parts = it.split('|', limit = 2)
+            output.lineSequence().mapNotNull { line ->
+                if (!line.contains('|')) return@mapNotNull null
+                val parts = line.split('|', limit = 2)
                 BypassNode(parts[0].trim(), parts.getOrElse(1) { "" }.trim())
-            }
+            }.firstOrNull { it.isBooleanControl }
         }
         node = result.getOrNull()
         error = result.exceptionOrNull()?.message
@@ -82,7 +83,8 @@ fun BypassChargingScreen(onBack: () -> Unit) {
             busy = true
             val old = current.value.trim()
             val value = when {
-                old.equals("y", true) || old.equals("n", true) || old.equals("yes", true) || old.equals("no", true) -> if (enabled) "Y" else "N"
+                old.equals("y", true) || old.equals("n", true) -> if (enabled) "Y" else "N"
+                old.equals("yes", true) || old.equals("no", true) -> if (enabled) "yes" else "no"
                 old.equals("true", true) || old.equals("false", true) -> enabled.toString()
                 old.equals("on", true) || old.equals("off", true) -> if (enabled) "on" else "off"
                 old.equals("enabled", true) || old.equals("disabled", true) -> if (enabled) "enabled" else "disabled"
