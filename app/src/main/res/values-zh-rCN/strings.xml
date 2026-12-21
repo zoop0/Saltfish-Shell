@@ -2049,7 +2049,7 @@
     <string name="live_fps_foreground">前台应用：%1$s</string>
     <string name="live_fps_shell_required">请先激活 Saltfish Shell 的 ADB Shell。帧率监测不会静默回退到 Root。</string>
     <string name="game_performance_title">游戏高性能</string>
-    <string name="game_performance_desc">选择设备支持的屏幕刷新率，并在系统支持时启用固定性能模式。</string>
+    <string name="game_performance_desc">选择此屏幕支持的刷新率。如还需要 Android 固定性能模式，请单独使用“性能提升”。</string>
     <string name="game_performance_supported">设备支持的屏幕刷新率：%1$s</string>
     <string name="game_performance_rate">%1$d Hz</string>
     <string name="game_performance_warning">并非所有手机或游戏都支持 90/120/144 FPS。此功能会修改屏幕刷新率偏好，并尝试启用固定性能模式，但不能强制游戏达到对应 FPS。游戏结束后可恢复原设置。</string>
