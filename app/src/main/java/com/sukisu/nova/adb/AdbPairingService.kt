@@ -148,7 +148,9 @@ class AdbPairingService : Service() {
                         .putBoolean("activated", false).remove("backend").remove("shell_uid")
                         .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("state", "searching").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
+                        .putString("state", "searching").putString("result", "")
+                        .putBoolean("auto_capture_submitted", false)
+                        .remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
                     // Wake the island for the active pairing session even when the
                     // user has not enabled permanent display.
@@ -180,11 +182,24 @@ class AdbPairingService : Service() {
                 }
             }
             ACTION_REPLY -> {
+                // The notification RemoteInput and accessibility auto-capture can
+                // race. Accept exactly one code for each discovered pairing endpoint.
+                val pairingState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                if (pairingState !in setOf("searching", "found")) {
+                    Log.i("SaltfishAdbPairing", "Ignoring duplicate or stale pairing-code submission")
+                    return START_NOT_STICKY
+                }
                 val code = (intent.getStringExtra(EXTRA_CODE)
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString()).orEmpty().trim()
                 val host = intent.getStringExtra(EXTRA_HOST).orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, -1)
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "working").apply()
+                mdns?.stop()
+                mdns = null
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("state", "working")
+                    .putString("found_host", host)
+                    .putInt("found_port", port)
+                    .apply()
                 val notification = workingNotification()
                 startAsForeground(notification)
                 if (!code.matches(Regex("\\d{6}")) || host.isBlank() || port <= 0) {

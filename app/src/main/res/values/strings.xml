@@ -1913,8 +1913,10 @@
     <string name="pairing_searching_title">Searching for wireless debugging pairing service</string>
     <string name="pairing_searching_text">Keep Wireless debugging enabled and choose Pair device with pairing code; Saltfish Shell will automatically discover the pairing service.</string>
     <string name="pairing_service_found_title">Pairing service found</string>
-    <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code shown by Android in the Dynamic Island or the input field in this notification.</string>
+    <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code in Saltfish Shell, the Dynamic Island, or this notification.</string>
     <string name="pairing_input_hint">Pairing code</string>
+    <string name="pairing_port_label">Pairing port</string>
+    <string name="pairing_manual_dialog_hint">Enter the six-digit code shown by Android. The pairing port is discovered automatically and can be edited if needed.</string>
     <string name="pairing_enter_code">Enter pairing code</string>
     <string name="pairing_submit_code">Submit pairing code</string>
     <string name="pairing_working_title">Pairing with Android</string>
@@ -1989,6 +1991,8 @@
     <string name="terminal_input_hint">Enter a shell command</string>
     <string name="terminal_run">Run command</string>
     <string name="terminal_clear">Clear output</string>
+    <string name="terminal_stop">Stop command</string>
+    <string name="terminal_stopped">Command stopped by user</string>
     <string name="terminal_warning">Commands in this terminal run only through the active ADB Shell (UID 2000). Root access is not used here.</string>
     <string name="terminal_backend_missing">No active ADB Shell. Activate Shell before running commands.</string>
     <string name="terminal_no_backend">No active ADB Shell or Root authorization. Activate Shell or grant Root access first.</string>

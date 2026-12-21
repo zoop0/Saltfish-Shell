@@ -1908,8 +1908,10 @@
     <string name="pairing_searching_title">正在搜尋無線偵錯配對服務</string>
     <string name="pairing_searching_text">請保持無線偵錯開啟，並在系統頁面選擇「使用配對碼配對裝置」；Saltfish Shell 會自動偵測配對服務。</string>
     <string name="pairing_service_found_title">已找到配對服務</string>
-    <string name="pairing_service_found_text">已找到配對服務。請在流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
+    <string name="pairing_service_found_text">已找到配對服務。請在 Saltfish Shell、流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
     <string name="pairing_input_hint">配對碼</string>
+    <string name="pairing_port_label">配對連接埠</string>
+    <string name="pairing_manual_dialog_hint">請輸入 Android 系統顯示的六位配對碼。配對連接埠會自動探索，也可以手動修改。</string>
     <string name="pairing_enter_code">輸入配對碼</string>
     <string name="pairing_submit_code">提交配對碼</string>
     <string name="pairing_working_title">正在與 Android 配對</string>
@@ -1984,6 +1986,8 @@
     <string name="terminal_input_hint">輸入 Shell 指令</string>
     <string name="terminal_run">執行指令</string>
     <string name="terminal_clear">清除輸出</string>
+    <string name="terminal_stop">停止指令</string>
+    <string name="terminal_stopped">已由使用者停止指令</string>
     <string name="terminal_warning">此終端僅透過已連線的 ADB Shell（UID 2000）執行命令，不會呼叫 Root 權限。</string>
     <string name="terminal_backend_missing">目前沒有可用的 ADB Shell，請先完成 Shell 啟用。</string>
     <string name="terminal_no_backend">目前沒有可用的 ADB Shell 或 Root 授權，請先啟用 Shell 或授予 Root 權限。</string>

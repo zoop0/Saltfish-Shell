@@ -58,6 +58,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var command by rememberSaveable { mutableStateOf("") }
     var output by rememberSaveable { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
+    var stopRequested by remember { mutableStateOf(false) }
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
@@ -121,25 +122,42 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             return
         }
         scope.launch {
+            stopRequested = false
             running = true
             val header = "$ $input\n"
             output = header
-            val updates = Channel<String>(Channel.CONFLATED)
+            val updates = Channel<String>(Channel.BUFFERED)
+            val liveOutput = StringBuilder()
             val collector = launch {
-                for (snapshot in updates) output = header + snapshot
+                for (chunk in updates) {
+                    liveOutput.append(chunk)
+                    output = header + liveOutput.toString()
+                }
             }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    AdbSessionManager.executeStreaming(input) { snapshot -> updates.trySend(snapshot) }
+                    AdbSessionManager.executeStreaming(input) { chunk -> updates.trySend(chunk) }
                 }
             }
-            result.getOrNull()?.let { updates.trySend(it) }
             updates.close()
             collector.join()
-            output = header + if (result.isSuccess) {
-                result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
+            output = if (stopRequested) {
+                buildString {
+                    append(header)
+                    append(liveOutput)
+                    if (liveOutput.isNotEmpty()) append("\n")
+                    append(context.getString(R.string.terminal_stopped))
+                }
             } else {
-                context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty())
+                header + if (result.isSuccess) {
+                    result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
+                } else {
+                    buildString {
+                        append(liveOutput)
+                        if (liveOutput.isNotEmpty()) append("\n")
+                        append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
+                    }
+                }
             }
             shellConnected = AdbSessionManager.isConnected()
             running = false
@@ -227,8 +245,27 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     enabled = !running && commandEntryAllowed,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { if (command.isBlank()) output = context.getString(R.string.terminal_empty) else { pendingCommand = command.trim(); confirmVisible = true } }, enabled = !running && commandEntryAllowed, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.terminal_run))
+                    if (running) {
+                        OutlinedButton(
+                            onClick = {
+                                stopRequested = true
+                                AdbSessionManager.close()
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.terminal_stop))
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (command.isBlank()) output = context.getString(R.string.terminal_empty)
+                                else { pendingCommand = command.trim(); confirmVisible = true }
+                            },
+                            enabled = commandEntryAllowed,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(stringResource(R.string.terminal_run))
+                        }
                     }
                     OutlinedButton(onClick = { output = "" }, enabled = !running, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.terminal_clear))

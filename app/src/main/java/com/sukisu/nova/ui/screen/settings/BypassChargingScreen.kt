@@ -62,7 +62,6 @@ fun BypassChargingScreen(onBack: () -> Unit) {
             val paths = BYPASS_NODES.joinToString(" ") { "'$it'" }
             val output = ShellCommandExecutor.execute(
                 "for p in $paths; do if [ -f \"\$p\" ]; then v=\$(cat \"\$p\" 2>/dev/null); printf '%s|%s\\n' \"\$p\" \"\$v\"; fi; done",
-                requireRoot = true,
             )
             output.lineSequence().mapNotNull { line ->
                 if (!line.contains('|')) return@mapNotNull null
@@ -94,7 +93,6 @@ fun BypassChargingScreen(onBack: () -> Unit) {
                 val path = current.path
                 val readback = ShellCommandExecutor.execute(
                     "printf '%s' '$value' > '$path' && cat '$path'",
-                    requireRoot = true,
                 ).trim()
                 check(readback.equals(value, true)) { "Kernel did not accept the bypass value (read back: $readback)" }
             }

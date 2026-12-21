@@ -52,7 +52,6 @@ fun ChargingLimitScreen(onBack: () -> Unit) {
         val result = runCatching {
             ShellCommandExecutor.execute(
                 "if [ -f '$CHARGE_LIMIT_NODE' ]; then cat '$CHARGE_LIMIT_NODE'; else echo unsupported; fi",
-                requireRoot = true,
             ).trim()
         }
         val value = result.getOrNull()
@@ -70,7 +69,6 @@ fun ChargingLimitScreen(onBack: () -> Unit) {
             val result = runCatching {
                 val readback = ShellCommandExecutor.execute(
                     "printf '%s' '$value' > '$CHARGE_LIMIT_NODE' && cat '$CHARGE_LIMIT_NODE'",
-                    requireRoot = true,
                 ).trim().toIntOrNull()
                 check(readback == value) { "Charge limit verification failed: $readback" }
             }
