@@ -2090,4 +2090,10 @@
     <string name="terminal_stderr_prefix">[stderr] </string>
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
+    <string name="home_shell_verifying">Verifying Shell session…</string>
+    <string name="home_shell_session_active">Shell session is active</string>
+    <string name="home_shell_verify_failed">Shell session verification failed</string>
+    <string name="home_shell_uid">Verified Shell UID: %1$d</string>
+    <string name="home_shell_disconnect">Disconnect Shell</string>
+    <string name="home_shell_refresh_status">Refresh status</string>
 </resources>
