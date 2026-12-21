@@ -1,9 +1,7 @@
 package com.sukisu.nova.ui.screen.settings
 
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
@@ -11,7 +9,6 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Notifications
-import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,15 +118,6 @@ fun SettingPagerMiuix(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    var bootEnabled by remember { mutableStateOf(false) }
-    var bootLoading by remember { mutableStateOf(true) }
-    var suDowngradeEnabled by remember {
-        mutableStateOf(context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false))
-    }
-    LaunchedEffect(Unit) {
-        bootEnabled = RootStartupManager.isEnabled(context)
-        bootLoading = false
-    }
     val anchorRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
     fun requester(anchor: String): BringIntoViewRequester =
         anchorRequesters.getOrPut(anchor) { BringIntoViewRequester() }
@@ -310,44 +298,6 @@ fun SettingPagerMiuix(
                         modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                         colors = backgroundAwareCardColors(),
                     ) {
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_root_autostart),
-                            summary = stringResource(R.string.settings_root_autostart_desc),
-                            checked = bootEnabled,
-                            enabled = !bootLoading,
-                            onCheckedChange = { checked ->
-                                scope.launch {
-                                    bootLoading = true
-                                    val result = runCatching {
-                                        RootStartupManager.setEnabled(checked, context.packageName, context)
-                                    }
-                                    if (result.isSuccess) {
-                                        bootEnabled = checked
-                                        Toast.makeText(context, context.getString(
-                                            if (checked) R.string.settings_root_autostart_enabled else R.string.settings_root_autostart_disabled,
-                                        ), Toast.LENGTH_LONG).show()
-                                    } else {
-                                        Toast.makeText(context, context.getString(
-                                            R.string.settings_root_autostart_failed, result.exceptionOrNull()?.message.orEmpty(),
-                                        ), Toast.LENGTH_LONG).show()
-                                    }
-                                    bootLoading = false
-                                }
-                            },
-                        )
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_su_downgrade),
-                            summary = stringResource(R.string.settings_su_downgrade_desc),
-                            checked = suDowngradeEnabled,
-                            onCheckedChange = { checked ->
-                                context.getSharedPreferences("saltfish_security", 0).edit()
-                                    .putBoolean("auto_downgrade_su", checked).apply()
-                                suDowngradeEnabled = checked
-                                Toast.makeText(context, context.getString(
-                                    if (checked) R.string.settings_su_downgrade_enabled else R.string.settings_su_downgrade_disabled,
-                                ), Toast.LENGTH_LONG).show()
-                            },
-                        )
                         ArrowPreference(
                             title = stringResource(R.string.settings_terminal),
                             summary = stringResource(R.string.settings_terminal_desc),
