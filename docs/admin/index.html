@@ -24,6 +24,7 @@
     .badge{font-size:12px;border-radius:999px;padding:3px 9px;background:var(--bg);border:1px solid var(--line)}.badge.good{color:var(--good)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--bad)}
     .release{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:10px}.release pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 system-ui,sans-serif;color:var(--muted);max-height:120px;overflow:auto}
     .asset{font-size:13px;padding:7px 0;border-top:1px dashed var(--line)}.notice{padding:12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--panel));color:var(--ink);font-size:13px}
+    .force-option{display:inline-flex;align-items:center;gap:8px;margin:8px 0;color:var(--warn);font-size:13px;font-weight:650}.force-option input{width:auto;margin:0;accent-color:var(--bad)}
     #message{position:sticky;top:10px;z-index:5;margin-bottom:12px}.hidden{display:none!important}
     @media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}header{padding:18px}.wrap{margin:14px auto}}
   </style>
@@ -166,7 +167,10 @@
       el.innerHTML = '<span class="badge warn">暂停 / 未发布</span><p class="muted small">正式更新清单当前没有可推送版本。</p>';
       return;
     }
-    el.innerHTML = `<span class="badge good">正式版</span><strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
+    const updatePolicy = manifest.forceUpdate
+      ? '<span class="badge bad">强制更新 · 不可跳过</span>'
+      : '<span class="badge good">普通更新 · 可跳过</span>';
+    el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
   }
   function runForTag(tag) {
     return validationRuns.find(r => (r.display_title || r.name || "").includes(tag));
@@ -182,13 +186,19 @@
       const validated = run && run.status === "completed" && run.conclusion === "success";
       const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "验证通过" : "验证未通过";
       const assets = (r.assets || []).map(a => `<div class="asset between"><span>${esc(a.name)} · ${bytes(a.size)}</span><span><a href="${esc(a.browser_download_url)}" target="_blank" rel="noopener">下载</a> ${token ? `<button class="danger" data-delete-asset="${a.id}">删除文件</button>` : ""}</span></div>`).join("");
-      const actions = token ? `<div class="row" style="margin-top:12px"><button class="secondary" data-edit="${r.id}">编辑公告</button>${r.draft ? `<button class="secondary" data-validate="${esc(r.tag_name)}">重新验证</button>` : ""}${r.draft && validated ? `<button data-publish="${esc(r.tag_name)}" data-run="${run.id}">推送正式版</button>` : ""}</div>` : "";
+      const forceControl = r.draft && validated
+        ? `<label class="force-option"><input type="checkbox" data-force-update="${esc(r.tag_name)}">强制更新（用户不能跳过）</label>`
+        : "";
+      const actions = token ? `<div class="row" style="margin-top:12px"><button class="secondary" data-edit="${r.id}">编辑公告</button>${r.draft ? `<button class="secondary" data-validate="${esc(r.tag_name)}">重新验证</button>` : ""}${forceControl}${r.draft && validated ? `<button data-publish="${esc(r.tag_name)}" data-run="${run.id}">推送正式版</button>` : ""}</div>` : "";
       return `<article class="release"><div class="between"><div><h3>${esc(r.name || r.tag_name)}</h3><div class="muted small">${esc(r.tag_name)} · ${esc(date(r.published_at || r.created_at))}</div></div><span class="badge ${state[1]}">${state[0]}</span></div><p class="small muted">验证状态：${esc(validationText)}</p><pre>${esc(r.body || "暂无公告")}</pre>${assets || '<div class="muted small">暂无 APK 文件</div>'}${actions}</article>`;
     }).join("");
     $("releaseList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRelease(Number(b.dataset.edit)));
     $("releaseList").querySelectorAll("[data-delete-asset]").forEach(b => b.onclick = () => deleteAsset(Number(b.dataset.deleteAsset)));
     $("releaseList").querySelectorAll("[data-validate]").forEach(b => b.onclick = () => validateRelease(b.dataset.validate));
-    $("releaseList").querySelectorAll("[data-publish]").forEach(b => b.onclick = () => publishRelease(b.dataset.publish, Number(b.dataset.run)));
+    $("releaseList").querySelectorAll("[data-publish]").forEach(b => b.onclick = () => {
+      const forceUpdate = b.closest(".release")?.querySelector("[data-force-update]")?.checked === true;
+      publishRelease(b.dataset.publish, Number(b.dataset.run), forceUpdate);
+    });
   }
   async function connect() {
     token = $("token").value.trim();
@@ -279,13 +289,14 @@
       setTimeout(refresh,3000);
     } catch(e) { message(e.message,true); }
   }
-  async function publishRelease(tag, runId) {
-    if(!confirm("确认将验证通过的候选版本推送为正式版？普通用户将收到此版本更新。")) return;
+  async function publishRelease(tag, runId, forceUpdate) {
+    const policy = forceUpdate ? "强制更新（用户不能跳过）" : "普通更新（用户可以暂时跳过）";
+    if(!confirm("确认推送为正式版？\n\n更新策略：" + policy + "\n\n普通用户将收到此版本更新。")) return;
     try {
       await api("/actions/workflows/promote-app-release.yml/dispatches",{method:"POST",body:{
-        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),confirm_publish:"true"}
+        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),force_update:forceUpdate ? "true" : "false",confirm_publish:"true"}
       }});
-      message("正式推送流程已启动。完成后正式更新清单会自动更新。");
+      message("正式推送流程已启动，更新策略：" + policy + "。");
       setTimeout(refresh,5000);
     } catch(e) { message(e.message,true); }
   }
