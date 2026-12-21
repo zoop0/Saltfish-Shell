@@ -82,12 +82,16 @@ fun AppUpdateGate(enabled: Boolean) {
                     val raw = response.body.string()
                     AppUpdateManifestParser.parse(raw, BuildConfig.APPLICATION_ID)
                 }
-            }.getOrNull()
+            }
         }
-        update = result?.takeIf {
-            it.versionCode > BuildConfig.VERSION_CODE.toLong() &&
-                (it.forceUpdate || settings.checkUpdate) &&
-                (it.forceUpdate || it.versionCode != skippedVersionCode)
+        // A temporary network failure must not dismiss a forced-update gate
+        // that was already shown. A successfully fetched disabled/invalid manifest may clear it.
+        if (result.isSuccess) {
+            update = result.getOrNull()?.takeIf {
+                it.versionCode > BuildConfig.VERSION_CODE.toLong() &&
+                    (it.forceUpdate || settings.checkUpdate) &&
+                    (it.forceUpdate || it.versionCode != skippedVersionCode)
+            }
         }
         hasCompletedInitialCheck = true
     }
