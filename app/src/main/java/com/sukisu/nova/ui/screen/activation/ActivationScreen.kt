@@ -224,6 +224,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (notificationPermissionMissing) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
