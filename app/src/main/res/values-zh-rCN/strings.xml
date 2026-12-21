@@ -1929,7 +1929,7 @@
     <string name="pairing_search_timeout">未发现配对服务。请保持无线调试开启后重试。</string>
     <string name="pairing_island_ready">Saltfish Shell · 就绪</string>
     <string name="pairing_discovery_failed">无线调试服务发现失败。请确认已开启无线调试后重试。</string>
-    <string name="island_permission_overlay">悬浮窗权限</string>
+    <string name="island_permission_overlay">悬浮窗 / 显示在其他应用上方（同一权限）</string>
     <string name="pairing_local_network_required">需要本地网络访问权限才能发现 ADB 配对服务。</string>
     <string name="island_permission_local_network">本地网络访问权限</string>
     <string name="donation_entry_title">支持项目开发</string>
@@ -2058,4 +2058,9 @@
     <string name="game_performance_restore">恢复之前的设置</string>
     <string name="game_performance_applied">已请求应用 %1$d Hz 刷新率</string>
     <string name="game_performance_restored">已恢复之前的刷新率设置</string>
+    <string name="island_permission_granted">已授权</string>
+    <string name="island_permission_accessibility_title">免手动配对无障碍授权</string>
+    <string name="island_permission_accessibility_desc">仅在你主动启动免手动激活时读取 Android 设置中的配对码页面，不读取其他应用内容。</string>
+    <string name="island_permission_background_title">后台持续运行授权</string>
+    <string name="island_permission_background_desc">可将应用加入电池优化白名单，帮助流动岛持续运行；此项可选，仍受系统后台限制。</string>
 </resources>

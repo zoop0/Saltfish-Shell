@@ -1935,7 +1935,7 @@
     <string name="pairing_search_timeout">No pairing service was found. Keep Wireless debugging enabled and retry.</string>
     <string name="pairing_island_ready">Saltfish Shell · Ready</string>
     <string name="pairing_discovery_failed">Wireless debugging discovery failed. Check that Wireless debugging is enabled and retry.</string>
-    <string name="island_permission_overlay">Display over other apps permission</string>
+    <string name="island_permission_overlay">Display over other apps (overlay permission)</string>
     <string name="pairing_local_network_required">Local network access permission is required to discover the ADB pairing service.</string>
     <string name="island_permission_local_network">Local network access permission</string>
     <string name="donation_entry_title">Support development</string>
@@ -2064,4 +2064,9 @@
     <string name="game_performance_restore">Restore previous settings</string>
     <string name="game_performance_applied">Requested %1$d Hz refresh rate applied</string>
     <string name="game_performance_restored">Previous refresh-rate preferences restored</string>
+    <string name="island_permission_granted">Granted</string>
+    <string name="island_permission_accessibility_title">Accessibility for hands-free pairing</string>
+    <string name="island_permission_accessibility_desc">Only reads the visible Android Settings pairing-code page when you start hands-free activation; it does not inspect other apps.</string>
+    <string name="island_permission_background_title">Allow background operation</string>
+    <string name="island_permission_background_desc">Excluding battery optimization can help keep the persistent island alive. This is optional and Android may still limit background work.</string>
 </resources>
