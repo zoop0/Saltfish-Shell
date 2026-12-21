@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.DynamicIslandOverlayService
+import com.sukisu.nova.adb.PairingCodeAccessibilityService
 
 private const val ISLAND_PREFS = "saltfish_dynamic_island"
 
@@ -79,6 +81,11 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
         mutableStateOf(Build.VERSION.SDK_INT < 37 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED)
     }
+    var accessibilityGranted by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
+    var batteryOptimizationIgnored by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true)
+    }
     val localNetworkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
@@ -91,6 +98,9 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
         overlayGranted = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
         localNetworkGranted = Build.VERSION.SDK_INT < 37 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+        accessibilityGranted = PairingCodeAccessibilityService.isEnabled(context)
+        batteryOptimizationIgnored = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
         if (enabled && overlayGranted) {
             runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
         }
@@ -189,6 +199,28 @@ fun DynamicIslandSettingsScreen(onBack: () -> Unit) {
                 )
             }
 
+            PermissionGrantRow(
+                title = stringResource(R.string.island_permission_accessibility_title),
+                description = stringResource(R.string.island_permission_accessibility_desc),
+                action = stringResource(R.string.island_permission_go),
+                granted = accessibilityGranted,
+                onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                },
+            )
+
+            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PermissionGrantRow(
+                    title = stringResource(R.string.island_permission_background_title),
+                    description = stringResource(R.string.island_permission_background_desc),
+                    action = stringResource(R.string.island_permission_go),
+                    granted = batteryOptimizationIgnored,
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    },
+                )
+            }
+
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -264,7 +296,13 @@ private fun IslandCapsule(length: Float, size: Float, persistent: Boolean) {
 }
 
 @Composable
-private fun PermissionGrantRow(title: String, action: String, onClick: () -> Unit) {
+private fun PermissionGrantRow(
+    title: String,
+    action: String,
+    description: String? = null,
+    granted: Boolean = false,
+    onClick: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -275,8 +313,15 @@ private fun PermissionGrantRow(title: String, action: String, onClick: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Button(onClick = onClick) { Text(action) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
+            Button(onClick = onClick, enabled = !granted) {
+                Text(stringResource(if (granted) R.string.island_permission_granted else R.string.island_permission_go))
+            }
         }
     }
 }
