@@ -2050,7 +2050,7 @@
     <string name="live_fps_foreground">前景應用程式：%1$s</string>
     <string name="live_fps_shell_required">請先啟用 Saltfish Shell 的 ADB Shell。影格率監測不會靜默回退到 Root。</string>
     <string name="game_performance_title">遊戲高效能</string>
-    <string name="game_performance_desc">選擇裝置支援的螢幕更新率，並在系統支援時啟用固定效能模式。</string>
+    <string name="game_performance_desc">選擇此螢幕支援的更新率。如還需要 Android 固定效能模式，請另外使用「效能提升」。</string>
     <string name="game_performance_supported">裝置支援的螢幕更新率：%1$s</string>
     <string name="game_performance_rate">%1$d Hz</string>
     <string name="game_performance_warning">並非所有手機或遊戲都支援 90/120/144 FPS。此功能會修改螢幕更新率偏好，並嘗試啟用固定效能模式，但不能強制遊戲達到對應 FPS。遊戲結束後可恢復原設定。</string>
