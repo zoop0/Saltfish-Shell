@@ -1989,6 +1989,8 @@
     <string name="terminal_input_hint">Enter a shell command</string>
     <string name="terminal_run">Run command</string>
     <string name="terminal_clear">Clear output</string>
+    <string name="terminal_stop">Stop command</string>
+    <string name="terminal_stopped">Command stopped by user</string>
     <string name="terminal_warning">Commands in this terminal run only through the active ADB Shell (UID 2000). Root access is not used here.</string>
     <string name="terminal_backend_missing">No active ADB Shell. Activate Shell before running commands.</string>
     <string name="terminal_no_backend">No active ADB Shell or Root authorization. Activate Shell or grant Root access first.</string>
