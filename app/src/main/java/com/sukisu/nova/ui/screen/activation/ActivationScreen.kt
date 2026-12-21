@@ -399,7 +399,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                             MethodRow(ActivationMethod.WIRELESS, selected) { selectMethod(it) }
                             MethodRow(ActivationMethod.WIRELESS_AUTO, selected) { selectMethod(it) }
                         }
-                        MethodRow(ActivationMethod.TERMINAL, selected) { selectMethod(it) }
+                        if (!wirelessAvailable) {
+                            MethodRow(ActivationMethod.TERMINAL, selected) { selectMethod(it) }
+                        }
                         Text(stringResource(R.string.activation_pc), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp))
