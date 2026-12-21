@@ -20,6 +20,19 @@
 
 Token 只在当前浏览器页面内存中使用，不写入 localStorage、Cookie 或仓库。刷新页面后需要重新粘贴。不要在公共设备上使用管理员 Token。
 
+如果项目还没有正式签名密钥，需要先在自己的安全设备上生成一次，并妥善离线备份。**不要每次发布都重新生成密钥**，否则旧版本无法验证新版本签名。
+
+```bash
+keytool -genkeypair -v -keystore saltfish-release.jks -alias saltfish \
+  -keyalg RSA -keysize 4096 -validity 10000
+keytool -list -v -keystore saltfish-release.jks -alias saltfish
+base64 -w0 saltfish-release.jks
+```
+
+将最后一条命令输出作为 `ANDROID_KEYSTORE_BASE64`，证书详情中的 SHA-256 指纹作为 `ANDROID_SIGNING_CERT_SHA256`。Windows 可用 PowerShell：
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("saltfish-release.jks"))`。
+请将 keystore 和密码另行离线备份；丢失正式密钥后，旧安装包将无法通过同一签名身份更新。
+
 ## 发布流程
 
 1. 在管理页连接 Fine-grained Token，选择 APK 并填写更新公告。
