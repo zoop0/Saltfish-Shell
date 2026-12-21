@@ -1913,7 +1913,7 @@
     <string name="pairing_searching_title">Searching for wireless debugging pairing service</string>
     <string name="pairing_searching_text">Keep Wireless debugging enabled and choose Pair device with pairing code; Saltfish Shell will automatically discover the pairing service.</string>
     <string name="pairing_service_found_title">Pairing service found</string>
-    <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code shown by Android in the Dynamic Island or the input field in this notification.</string>
+    <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code in Saltfish Shell, the Dynamic Island, or this notification.</string>
     <string name="pairing_input_hint">Pairing code</string>
     <string name="pairing_port_label">Pairing port</string>
     <string name="pairing_manual_dialog_hint">Enter the six-digit code shown by Android. The pairing port is discovered automatically and can be edited if needed.</string>
