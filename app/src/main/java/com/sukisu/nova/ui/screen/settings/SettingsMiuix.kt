@@ -349,22 +349,46 @@ fun SettingPagerMiuix(
                             },
                         )
                         ArrowPreference(
-                            title = stringResource(R.string.settings_performance),
-                            summary = stringResource(R.string.settings_performance_desc),
-                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.PerformanceBoost) },
-                        )
-                        ArrowPreference(
                             title = stringResource(R.string.settings_terminal),
                             summary = stringResource(R.string.settings_terminal_desc),
                             startAction = { Icon(Icons.Rounded.Terminal, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.Terminal) },
                         )
                         ArrowPreference(
+                            title = stringResource(R.string.settings_performance),
+                            summary = stringResource(R.string.settings_performance_desc),
+                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.PerformanceBoost) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.bypass_charging_title),
+                            summary = stringResource(R.string.bypass_charging_desc),
+                            startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.BypassCharging) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.charging_limit_title),
+                            summary = stringResource(R.string.charging_limit_desc),
+                            startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.ChargingLimit) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.live_fps_title),
+                            summary = stringResource(R.string.live_fps_desc_short),
+                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.LiveFps) },
+                        )
+                        ArrowPreference(
                             title = stringResource(R.string.settings_battery),
                             summary = stringResource(R.string.settings_battery_desc),
                             startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.BatteryMagic) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.game_performance_title),
+                            summary = stringResource(R.string.game_performance_desc),
+                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.GameHighPerformance) },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.island_title),
