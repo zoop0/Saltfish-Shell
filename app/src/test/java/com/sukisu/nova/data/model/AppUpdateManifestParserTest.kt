@@ -41,6 +41,17 @@ class AppUpdateManifestParserTest {
     }
 
     @Test
+    fun parsesForcedUpdateFlagAndKeepsItOptionalForOlderManifests() {
+        val forced = AppUpdateManifestParser.parse(manifest(forceUpdate = true), "com.sukisu.nova")
+        requireNotNull(forced)
+        assertEquals(true, forced.forceUpdate)
+
+        val optional = AppUpdateManifestParser.parse(manifest(forceUpdate = false), "com.sukisu.nova")
+        requireNotNull(optional)
+        assertEquals(false, optional.forceUpdate)
+    }
+
+    @Test
     fun rejectsCandidateOrDisabledManifest() {
         assertNull(AppUpdateManifestParser.parse(manifest(status = "disabled"), "com.sukisu.nova"))
         assertNull(AppUpdateManifestParser.parse(manifest(status = "candidate_only_not_published"), "com.sukisu.nova"))
