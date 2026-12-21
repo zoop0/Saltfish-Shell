@@ -73,6 +73,14 @@
         <p class="muted small">验证会读取 APK 包名、版本名/版本代码、签名证书、SHA-256，并从指定源码 Commit 重新构建后比对 APK 内容。签名密钥未配置或校验不通过时会拒绝正式推送。</p>
       </section>
 
+      <section class="panel" id="announcement">
+        <div class="between"><div><h2>公告测试 / 全员推送</h2><div class="muted small">发布后所有用户下次打开应用时会收到公告；用户可以跳过，同一公告只展示一次。</div></div><span id="announcementState" class="badge warn">未读取</span></div>
+        <label for="announcementTitle">公告标题</label><input id="announcementTitle" maxlength="80" placeholder="例如：Saltfish Shell 功能测试公告">
+        <label for="announcementBody">公告内容</label><textarea id="announcementBody" maxlength="3000" placeholder="填写要通知所有用户的内容…"></textarea>
+        <div class="row" style="margin-top:12px"><button id="publishAnnouncement" disabled>测试并推送给所有人</button><button id="disableAnnouncement" class="secondary" disabled>停止当前公告</button></div>
+        <p class="muted small">公告通过官方 GitHub Pages 更新清单分发，不需要常驻服务器。发布前请检查内容；停用公告不会影响已跳过用户。</p>
+      </section>
+
       <section class="panel" id="versions">
         <div class="between"><div><h2>版本历史</h2><div class="muted small">正式版本、候选版本和草稿统一从 GitHub Releases 读取。</div></div><button id="refresh" class="secondary">刷新列表</button></div>
         <div id="releaseList" class="muted">正在读取版本…</div>
@@ -89,6 +97,7 @@
   const REPO = "Saltfish-Shell";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
   const RAW_MANIFEST = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-update.json`;
+  const RAW_ANNOUNCEMENT = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-announcement.json`;
   let token = "";
   let releases = [];
   let validationRuns = [];
@@ -112,6 +121,8 @@
     $("upload").disabled = !connected;
     $("pauseUpdates").disabled = !connected;
     $("resumeUpdates").disabled = !connected;
+    $("publishAnnouncement").disabled = !connected;
+    $("disableAnnouncement").disabled = !connected;
   }
   async function api(path, options={}) {
     const headers = {"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})};
@@ -147,15 +158,17 @@
   async function refresh() {
     $("releaseList").textContent = "正在读取版本…";
     try {
-      const [raw, list] = await Promise.all([
+      const [raw, list, notice] = await Promise.all([
         fetch(RAW_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetchAllReleases()
+        fetchAllReleases(),
+        fetch(RAW_ANNOUNCEMENT + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       manifest = raw;
       releases = list;
       validationRuns = await fetchValidationRuns();
       renderManifest();
       renderReleases();
+      renderAnnouncement(notice);
     } catch(e) {
       $("releaseList").textContent = e.message;
       message("读取失败：" + e.message, true);
@@ -171,6 +184,18 @@
       ? '<span class="badge bad">强制更新 · 不可跳过</span>'
       : '<span class="badge good">普通更新 · 可跳过</span>';
     el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
+  }
+  function renderAnnouncement(notice) {
+    const state = $("announcementState");
+    if(notice && notice.status === "published" && notice.id) {
+      state.textContent = "正在向用户展示";
+      state.className = "badge good";
+      $("announcementTitle").value = notice.title || "";
+      $("announcementBody").value = notice.body || "";
+    } else {
+      state.textContent = "当前无公告";
+      state.className = "badge warn";
+    }
   }
   function runForTag(tag) {
     return validationRuns.find(r => (r.display_title || r.name || "").includes(tag));
@@ -300,6 +325,45 @@
       setTimeout(refresh,5000);
     } catch(e) { message(e.message,true); }
   }
+  function encodeBase64Utf8(value) {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for(let i=0;i<bytes.length;i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  async function publishAnnouncement(status) {
+    if(!token) return message("请先连接管理员 Token。", true);
+    const title = $("announcementTitle").value.trim();
+    const body = $("announcementBody").value.trim();
+    if(status === "published" && (!title || !body)) return message("请填写公告标题和内容。", true);
+    const actionLabel = status === "published" ? "推送公告给所有用户" : "停止当前公告";
+    if(!confirm("确认" + actionLabel + "？用户可以跳过公告。")) return;
+    try {
+      const current = await api("/contents/docs/app-announcement.json?ref=master");
+      const payload = {
+        schema: 1,
+        status,
+        id: status === "published" ? "notice-" + Date.now() : (current.content ? "notice-disabled-" + Date.now() : ""),
+        title: status === "published" ? title : "",
+        body: status === "published" ? body : "",
+        publishedAt: status === "published" ? new Date().toISOString() : null
+      };
+      const content = JSON.stringify(payload, null, 2) + "\n";
+      await api("/contents/docs/app-announcement.json", {
+        method: "PUT",
+        body: {
+          message: status === "published" ? "Publish Saltfish Shell announcement" : "Disable Saltfish Shell announcement",
+          content: encodeBase64Utf8(content),
+          sha: current.sha,
+          branch: "master"
+        }
+      });
+      message(status === "published" ? "公告已发布，所有用户下次打开应用时会收到。" : "当前公告已停止。");
+      await refresh();
+    } catch(e) {
+      message("公告发布失败：" + e.message, true);
+    }
+  }
   async function setChannel(action) {
     const label = action === "pause" ? "暂停正式更新" : "恢复正式更新";
     if(!confirm("确定" + label + "？")) return;
@@ -317,6 +381,8 @@
   $("refresh").onclick = refresh;
   $("pauseUpdates").onclick = () => setChannel("pause");
   $("resumeUpdates").onclick = () => setChannel("resume");
+  $("publishAnnouncement").onclick = () => publishAnnouncement("published");
+  $("disableAnnouncement").onclick = () => publishAnnouncement("disabled");
   window.addEventListener("pagehide", () => { token = ""; $("token").value = ""; });
   setAuth(false);
   refresh();
