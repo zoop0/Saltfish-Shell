@@ -399,7 +399,6 @@ class MainActivity : ComponentActivity() {
                             entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {
                                 MoreSettingsScreen(
                                     onBack = { navigator.pop() },
-                                    onOpenAbout = { navigator.push(Route.About) },
                                     onOpenRepository = {
                                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/zoop0/Saltfish-Shell"))) }
                                     },
