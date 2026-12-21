@@ -1861,7 +1861,7 @@
     <string name="activation_wireless_auto_hint">This option only reads the pairing-code screen in Android Settings while this activation is running. If your device hides the code from accessibility, use the regular wireless pairing input. Enabling Wireless debugging and system confirmation remain under your control.</string>
     <string name="pairing_accessibility_service_description">Only during hands-free wireless activation, read visible pairing-code text from Android Settings and submit it to Saltfish Shell. Other app content is ignored.</string>
     <string name="activation_terminal">Terminal debugging</string>
-    <string name="activation_terminal_desc">Android 10 and earlier, or when wireless debugging is unavailable</string>
+    <string name="activation_terminal_desc">Automatically checks for an authorized ADB Shell on Android 10 and earlier; if none exists, it explains the supported next steps.</string>
     <string name="activation_pc">Computer debugging</string>
     <string name="activation_pc_code">Computer debugging · command line</string>
     <string name="activation_pc_code_desc">Pair and connect by running commands on a computer</string>
