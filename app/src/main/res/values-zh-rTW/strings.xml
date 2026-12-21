@@ -1908,7 +1908,7 @@
     <string name="pairing_searching_title">正在搜尋無線偵錯配對服務</string>
     <string name="pairing_searching_text">請保持無線偵錯開啟，並在系統頁面選擇「使用配對碼配對裝置」；Saltfish Shell 會自動偵測配對服務。</string>
     <string name="pairing_service_found_title">已找到配對服務</string>
-    <string name="pairing_service_found_text">已找到配對服務。請在流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
+    <string name="pairing_service_found_text">已找到配對服務。請在 Saltfish Shell、流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
     <string name="pairing_input_hint">配對碼</string>
     <string name="pairing_port_label">配對連接埠</string>
     <string name="pairing_manual_dialog_hint">請輸入 Android 系統顯示的六位配對碼。配對連接埠會自動探索，也可以手動修改。</string>
