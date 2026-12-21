@@ -2091,4 +2091,7 @@
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
     <string name="ci_update_checksum_mismatch">APK checksum verification failed. Update cancelled.</string>
+    <string name="home_shell_permission_granted">Shell permission granted</string>
+    <string name="home_shell_permission_verified">A live ADB Shell session is connected and its identity has been verified.</string>
+    <string name="home_grant_shell_permission">Grant Shell permission</string>
 </resources>
