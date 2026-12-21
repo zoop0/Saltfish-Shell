@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.scripts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,9 +47,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.ui.util.TerminalCommandHistory
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +72,20 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+    val historyPrefs = remember(context) { context.getSharedPreferences("saltfish_terminal", 0) }
+    val commandHistory = remember(historyPrefs) {
+        mutableStateListOf<String>().apply {
+            addAll(TerminalCommandHistory.decode(historyPrefs.getString("command_history", null).orEmpty()))
+        }
+    }
+    var historyMenuExpanded by remember { mutableStateOf(false) }
+
+    fun recordCommandHistory(value: String) {
+        val updated = TerminalCommandHistory.add(commandHistory.toList(), value)
+        commandHistory.clear()
+        commandHistory.addAll(updated)
+        historyPrefs.edit().putString("command_history", TerminalCommandHistory.encode(updated)).apply()
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         shellConnected = AdbSessionManager.isConnected()
@@ -121,6 +145,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             output = context.getString(R.string.terminal_backend_missing)
             return
         }
+        recordCommandHistory(input)
         scope.launch {
             stopRequested = false
             running = true
@@ -281,6 +306,51 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     }
                     OutlinedButton(onClick = { output = "" }, enabled = !running, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.terminal_clear))
+                    }
+                    Box {
+                        IconButton(
+                            onClick = { historyMenuExpanded = true },
+                            enabled = !running,
+                        ) {
+                            Icon(Icons.Rounded.History, contentDescription = stringResource(R.string.terminal_history))
+                        }
+                        DropdownMenu(
+                            expanded = historyMenuExpanded,
+                            onDismissRequest = { historyMenuExpanded = false },
+                        ) {
+                            if (commandHistory.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.terminal_history_empty)) },
+                                    enabled = false,
+                                    onClick = {},
+                                )
+                            } else {
+                                commandHistory.forEach { entry ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                entry,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontFamily = FontFamily.Monospace,
+                                            )
+                                        },
+                                        onClick = {
+                                            command = entry
+                                            historyMenuExpanded = false
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.terminal_history_clear)) },
+                                    onClick = {
+                                        commandHistory.clear()
+                                        historyPrefs.edit().remove("command_history").apply()
+                                        historyMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
