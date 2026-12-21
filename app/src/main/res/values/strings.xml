@@ -2090,4 +2090,6 @@
     <string name="terminal_stderr_prefix">[stderr] </string>
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
+    <string name="about_join_qq">Join the QQ group</string>
+    <string name="about_qq_group_summary">Chat with the Saltfish Shell community</string>
 </resources>
