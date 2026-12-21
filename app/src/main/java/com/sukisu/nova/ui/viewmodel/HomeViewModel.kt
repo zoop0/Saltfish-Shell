@@ -23,6 +23,8 @@ import com.sukisu.nova.ui.screen.extensions.VersionSpoofRepository
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.CiManagerUpdater
+import com.sukisu.nova.data.repository.SaltfishAppUpdater
+import com.sukisu.nova.data.repository.SaltfishAppUpdateRepository
 import com.sukisu.nova.data.repository.SettingsRepository
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.data.repository.KEY_CUSTOM_HOME_TITLE
@@ -172,7 +174,11 @@ class HomeViewModel(
                     val baseState = withContext(Dispatchers.IO) { buildState() }
                     _uiState.update { current ->
                         current.copy(
-                            content = baseState.copy(ciUpdateBusy = current.content?.ciUpdateBusy ?: false),
+                            content = baseState.copy(
+                                ciUpdateBusy = current.content?.ciUpdateBusy ?: false,
+                                appUpdateBusy = current.content?.appUpdateBusy ?: false,
+                                appUpdateInfo = current.content?.appUpdateInfo,
+                            ),
                             isRefreshing = false,
                         )
                     }
@@ -183,6 +189,12 @@ class HomeViewModel(
                     if (baseState.checkCiUpdateEnabled) {
                         val ciVersionInfo = withContext(Dispatchers.IO) { checkNewCiVersion() }
                         updateContent { it.copy(ciLatestVersionInfo = ciVersionInfo) }
+                    }
+                    val appUpdateResult = withContext(Dispatchers.IO) {
+                        runCatching { SaltfishAppUpdateRepository(ksuApp).checkLatest() }
+                    }
+                    appUpdateResult.onSuccess { info ->
+                        updateContent { it.copy(appUpdateInfo = info) }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -203,6 +215,35 @@ class HomeViewModel(
     }
 
     fun installCiUpdate() = installUpdate(isCi = true)
+
+    fun installAppUpdate() {
+        val content = _uiState.value.content ?: return
+        val update = content.appUpdateInfo ?: return
+        if (content.appUpdateBusy) return
+        updateContent { it.copy(appUpdateBusy = true) }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    SaltfishAppUpdater(ksuApp).downloadAndInstall(update)
+                }
+                android.widget.Toast.makeText(
+                    ksuApp,
+                    R.string.app_update_install_submitted,
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(
+                    ksuApp,
+                    error.message ?: ksuApp.getString(R.string.app_update_download_failed),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                updateContent { it.copy(appUpdateBusy = false) }
+            }
+        }
+    }
 
     fun installReleaseUpdate() = installUpdate(isCi = false)
 
