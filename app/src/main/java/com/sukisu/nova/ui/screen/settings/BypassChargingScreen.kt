@@ -42,7 +42,9 @@ private val BYPASS_NODES = listOf(
 )
 
 private data class BypassNode(val path: String, val value: String) {
-    val enabled: Boolean get() = value.trim().lowercase() in setOf("1", "y", "yes", "true", "enabled")
+    private val normalized get() = value.trim().lowercase()
+    val isBooleanControl: Boolean get() = normalized in setOf("0", "1", "y", "n", "yes", "no", "true", "false", "enabled", "disabled", "on", "off")
+    val enabled: Boolean get() = normalized in setOf("1", "y", "yes", "true", "enabled", "on")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,8 +82,10 @@ fun BypassChargingScreen(onBack: () -> Unit) {
             busy = true
             val old = current.value.trim()
             val value = when {
-                old.equals("y", true) || old.equals("n", true) -> if (enabled) "Y" else "N"
+                old.equals("y", true) || old.equals("n", true) || old.equals("yes", true) || old.equals("no", true) -> if (enabled) "Y" else "N"
                 old.equals("true", true) || old.equals("false", true) -> enabled.toString()
+                old.equals("on", true) || old.equals("off", true) -> if (enabled) "on" else "off"
+                old.equals("enabled", true) || old.equals("disabled", true) -> if (enabled) "enabled" else "disabled"
                 else -> if (enabled) "1" else "0"
             }
             val result = runCatching {
@@ -113,7 +117,7 @@ fun BypassChargingScreen(onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.bypass_charging_desc), style = MaterialTheme.typography.bodySmall)
-                    if (node != null) {
+                    if (node != null && node!!.isBooleanControl) {
                         Text(node!!.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
