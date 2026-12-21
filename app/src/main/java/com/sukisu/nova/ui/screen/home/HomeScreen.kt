@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -110,8 +111,6 @@ fun HomePager(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         homeViewModel.onResume(isCurrentPage)
     }
-    val homeLoadState by homeViewModel.uiState.collectAsState()
-    val authorizedCount = homeLoadState.content?.superuserCount ?: 0
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
@@ -265,13 +264,17 @@ fun HomePager(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
                 onClick = { scope.launch { mainPagerState.animateToPage(1) } },
-                enabled = authorizedCount > 0,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.home_authorized_apps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(authorizedCount?.toString() ?: stringResource(R.string.home_unavailable), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(if (activationValid) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
             Card(
