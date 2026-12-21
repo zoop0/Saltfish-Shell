@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -158,7 +159,7 @@ fun MoreSettingsScreen(
             MoreSettingsAction(
                 title = stringResource(R.string.settings_join_qq),
                 summary = stringResource(R.string.settings_qq_group_summary),
-                icon = { Text("🐧", fontSize = 23.sp) },
+                icon = { Icon(painterResource(R.drawable.ic_qq_penguin), contentDescription = null, modifier = Modifier.size(24.dp), tint = androidx.compose.ui.graphics.Color.Unspecified) },
                 onClick = onJoinGroup,
             )
             MoreSettingsAction(
