@@ -2,6 +2,7 @@ package com.sukisu.nova.data.model
 
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -27,6 +28,8 @@ object AppUpdateManifestParser {
         val versionName = root["versionName"]?.jsonPrimitive?.contentOrNull.orEmpty()
         require(versionName.isNotBlank())
         val changelog = root["changelog"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        // Older manifests remain optional-update releases by default.
+        val forceUpdate = root["forceUpdate"]?.jsonPrimitive?.booleanOrNull ?: false
         val apk = root["apk"]?.jsonObject ?: error("Missing APK metadata")
         val url = apk["downloadUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val sha256 = apk["sha256"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -39,6 +42,7 @@ object AppUpdateManifestParser {
             changelog = changelog,
             sha256 = sha256.lowercase(),
             versionName = versionName,
+            forceUpdate = forceUpdate,
         )
     }.getOrNull()
 }
