@@ -38,8 +38,9 @@ base64 -w0 saltfish-release.jks
 1. 在管理页连接 Fine-grained Token，选择 APK 并填写更新公告。
 2. 页面创建 **draft + prerelease** 候选 Release，上传 APK，并触发 `Validate app release candidate`。
 3. 验证工作流从指定源码 Commit 重新构建 Release APK，检查包名、versionName、versionCode、签名证书、SHA-256，并逐项比较上传 APK 与源码构建 APK 的非签名文件内容。
-4. 只有验证工作流成功后，管理页才会显示“推送正式版”操作。
-5. 管理员再次确认后，`Promote validated app release` 才会发布 Release 并更新 `docs/app-update.json`。普通客户端只读取这个正式清单；候选版和 Debug APK 不会进入正式更新通道。
+4. 只有验证工作流成功后，管理页才会显示“推送正式版”操作，并提供“强制更新（用户不能跳过）”复选框。
+5. 不勾选时，客户端显示“立即更新”和“暂时跳过”；勾选时，客户端显示强制更新提示、移除跳过/关闭入口，并阻止正常使用，直到安装新版本。
+6. 管理员再次确认后，`Promote validated app release` 才会发布 Release 并更新 `docs/app-update.json`，同时写入 `forceUpdate: true/false`。普通客户端只读取这个正式清单；候选版和 Debug APK 不会进入正式更新通道。
 
 ## 安全边界
 
@@ -52,4 +53,4 @@ base64 -w0 saltfish-release.jks
 
 ## 正式更新清单
 
-`docs/app-update.json` 默认是 `status: "disabled"`。只有人工发布工作流会把它改为 `published`。客户端还会检查包名、下载地址和 SHA-256，并在安装前检查 APK 签名。
+`docs/app-update.json` 默认是 `status: "disabled"` 且 `forceUpdate: false`。只有人工发布工作流会把它改为 `published`。客户端检查包名、下载地址和 SHA-256，并在安装前检查 APK 签名。旧清单缺少 `forceUpdate` 时按普通可跳过更新处理；格式错误的值会被拒绝。强制更新需要成功读取到正式清单才会生效；离线或 GitHub 不可达时，客户端无法得知新发布的强制版本。
