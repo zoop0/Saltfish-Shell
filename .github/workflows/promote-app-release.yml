@@ -1,0 +1,142 @@
+name: Promote validated app release
+run-name: Publish Saltfish release ${{ inputs.tag_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Validated draft release tag
+        required: true
+        type: string
+      validation_run_id:
+        description: Successful Validate app release candidate workflow run ID
+        required: true
+        type: string
+      confirm_publish:
+        description: Explicitly confirm publishing to all users
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: promote-app-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: ${{ inputs.confirm_publish == true }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag_name }}
+      VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+    steps:
+      - name: Check out production branch
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Download successful validation report
+        uses: actions/download-artifact@v4
+        with:
+          name: release-validation-report
+          path: validation
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify validation report and publish release
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_json="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$VALIDATION_RUN_ID")"
+          [[ "$(jq -r '.conclusion' <<< "$run_json")" == "success" ]] || {
+            echo "::error::Validation workflow did not complete successfully."; exit 1;
+          }
+          [[ "$(jq -r '.path' <<< "$run_json")" == ".github/workflows/validate-app-release.yml" ]] || {
+            echo "::error::The supplied run is not the release validation workflow."; exit 1;
+          }
+          [[ -f validation/release-validation.json ]] || {
+            echo "::error::Validation report artifact is missing."; exit 1;
+          }
+          report="$(cat validation/release-validation.json)"
+          [[ "$(jq -r '.status' <<< "$report")" == "passed" ]] || {
+            echo "::error::Validation report did not pass."; exit 1;
+          }
+          [[ "$(jq -r '.releaseTag' <<< "$report")" == "$RELEASE_TAG" ]] || {
+            echo "::error::Validation report tag does not match the requested release."; exit 1;
+          }
+
+          release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[] | select(.tag_name == $tag)][0]')"
+          [[ "$release_json" != "null" ]] || { echo "::error::Draft release not found."; exit 1; }
+          [[ "$(jq -r '.draft' <<< "$release_json")" == "true" && "$(jq -r '.prerelease' <<< "$release_json")" == "true" ]] || {
+            echo "::error::Only the validated draft prerelease can be promoted."; exit 1;
+          }
+
+          asset_name="$(jq -r '.apk.fileName' <<< "$report")"
+          expected_sha="$(jq -r '.apk.sha256' <<< "$report")"
+          version_code="$(jq -r '.versionCode' <<< "$report")"
+          current_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
+          (( version_code > current_version_code )) || {
+            echo "::error::versionCode must be greater than the currently published version."; exit 1;
+          }
+          asset_id="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .id' <<< "$release_json" | head -n 1)"
+          [[ -n "$asset_id" ]] || { echo "::error::Validated APK asset is no longer present."; exit 1; }
+          mkdir -p verify
+          curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/octet-stream" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/$asset_id" \
+            -o "verify/$asset_name"
+          actual_sha="$(sha256sum "verify/$asset_name" | awk '{print $1}')"
+          [[ "$actual_sha" == "$expected_sha" ]] || {
+            echo "::error::APK asset changed after validation; refusing to publish."; exit 1;
+          }
+
+          release_id="$(jq -r '.id' <<< "$release_json")"
+          version_name="$(jq -r '.versionName' <<< "$report")"
+          changelog="$(jq -r '.body // empty' <<< "$release_json")"
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
+            -F draft=false -F prerelease=false \
+            -f "name=Saltfish Shell v$version_name" \
+            -f "body=$changelog"
+
+          published_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/$release_id")"
+          published_at="$(jq -r '.published_at' <<< "$published_json")"
+          download_url="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .browser_download_url' <<< "$published_json")"
+          size_bytes="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .size' <<< "$published_json")"
+          package_name="$(jq -r '.packageName' <<< "$report")"
+          source_commit="$(jq -r '.sourceCommit' <<< "$report")"
+          signer="$(jq -r '.apk.signerCertificateSha256' <<< "$report")"
+
+          jq -n \
+            --arg packageName "$package_name" \
+            --arg versionName "$version_name" \
+            --argjson versionCode "$version_code" \
+            --arg changelog "$changelog" \
+            --arg publishedAt "$published_at" \
+            --arg sourceCommit "$source_commit" \
+            --arg signer "$signer" \
+            --arg fileName "$asset_name" \
+            --arg downloadUrl "$download_url" \
+            --arg sha256 "$actual_sha" \
+            --argjson sizeBytes "$size_bytes" \
+            '{schema:1,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
+            > docs/app-update.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/app-update.json
+          git commit -m "Publish Saltfish Shell v$version_name update metadata"
+          git push origin HEAD:master
+
+      - name: Summarize production update
+        if: success()
+        run: |
+          echo "## Saltfish Shell update published" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' docs/app-update.json >> "$GITHUB_STEP_SUMMARY"
