@@ -2090,4 +2090,16 @@
     <string name="home_shell_uid">已验证 Shell UID：%1$d</string>
     <string name="home_shell_disconnect">断开 Shell 连接</string>
     <string name="home_shell_refresh_status">刷新状态</string>
+    <string name="app_update_available">Saltfish Shell 有新版本 %1$s</string>
+    <string name="app_update_install_button">下载并安装更新</string>
+    <string name="app_update_downloading">正在下载并验证更新…</string>
+    <string name="app_update_install_submitted">已打开系统安装程序，请确认安装以完成更新。</string>
+    <string name="app_update_install_success">Saltfish Shell 已成功更新。</string>
+    <string name="app_update_install_failed">应用更新安装失败：%1$s</string>
+    <string name="app_update_download_failed">无法下载官方更新 APK。</string>
+    <string name="app_update_checksum_mismatch">下载的 APK 校验值与正式发布清单不一致。</string>
+    <string name="app_update_invalid_apk">APK 包名或版本与当前应用不匹配。</string>
+    <string name="app_update_signature_mismatch">APK 签名证书与当前安装的应用不匹配。</string>
+    <string name="app_update_unknown_sources">请在系统设置中允许 Saltfish Shell 安装未知应用，然后重试。</string>
+    <string name="app_update_not_newer">此更新版本不高于当前安装版本。</string>
 </resources>
