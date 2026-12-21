@@ -1907,7 +1907,7 @@
     <string name="pairing_searching_title">正在检测无线调试配对服务</string>
     <string name="pairing_searching_text">请保持无线调试开启，并在系统页面选择“使用配对码配对设备”；Saltfish Shell 会自动检测配对服务。</string>
     <string name="pairing_service_found_title">已发现配对服务</string>
-    <string name="pairing_service_found_text">已发现配对服务。请在流动岛或此通知的输入框中填写系统显示的六位配对码。</string>
+    <string name="pairing_service_found_text">已发现配对服务。请在 Saltfish Shell、流动岛或此通知的输入框中填写系统显示的六位配对码。</string>
     <string name="pairing_input_hint">配对码</string>
     <string name="pairing_port_label">配对端口</string>
     <string name="pairing_manual_dialog_hint">请输入 Android 系统显示的六位配对码。配对端口会自动发现，也可以手动修改。</string>
