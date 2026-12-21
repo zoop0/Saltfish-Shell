@@ -2084,4 +2084,6 @@
     <string name="terminal_stderr_prefix">[错误输出] </string>
     <string name="terminal_exit_code">退出代码：%1$d</string>
     <string name="terminal_exit_code_unavailable">当前 ADB 服务不支持读取退出代码</string>
+    <string name="about_join_qq">加入 QQ 交流群</string>
+    <string name="about_qq_group_summary">与 Saltfish Shell 用户交流</string>
 </resources>
