@@ -62,7 +62,7 @@ fun DonationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val agreementPrefs = remember { context.getSharedPreferences("saltfish_donation", 0) }
-    val agreementVersion = 1
+    val agreementVersion = 2
     var agreed by remember {
         mutableStateOf(agreementPrefs.getInt("agreement_version", 0) == agreementVersion)
     }
