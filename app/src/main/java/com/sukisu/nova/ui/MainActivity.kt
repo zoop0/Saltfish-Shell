@@ -23,6 +23,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
+import com.sukisu.nova.ui.component.AppUpdateGate
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
@@ -615,6 +616,8 @@ class MainActivity : ComponentActivity() {
                                 isReady = appContentReady,
                                 onDismissed = { splashDismissed = true }
                             )
+                        } else {
+                            AppUpdateGate(enabled = true)
                         }
                     }
                 }
