@@ -328,6 +328,11 @@
             tools:targetApi="UPSIDE_DOWN_CAKE" />
 
         <receiver android:name=".data.repository.CiPackageInstallReceiver" android:exported="false" />
+        <receiver android:name=".data.repository.SaltfishAppUpdateInstallReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.sukisu.nova.action.APP_UPDATE_INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".data.repository.AppIconUpdateReceiver"
