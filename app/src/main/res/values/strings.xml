@@ -2096,4 +2096,16 @@
     <string name="home_shell_uid">Verified Shell UID: %1$d</string>
     <string name="home_shell_disconnect">Disconnect Shell</string>
     <string name="home_shell_refresh_status">Refresh status</string>
+    <string name="app_update_available">Saltfish Shell %1$s is available</string>
+    <string name="app_update_install_button">Download and install</string>
+    <string name="app_update_downloading">Downloading and verifying update…</string>
+    <string name="app_update_install_submitted">The system installer was opened. Confirm the update to finish.</string>
+    <string name="app_update_install_success">Saltfish Shell was updated successfully.</string>
+    <string name="app_update_install_failed">App update installation failed: %1$s</string>
+    <string name="app_update_download_failed">Unable to download the official update APK.</string>
+    <string name="app_update_checksum_mismatch">The downloaded APK checksum does not match the release manifest.</string>
+    <string name="app_update_invalid_apk">The APK package or version does not match this app.</string>
+    <string name="app_update_signature_mismatch">The APK signing certificate does not match the installed app.</string>
+    <string name="app_update_unknown_sources">Allow Saltfish Shell to install unknown apps in system settings, then try again.</string>
+    <string name="app_update_not_newer">This update is not newer than the installed version.</string>
 </resources>
