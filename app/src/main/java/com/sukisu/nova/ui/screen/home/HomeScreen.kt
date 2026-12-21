@@ -110,14 +110,6 @@ fun HomePager(
         shellSessionConnected = AdbSessionManager.isConnected()
         homeViewModel.onResume(isCurrentPage)
     }
-    LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) {
-            while (true) {
-                shellSessionConnected = AdbSessionManager.isConnected()
-                delay(1_000)
-            }
-        }
-    }
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
@@ -136,6 +128,9 @@ fun HomePager(
         ((currentBootCount < 0 && activationBootCount < 0) || activationBootCount == currentBootCount)
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "activated" || key == "backend") {
+                shellSessionConnected = AdbSessionManager.isConnected()
+            }
             if (key == null || key == "activated") {
                 activationEnabled = activationPrefs.getBoolean("activated", false)
             }
@@ -345,12 +340,7 @@ fun ShellPermissionsPager(
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
 
     LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) {
-            while (true) {
-                shellConnected = AdbSessionManager.isConnected()
-                delay(1_000)
-            }
-        }
+        if (isCurrentPage) shellConnected = AdbSessionManager.isConnected()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         shellConnected = AdbSessionManager.isConnected()
