@@ -6,4 +6,5 @@ data class LatestVersionInfo(
     val changelog: String = "",
     val sha256: String = "",
     val versionName: String = "",
+    val forceUpdate: Boolean = false,
 )
