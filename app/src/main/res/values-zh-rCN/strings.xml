@@ -1983,6 +1983,8 @@
     <string name="terminal_input_hint">输入 Shell 指令</string>
     <string name="terminal_run">执行指令</string>
     <string name="terminal_clear">清空输出</string>
+    <string name="terminal_stop">停止指令</string>
+    <string name="terminal_stopped">已由用户停止指令</string>
     <string name="terminal_warning">此终端仅通过已连接的 ADB Shell（UID 2000）执行命令，不会调用 Root 权限。</string>
     <string name="terminal_backend_missing">当前没有可用的 ADB Shell，请先完成 Shell 激活。</string>
     <string name="terminal_no_backend">当前没有可用的 ADB Shell 或 Root 授权，请先激活 Shell 或授予 Root 权限。</string>
