@@ -2063,4 +2063,5 @@
     <string name="island_permission_accessibility_desc">仅在你主动启动免手动激活时读取 Android 设置中的配对码页面，不读取其他应用内容。</string>
     <string name="island_permission_background_title">后台持续运行授权</string>
     <string name="island_permission_background_desc">可将应用加入电池优化白名单，帮助流动岛持续运行；此项可选，仍受系统后台限制。</string>
+    <string name="terminal_android10_requires_external">Android 10 及以下没有系统无线调试配对码流程，普通应用无法自行取得 ADB Shell。请连接已授权的电脑使用 ADB；如果设备确实拥有 Root，也可选择独立的 Root 激活方式。</string>
 </resources>
