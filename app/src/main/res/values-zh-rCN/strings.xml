@@ -1818,13 +1818,13 @@
     <string name="settings_more">更多设置</string>
     <string name="settings_language_desc">简体中文 · 繁體中文 · English</string>
     <string name="settings_choose">选择</string>
-    <string name="settings_open_source">查看开源项目</string>
-    <string name="settings_open_source_desc">Saltfish Shell 项目仓库</string>
-    <string name="settings_feedback">反馈我们</string>
-    <string name="settings_feedback_desc">反馈邮箱和 QQ 联系方式将在后续版本开放。</string>
-    <string name="settings_feedback_pending_title">反馈渠道准备中</string>
-    <string name="settings_feedback_pending_message">我们正在配置反馈邮箱和 QQ 联系方式，将在后续版本开放。</string>
-    <string name="settings_join_qq">加入我们的QQ群</string>
+    <string name="settings_open_source">GitHub · 查看开源项目</string>
+    <string name="settings_open_source_desc">Saltfish Shell 开源项目仓库</string>
+    <string name="settings_feedback">联系我们</string>
+    <string name="settings_feedback_desc">为我反馈 Bug</string>
+    <string name="settings_feedback_pending_title">联系我们</string>
+    <string name="settings_feedback_pending_message">请选择邮箱方式联系作者。</string>
+    <string name="settings_join_qq">加入 QQ 交流群</string>
     <string name="settings_project_team">项目团队</string>
     <string name="settings_about_desc">作者、研发团队与上游贡献者</string>
     <string name="common_close">关闭</string>
@@ -2014,7 +2014,7 @@
     <string name="custom_text_home_app_name_en">应用名称 · 英文</string>
     <string name="settings_reset_store_theme_title">恢复原版界面</string>
     <string name="settings_reset_store_theme_summary">清除主题覆盖，恢复默认样式。</string>
-    <string name="settings_qq_group_summary">QQ群：832577003</string>
+    <string name="settings_qq_group_summary">与 Saltfish Shell 用户交流</string>
     <string name="terminal_backend_adb">当前后端：ADB Shell（UID 2000）</string>
     <string name="terminal_backend_root">当前没有 ADB Shell，会在执行时请求 Root 授权</string>
     <string name="terminal_confirm_title">确认执行指令</string>
@@ -2070,4 +2070,15 @@
     <string name="island_permission_background_title">后台持续运行授权</string>
     <string name="island_permission_background_desc">可将应用加入电池优化白名单，帮助流动岛持续运行；此项可选，仍受系统后台限制。</string>
     <string name="terminal_android10_requires_external">Android 10 及以下没有系统无线调试配对码流程，普通应用无法自行取得 ADB Shell。请连接已授权的电脑使用 ADB；如果设备确实拥有 Root，也可选择独立的 Root 激活方式。</string>
+    <string name="settings_feedback_email_action">使用邮箱联系</string>
+    <string name="settings_feedback_verify_title">人机验证</string>
+    <string name="settings_feedback_captcha_question">请计算：%1$d + %2$d = ?</string>
+    <string name="settings_feedback_captcha_error">答案不正确，请重试。</string>
+    <string name="settings_feedback_email_title">反馈邮箱</string>
+    <string name="settings_feedback_email">m1328_k7bus6lztk@aka.yeah.net</string>
+    <string name="settings_feedback_email_desc">验证通过。你可以复制邮箱或直接发送邮件。</string>
+    <string name="settings_feedback_copy_email">复制邮箱</string>
+    <string name="settings_feedback_send_email">发送邮件</string>
+    <string name="settings_feedback_email_copied">邮箱地址已复制</string>
+    <string name="settings_feedback_email_open_failed">未找到可用的邮件应用</string>
 </resources>
