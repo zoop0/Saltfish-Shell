@@ -24,6 +24,8 @@ object AppUpdateManifestParser {
         val versionCode = root["versionCode"]?.jsonPrimitive?.longOrNull
             ?: error("Missing versionCode")
         require(versionCode > 0L)
+        val versionName = root["versionName"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        require(versionName.isNotBlank())
         val changelog = root["changelog"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val apk = root["apk"]?.jsonObject ?: error("Missing APK metadata")
         val url = apk["downloadUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -36,6 +38,7 @@ object AppUpdateManifestParser {
             downloadUrl = url,
             changelog = changelog,
             sha256 = sha256.lowercase(),
+            versionName = versionName,
         )
     }.getOrNull()
 }
