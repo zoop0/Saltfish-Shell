@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.ksuApp
 import kotlinx.serialization.json.Json
