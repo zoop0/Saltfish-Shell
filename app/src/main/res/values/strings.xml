@@ -2090,4 +2090,5 @@
     <string name="terminal_stderr_prefix">[stderr] </string>
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
+    <string name="ci_update_checksum_mismatch">APK checksum verification failed. Update cancelled.</string>
 </resources>
