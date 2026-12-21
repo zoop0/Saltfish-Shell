@@ -120,7 +120,10 @@ fun ActivationScreen(onBack: () -> Unit) {
     var pairingCodeInput by remember { mutableStateOf("") }
     var pairingInputError by remember { mutableStateOf<String?>(null) }
     var showPairingDialog by remember { mutableStateOf(pairingPrefs.getString("state", "idle") == "found") }
-    fun selectMethod(method: ActivationMethod) { selected = method }
+    fun selectMethod(method: ActivationMethod) {
+        selected = method
+        if (method == ActivationMethod.WIRELESS && pairingState == "found") showPairingDialog = true
+    }
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") {
@@ -299,7 +302,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                 ) { Text(stringResource(R.string.pairing_submit_code)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPairingDialog = false }) { Text(stringResource(R.string.activation_cancel)) }
+                TextButton(onClick = { showPairingDialog = false }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
