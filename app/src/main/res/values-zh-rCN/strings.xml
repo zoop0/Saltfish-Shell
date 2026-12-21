@@ -2084,4 +2084,7 @@
     <string name="terminal_stderr_prefix">[错误输出] </string>
     <string name="terminal_exit_code">退出代码：%1$d</string>
     <string name="terminal_exit_code_unavailable">当前 ADB 服务不支持读取退出代码</string>
+    <string name="terminal_history">命令历史</string>
+    <string name="terminal_history_empty">暂无命令历史</string>
+    <string name="terminal_history_clear">清空历史</string>
 </resources>
