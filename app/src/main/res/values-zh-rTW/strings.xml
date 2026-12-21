@@ -2085,4 +2085,5 @@
     <string name="terminal_stderr_prefix">[錯誤輸出] </string>
     <string name="terminal_exit_code">結束代碼：%1$d</string>
     <string name="terminal_exit_code_unavailable">目前的 ADB 服務不支援讀取結束代碼</string>
+    <string name="ci_update_checksum_mismatch">APK 校驗失敗，已取消更新。</string>
 </resources>
