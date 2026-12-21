@@ -46,7 +46,7 @@ import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.ui.util.ShellCommandExecutor
 import com.sukisu.nova.ui.component.material.TopBarBackButton
-import kotlinx.coroutines.Channel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
