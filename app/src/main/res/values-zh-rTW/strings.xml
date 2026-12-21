@@ -2064,4 +2064,5 @@
     <string name="island_permission_accessibility_desc">僅在你主動啟動免手動啟用時讀取 Android 設定中的配對碼頁面，不讀取其他應用程式內容。</string>
     <string name="island_permission_background_title">背景持續執行授權</string>
     <string name="island_permission_background_desc">可將應用程式加入電池最佳化白名單，協助動態島持續執行；此項為選用，仍受系統背景限制。</string>
+    <string name="terminal_android10_requires_external">Android 10 及以下沒有系統無線偵錯配對碼流程，一般應用程式無法自行取得 ADB Shell。請連接已授權的電腦使用 ADB；若裝置確實具有 Root，也可選擇獨立的 Root 啟用方式。</string>
 </resources>
