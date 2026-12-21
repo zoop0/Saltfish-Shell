@@ -284,9 +284,9 @@ fun ActivationScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 Button(
-                    enabled = parsedPort in 1..65535 && pairingCodeInput.length == 6 && discoveredHost.isNotBlank(),
+                    enabled = parsedPort != null && parsedPort in 1..65535 && pairingCodeInput.length == 6 && discoveredHost.isNotBlank(),
                     onClick = {
-                        if (parsedPort !in 1..65535 || pairingCodeInput.length != 6 || discoveredHost.isBlank()) {
+                        if (parsedPort == null || parsedPort !in 1..65535 || pairingCodeInput.length != 6 || discoveredHost.isBlank()) {
                             pairingInputError = context.getString(R.string.pairing_invalid_input)
                         } else {
                             val intent = AdbPairingService.replyIntent(context, discoveredHost, parsedPort!!, pairingCodeInput)
