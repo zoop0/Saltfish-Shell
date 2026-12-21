@@ -1857,7 +1857,7 @@
     <string name="activation_wireless_desc">Android 11 and later: use the system wireless debugging pairing code</string>
     <string name="activation_wireless_auto">Hands-free wireless activation</string>
     <string name="activation_wireless_auto_desc">Use Accessibility to read the pairing code on the Android wireless debugging screen and submit it automatically.</string>
-    <string name="activation_accessibility_required">Enable Saltfish Shell's pairing accessibility service, then return to continue.</string>
+    <string name="activation_accessibility_required">Enable Saltfish Shell&apos;s pairing accessibility service, then return to continue.</string>
     <string name="activation_wireless_auto_hint">This option only reads the pairing-code screen in Android Settings while this activation is running. If your device hides the code from accessibility, use the regular wireless pairing input. Enabling Wireless debugging and system confirmation remain under your control.</string>
     <string name="pairing_accessibility_service_description">Only during hands-free wireless activation, read visible pairing-code text from Android Settings and submit it to Saltfish Shell. Other app content is ignored.</string>
     <string name="activation_terminal">Terminal debugging</string>
