@@ -290,7 +290,11 @@ fun AboutScreenMaterial(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Text("🐧", fontSize = 26.sp)
+                                Image(
+                                    painter = painterResource(R.drawable.ic_qq_penguin),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(30.dp),
+                                )
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
                                         stringResource(R.string.about_join_qq),
