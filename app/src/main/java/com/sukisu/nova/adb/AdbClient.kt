@@ -78,6 +78,10 @@ class AdbClient(
 
     fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) {
         require(command.isNotBlank()) { "Command must not be blank" }
+        // Shell commands may legitimately run longer than the connection
+        // handshake timeout. The session manager can close this socket to cancel.
+        runCatching { socket?.soTimeout = 0 }
+        runCatching { tlsSocket?.soTimeout = 0 }
         val localId = 1
         write(A_OPEN, localId, 0, "shell:$command")
         var message = read()
