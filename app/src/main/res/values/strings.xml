@@ -2069,4 +2069,5 @@
     <string name="island_permission_accessibility_desc">Only reads the visible Android Settings pairing-code page when you start hands-free activation; it does not inspect other apps.</string>
     <string name="island_permission_background_title">Allow background operation</string>
     <string name="island_permission_background_desc">Excluding battery optimization can help keep the persistent island alive. This is optional and Android may still limit background work.</string>
+    <string name="terminal_android10_requires_external">Android 10 and earlier do not provide the system Wireless debugging pairing-code flow. An ordinary app cannot grant itself ADB Shell. Connect an authorized PC with ADB, or choose the separate Root activation option only if your device actually has Root.</string>
 </resources>
