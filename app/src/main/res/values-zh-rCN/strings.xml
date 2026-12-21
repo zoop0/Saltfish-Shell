@@ -1851,7 +1851,7 @@
     <string name="activation_wireless_auto_hint">此功能仅在本次激活过程中读取 Android 设置中的配对码页面。若设备不向无障碍服务提供配对码，请使用普通无线配对输入方式。开启无线调试及系统确认仍由你操作。</string>
     <string name="pairing_accessibility_service_description">仅在免手动无线激活期间读取 Android 设置中可见的配对码，并提交给 Saltfish Shell；忽略其他应用的内容。</string>
     <string name="activation_terminal">终端调试</string>
-    <string name="activation_terminal_desc">Android 10 及以下或无线调试不可用时使用</string>
+    <string name="activation_terminal_desc">Android 10 及以下自动检查 ADB Shell 是否已授权；若没有可用 Shell，会说明可行的后续方式。</string>
     <string name="activation_pc">电脑调试</string>
     <string name="activation_pc_code">电脑调试 · 代码调试</string>
     <string name="activation_pc_code_desc">通过电脑执行配对与连接命令</string>
