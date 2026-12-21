@@ -2087,4 +2087,5 @@
     <string name="settings_feedback_send_email">Send email</string>
     <string name="settings_feedback_email_copied">Email address copied</string>
     <string name="settings_feedback_email_open_failed">No email app is available</string>
+    <string name="ci_update_checksum_mismatch">APK checksum verification failed. Update cancelled.</string>
 </resources>
