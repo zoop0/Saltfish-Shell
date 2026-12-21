@@ -72,7 +72,6 @@ class PairingCodeAccessibilityService : AccessibilityService() {
         return listOf(
             "pairing code", "pair device with pairing code", "pair with pairing code",
             "配对码", "配對碼", "使用配对码", "使用配對碼",
-            "wireless debugging", "无线调试", "無線偵錯",
         ).any(value::contains)
     }
 
