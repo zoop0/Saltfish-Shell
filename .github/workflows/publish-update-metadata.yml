@@ -3,7 +3,6 @@ name: Publish app update metadata
 on:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -30,11 +29,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${RELEASE_TAG:-}" ]]; then
-            echo "This workflow must be triggered by a published GitHub release."
-            exit 1
-          fi
-
           release_json="$(gh api "repos/${GH_REPO}/releases/tags/${RELEASE_TAG}")"
           apk_url="$(jq -r '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))][0].browser_download_url // empty' <<< "$release_json")"
           apk_name="$(jq -r '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))][0].name // empty' <<< "$release_json")"
