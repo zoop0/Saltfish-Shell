@@ -27,6 +27,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +46,10 @@ import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.ui.util.ShellCommandExecutor
 import com.sukisu.nova.ui.component.material.TopBarBackButton
+import kotlinx.coroutines.Channel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,6 +61,11 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var running by remember { mutableStateOf(false) }
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
+    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        shellConnected = AdbSessionManager.isConnected()
+    }
 
     LaunchedEffect(runStartupCheck) {
         if (!runStartupCheck) return@LaunchedEffect
@@ -106,15 +116,32 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         val input = pendingCommand.trim()
         if (input.isEmpty()) return
         confirmVisible = false
+        if (runStartupCheck || !shellConnected) {
+            output = context.getString(R.string.terminal_backend_missing)
+            return
+        }
         scope.launch {
             running = true
-            output = "$ $input\n"
-            val result = runCatching { ShellCommandExecutor.execute(input) }
-            output += if (result.isSuccess) {
+            val header = "$ $input\n"
+            output = header
+            val updates = Channel<String>(Channel.CONFLATED)
+            val collector = launch {
+                for (snapshot in updates) output = header + snapshot
+            }
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    AdbSessionManager.executeStreaming(input) { snapshot -> updates.trySend(snapshot) }
+                }
+            }
+            result.getOrNull()?.let { updates.trySend(it) }
+            updates.close()
+            collector.join()
+            output = header + if (result.isSuccess) {
                 result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
             } else {
                 context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty())
             }
+            shellConnected = AdbSessionManager.isConnected()
             running = false
         }
     }
@@ -123,11 +150,12 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         listOf("rm -rf", "mkfs", "dd if=", "pm uninstall", "pm clear", "settings put", "setprop", "reboot", "poweroff", "wipe", "format", "fastboot")
             .any { pendingCommand.contains(it, ignoreCase = true) }
     }
-    val backendLabel = if (AdbSessionManager.isConnected()) {
-        stringResource(R.string.terminal_backend_adb)
-    } else {
-        stringResource(R.string.terminal_backend_root)
+    val backendLabel = when {
+        shellConnected -> stringResource(R.string.terminal_backend_adb)
+        runStartupCheck -> stringResource(R.string.terminal_backend_root)
+        else -> stringResource(R.string.terminal_backend_missing)
     }
+    val commandEntryAllowed = !runStartupCheck && shellConnected
 
     if (confirmVisible) {
         AlertDialog(
@@ -172,33 +200,39 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(backendLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Text(
-                    stringResource(R.string.terminal_warning),
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            OutlinedTextField(
-                value = command,
-                onValueChange = { command = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.terminal_input_hint)) },
-                minLines = 2,
-                maxLines = 4,
-                enabled = !running,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { if (command.isBlank()) output = context.getString(R.string.terminal_empty) else { pendingCommand = command.trim(); confirmVisible = true } }, enabled = !running, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.terminal_run))
+            if (!runStartupCheck) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) {
+                    Text(
+                        stringResource(R.string.terminal_warning),
+                        modifier = Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                OutlinedButton(onClick = { output = "" }, enabled = !running, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.terminal_clear))
+                if (!shellConnected) {
+                    Text(stringResource(R.string.terminal_backend_missing),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedTextField(
+                    value = command,
+                    onValueChange = { command = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.terminal_input_hint)) },
+                    minLines = 2,
+                    maxLines = 4,
+                    enabled = !running && commandEntryAllowed,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { if (command.isBlank()) output = context.getString(R.string.terminal_empty) else { pendingCommand = command.trim(); confirmVisible = true } }, enabled = !running && commandEntryAllowed, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.terminal_run))
+                    }
+                    OutlinedButton(onClick = { output = "" }, enabled = !running, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.terminal_clear))
+                    }
                 }
             }
             Card(
