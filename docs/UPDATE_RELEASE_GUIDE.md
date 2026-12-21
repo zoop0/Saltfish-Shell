@@ -43,7 +43,10 @@ It never publishes a candidate automatically.
 
 `forceUpdate` is a JSON boolean. Missing values in older manifests are treated
 as `false` for backward compatibility. Invalid values reject the manifest.
-The production client must enforce the flag in its update gate: when true, block
-normal navigation until installation succeeds; when false, provide a skip action.
-The flag alone is not an installation bypass: Android still controls package
-installation and may require the user to confirm installation.
+The Android client reads this field at startup. When true, it blocks normal use and
+removes the skip/dismiss actions until the update is installed. When false, it
+shows both **Update now** and **Skip for now**. Forced updates override the user's
+optional-update preference. If the device is offline or GitHub cannot be reached,
+the client cannot know that a new forced update has been published; the gate takes
+effect once the production manifest is successfully fetched. Android still
+controls package installation and may require the user to confirm installation.
