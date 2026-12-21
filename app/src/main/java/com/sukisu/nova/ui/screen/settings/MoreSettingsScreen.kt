@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -164,7 +165,7 @@ fun MoreSettingsScreen(
             MoreSettingsAction(
                 title = stringResource(R.string.settings_feedback),
                 summary = stringResource(R.string.settings_feedback_desc),
-                icon = { Text("✉️", fontSize = 21.sp) },
+                icon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                 onClick = { contactDialogVisible = true },
             )
         }
