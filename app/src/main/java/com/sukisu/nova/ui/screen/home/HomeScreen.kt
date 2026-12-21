@@ -113,6 +113,8 @@ fun HomePager(
     }
     val homeLoadState by homeViewModel.uiState.collectAsState()
     val authorizedCount = homeLoadState.content?.superuserCount ?: 0
+    val appUpdateInfo = homeLoadState.content?.appUpdateInfo
+    val appUpdateBusy = homeLoadState.content?.appUpdateBusy == true
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
@@ -298,6 +300,44 @@ fun HomePager(
                 DeviceInfoRow(stringResource(R.string.home_manager_version_cn), versionName)
                 DeviceInfoRow(stringResource(R.string.home_device_model_cn), Build.MODEL.ifBlank { "—" })
                 DeviceInfoRow(stringResource(R.string.home_android_version_cn), "Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")
+            }
+        }
+
+        if (appUpdateInfo != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.app_update_available, appUpdateInfo.versionName),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (appUpdateInfo.changelog.isNotBlank()) {
+                        Text(
+                            appUpdateInfo.changelog,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = { homeViewModel.installAppUpdate() },
+                        enabled = !appUpdateBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (appUpdateBusy) R.string.app_update_downloading
+                                else R.string.app_update_install_button,
+                            ),
+                        )
+                    }
+                }
             }
         }
 
