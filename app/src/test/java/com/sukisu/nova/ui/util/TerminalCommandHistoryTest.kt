@@ -7,7 +7,7 @@ class TerminalCommandHistoryTest {
     @Test
     fun addsNewestFirstAndDeduplicates() {
         assertEquals(
-            listOf("pwd", "id", "getprop ro.build.version.sdk"),
+            listOf("getprop ro.build.version.sdk", "id", "pwd"),
             TerminalCommandHistory.add(listOf("id", "pwd"), "getprop ro.build.version.sdk"),
         )
         assertEquals(
