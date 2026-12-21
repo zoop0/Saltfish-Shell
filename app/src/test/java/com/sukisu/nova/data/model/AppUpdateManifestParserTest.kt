@@ -52,6 +52,15 @@ class AppUpdateManifestParserTest {
     }
 
     @Test
+    fun rejectsMalformedForcedUpdateFlag() {
+        val malformed = manifest().replace(
+            "\"changelog\": \"Bug fixes\",",
+            "\"changelog\": \"Bug fixes\",\n  \"forceUpdate\": \"yes\",",
+        )
+        assertNull(AppUpdateManifestParser.parse(malformed, "com.sukisu.nova"))
+    }
+
+    @Test
     fun rejectsCandidateOrDisabledManifest() {
         assertNull(AppUpdateManifestParser.parse(manifest(status = "disabled"), "com.sukisu.nova"))
         assertNull(AppUpdateManifestParser.parse(manifest(status = "candidate_only_not_published"), "com.sukisu.nova"))
