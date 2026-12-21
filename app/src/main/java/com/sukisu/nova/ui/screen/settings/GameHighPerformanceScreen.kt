@@ -75,12 +75,6 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
                 check(verify.toFloatOrNull()?.let { abs(it - selected) < 1f } == true) {
                     "The system did not accept the requested refresh rate ($verify)"
                 }
-                runCatching {
-                    val help = ShellCommandExecutor.execute("cmd power help")
-                    if (help.contains("set-fixed-performance-mode-enabled")) {
-                        ShellCommandExecutor.execute("cmd power set-fixed-performance-mode-enabled true")
-                    }
-                }
             }
             if (result.isSuccess) {
                 saved = true
@@ -106,7 +100,6 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
                     restoreCommand("peak_refresh_rate", peak) + " && " +
                         restoreCommand("min_refresh_rate", minimum),
                 )
-                runCatching { ShellCommandExecutor.execute("cmd power set-fixed-performance-mode-enabled false") }
                 prefs.edit().putBoolean("saved", false).apply()
             }
             if (result.isSuccess) {
