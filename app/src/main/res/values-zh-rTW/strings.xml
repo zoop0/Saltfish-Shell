@@ -1930,7 +1930,7 @@
     <string name="pairing_search_timeout">找不到配對服務。請保持無線偵錯開啟後重試。</string>
     <string name="pairing_island_ready">Saltfish Shell · 就緒</string>
     <string name="pairing_discovery_failed">無線偵錯服務探索失敗。請確認已開啟無線偵錯後重試。</string>
-    <string name="island_permission_overlay">顯示於其他應用程式上層權限</string>
+    <string name="island_permission_overlay">懸浮視窗／顯示於其他應用程式上層（同一權限）</string>
     <string name="pairing_local_network_required">需要本機網路存取權限才能探索 ADB 配對服務。</string>
     <string name="island_permission_local_network">本機網路存取權限</string>
     <string name="donation_entry_title">支持專案開發</string>
@@ -2058,4 +2058,9 @@
     <string name="game_performance_restore">恢復之前的設定</string>
     <string name="game_performance_applied">已要求套用 %1$d Hz 更新率</string>
     <string name="game_performance_restored">已恢復之前的更新率設定</string>
+    <string name="island_permission_granted">已授權</string>
+    <string name="island_permission_accessibility_title">免手動配對無障礙授權</string>
+    <string name="island_permission_accessibility_desc">僅在你主動啟動免手動啟用時讀取 Android 設定中的配對碼頁面，不讀取其他應用程式內容。</string>
+    <string name="island_permission_background_title">背景持續執行授權</string>
+    <string name="island_permission_background_desc">可將應用程式加入電池最佳化白名單，協助動態島持續執行；此項為選用，仍受系統背景限制。</string>
 </resources>
