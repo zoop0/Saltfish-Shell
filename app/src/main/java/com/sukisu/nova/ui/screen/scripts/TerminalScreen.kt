@@ -124,22 +124,29 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             running = true
             val header = "$ $input\n"
             output = header
-            val updates = Channel<String>(Channel.CONFLATED)
+            val updates = Channel<String>(Channel.BUFFERED)
+            val liveOutput = StringBuilder()
             val collector = launch {
-                for (snapshot in updates) output = header + snapshot
+                for (chunk in updates) {
+                    liveOutput.append(chunk)
+                    output = header + liveOutput.toString()
+                }
             }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    AdbSessionManager.executeStreaming(input) { snapshot -> updates.trySend(snapshot) }
+                    AdbSessionManager.executeStreaming(input) { chunk -> updates.trySend(chunk) }
                 }
             }
-            result.getOrNull()?.let { updates.trySend(it) }
             updates.close()
             collector.join()
             output = header + if (result.isSuccess) {
                 result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
             } else {
-                context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty())
+                buildString {
+                    append(liveOutput)
+                    if (liveOutput.isNotEmpty()) append("\n")
+                    append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
+                }
             }
             shellConnected = AdbSessionManager.isConnected()
             running = false
