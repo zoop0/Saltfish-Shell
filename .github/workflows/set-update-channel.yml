@@ -42,7 +42,8 @@ jobs:
               (.versionCode | type == "number" and . > 0) and
               (.versionName | type == "string" and length > 0) and
               (.apk.downloadUrl | type == "string" and startswith("https://github.com/zoop0/Saltfish-Shell/releases/download/")) and
-              (.apk.sha256 | type == "string" and test("^[0-9a-fA-F]{64}$"))
+              (.apk.sha256 | type == "string" and test("^[0-9a-fA-F]{64}$")) and
+              (.forceUpdate == null or (.forceUpdate | type == "boolean"))
             ' docs/app-update.json >/dev/null
             jq '.status = "published"' docs/app-update.json > docs/app-update.json.tmp
           else
