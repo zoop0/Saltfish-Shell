@@ -28,6 +28,27 @@ import javax.net.ssl.SSLSocket
 
 class AdbShellV2UnsupportedException(message: String) : IOException(message)
 
+sealed interface AdbShellV2Packet {
+    data class Output(val isStderr: Boolean, val bytes: ByteArray) : AdbShellV2Packet
+    data class Exit(val code: Int) : AdbShellV2Packet
+    data class Unknown(val streamId: Int) : AdbShellV2Packet
+}
+
+internal fun parseAdbShellV2Packet(data: ByteArray): AdbShellV2Packet {
+    require(data.isNotEmpty()) { "ADB shell v2 packet has no stream identifier" }
+    val streamId = data[0].toInt() and 0xff
+    val payload = data.copyOfRange(1, data.size)
+    return when (streamId) {
+        1 -> AdbShellV2Packet.Output(isStderr = false, bytes = payload)
+        2 -> AdbShellV2Packet.Output(isStderr = true, bytes = payload)
+        3 -> {
+            require(payload.isNotEmpty()) { "ADB shell v2 returned an empty exit status" }
+            AdbShellV2Packet.Exit(payload[0].toInt() and 0xff)
+        }
+        else -> AdbShellV2Packet.Unknown(streamId)
+    }
+}
+
 class AdbClient(
     private val host: String,
     private val port: Int,
@@ -139,15 +160,12 @@ class AdbClient(
                 A_WRTE -> {
                     val packet = message.data
                     if (packet != null && packet.isNotEmpty()) {
-                        val streamId = packet[0].toInt() and 0xff
-                        val payload = packet.copyOfRange(1, packet.size)
-                        when (streamId) {
-                            SHELL_V2_STDOUT -> if (payload.isNotEmpty()) onStdout(payload)
-                            SHELL_V2_STDERR -> if (payload.isNotEmpty()) onStderr(payload)
-                            SHELL_V2_EXIT -> {
-                                require(payload.isNotEmpty()) { "ADB shell v2 returned an empty exit status" }
-                                exitCode = payload[0].toInt() and 0xff
+                        when (val frame = parseAdbShellV2Packet(packet)) {
+                            is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
+                                if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
                             }
+                            is AdbShellV2Packet.Exit -> exitCode = frame.code
+                            is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
                         }
                     }
                     write(A_OKAY, localId, remoteId)
@@ -198,8 +216,5 @@ class AdbClient(
 
     companion object {
         private const val TAG = "SaltfishAdbClient"
-        private const val SHELL_V2_STDOUT = 1
-        private const val SHELL_V2_STDERR = 2
-        private const val SHELL_V2_EXIT = 3
     }
 }
