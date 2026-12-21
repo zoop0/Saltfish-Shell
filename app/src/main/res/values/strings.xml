@@ -1828,13 +1828,13 @@
     <string name="settings_more">More settings</string>
     <string name="settings_language_desc">简体中文 · 繁體中文 · English</string>
     <string name="settings_choose">Choose</string>
-    <string name="settings_open_source">Open-source project</string>
-    <string name="settings_open_source_desc">Saltfish Shell repository</string>
-    <string name="settings_feedback">Send feedback</string>
-    <string name="settings_feedback_desc">Email and QQ feedback contacts will be available in a later update.</string>
-    <string name="settings_feedback_pending_title">Feedback contacts are being prepared</string>
-    <string name="settings_feedback_pending_message">The feedback email address and QQ contact are not configured yet. They will be added in a later update.</string>
-    <string name="settings_join_qq">Join our QQ group</string>
+    <string name="settings_open_source">GitHub · View open-source project</string>
+    <string name="settings_open_source_desc">Saltfish Shell on GitHub</string>
+    <string name="settings_feedback">Contact us</string>
+    <string name="settings_feedback_desc">Send me a bug report</string>
+    <string name="settings_feedback_pending_title">Contact us</string>
+    <string name="settings_feedback_pending_message">Choose email to contact the developer.</string>
+    <string name="settings_join_qq">Join the QQ group</string>
     <string name="settings_project_team">Project team</string>
     <string name="settings_about_desc">Author, development team and upstream contributors</string>
     <string name="common_close">Close</string>
@@ -2020,7 +2020,7 @@
     <string name="custom_text_home_app_name_en">App name · English</string>
     <string name="settings_reset_store_theme_title">Restore original upstream appearance</string>
     <string name="settings_reset_store_theme_summary">Clear the theme override and restore the default appearance.</string>
-    <string name="settings_qq_group_summary">832577003</string>
+    <string name="settings_qq_group_summary">Chat with the Saltfish Shell community</string>
     <string name="terminal_backend_adb">Current backend: ADB Shell (UID 2000)</string>
     <string name="terminal_backend_root">No active ADB Shell; Root authorization will be requested</string>
     <string name="terminal_confirm_title">Confirm command execution</string>
@@ -2076,4 +2076,15 @@
     <string name="island_permission_background_title">Allow background operation</string>
     <string name="island_permission_background_desc">Excluding battery optimization can help keep the persistent island alive. This is optional and Android may still limit background work.</string>
     <string name="terminal_android10_requires_external">Android 10 and earlier do not provide the system Wireless debugging pairing-code flow. An ordinary app cannot grant itself ADB Shell. Connect an authorized PC with ADB, or choose the separate Root activation option only if your device actually has Root.</string>
+    <string name="settings_feedback_email_action">Use email</string>
+    <string name="settings_feedback_verify_title">Human verification</string>
+    <string name="settings_feedback_captcha_question">Solve: %1$d + %2$d = ?</string>
+    <string name="settings_feedback_captcha_error">Incorrect answer. Please try again.</string>
+    <string name="settings_feedback_email_title">Feedback email</string>
+    <string name="settings_feedback_email">m1328_k7bus6lztk@aka.yeah.net</string>
+    <string name="settings_feedback_email_desc">Verification passed. Copy the address or send an email directly.</string>
+    <string name="settings_feedback_copy_email">Copy email</string>
+    <string name="settings_feedback_send_email">Send email</string>
+    <string name="settings_feedback_email_copied">Email address copied</string>
+    <string name="settings_feedback_email_open_failed">No email app is available</string>
 </resources>
