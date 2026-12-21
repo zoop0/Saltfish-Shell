@@ -1915,6 +1915,8 @@
     <string name="pairing_service_found_title">Pairing service found</string>
     <string name="pairing_service_found_text">Pairing service found. Enter the six-digit code shown by Android in the Dynamic Island or the input field in this notification.</string>
     <string name="pairing_input_hint">Pairing code</string>
+    <string name="pairing_port_label">Pairing port</string>
+    <string name="pairing_manual_dialog_hint">Enter the six-digit code shown by Android. The pairing port is discovered automatically and can be edited if needed.</string>
     <string name="pairing_enter_code">Enter pairing code</string>
     <string name="pairing_submit_code">Submit pairing code</string>
     <string name="pairing_working_title">Pairing with Android</string>
