@@ -2,6 +2,7 @@ package com.sukisu.nova.ui.screen.home
 
 import androidx.compose.runtime.Immutable
 import com.sukisu.nova.KernelVersion
+import com.sukisu.nova.data.repository.SaltfishAppUpdateInfo
 import com.sukisu.nova.ui.util.HomeCardSticker
 import com.sukisu.nova.ui.util.HomeCardImageStyle
 import com.sukisu.nova.ui.util.HomeLayout
@@ -40,6 +41,8 @@ data class HomeUiState(
     val checkCiUpdateEnabled: Boolean = false,
     val ciLatestVersionInfo: LatestVersionInfo = LatestVersionInfo(),
     val ciUpdateBusy: Boolean = false,
+    val appUpdateInfo: SaltfishAppUpdateInfo? = null,
+    val appUpdateBusy: Boolean = false,
     val showFullStatus: Boolean = true,
     val hideHomeWarnings: Boolean = false,
     // Root without a SukiSU kernel: pages are browsable but kernel features are unavailable.
@@ -127,6 +130,9 @@ data class HomeUiState(
 
     val hasUpdate: Boolean
         get() = latestVersionInfo.versionCode > currentManagerVersionCode
+
+    val hasAppUpdate: Boolean
+        get() = appUpdateInfo != null
 }
 
 @Immutable
