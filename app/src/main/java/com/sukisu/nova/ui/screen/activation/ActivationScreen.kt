@@ -200,11 +200,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                 startDynamicIslandOverlay(context)
                 openSelectedDebugSettings(context, selected)
             } else {
+                PairingCodeAccessibilityService.setCaptureActive(context, false)
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
                 if (!canUseOverlayIsland(context)) openPairingNotificationSettings(context)
             }
         } else {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
@@ -229,6 +231,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             startDynamicIslandOverlay(context)
             openSelectedDebugSettings(context, selected)
         } else {
+            PairingCodeAccessibilityService.setCaptureActive(context, false)
             isConnecting = false
             status = context.getString(R.string.pairing_start_failed)
             if (!overlayAvailable) openPairingNotificationSettings(context)
