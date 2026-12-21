@@ -75,10 +75,11 @@ fun LiveFpsScreen(onBack: () -> Unit) {
             }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val packageName = foregroundPackageName(context) ?: error("No foreground app was detected")
+                    val packageName = checkNotNull(foregroundPackageName(context)) { "No foreground app was detected" }
                     val layerList = ShellCommandExecutor.execute("dumpsys SurfaceFlinger --list")
-                    val layer = layerList.lineSequence().lastOrNull { it.contains(packageName) }
-                        ?: error("SurfaceFlinger did not expose a layer for $packageName")
+                    val layer = checkNotNull(layerList.lineSequence().lastOrNull { it.contains(packageName) }) {
+                        "SurfaceFlinger did not expose a layer for $packageName"
+                    }
                     val quoted = "'" + layer.replace("'", "'\\''") + "'"
                     val latency = ShellCommandExecutor.execute("dumpsys SurfaceFlinger --latency $quoted")
                     val now = System.nanoTime()
