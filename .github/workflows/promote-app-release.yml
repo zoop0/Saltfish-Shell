@@ -12,6 +12,11 @@ on:
         description: Successful Validate app release candidate workflow run ID
         required: true
         type: string
+      force_update:
+        description: Force all clients to update; users cannot skip this release
+        required: true
+        default: false
+        type: boolean
       confirm_publish:
         description: Explicitly confirm publishing to all users
         required: true
@@ -34,6 +39,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag_name }}
       VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+      FORCE_UPDATE: ${{ inputs.force_update }}
     steps:
       - name: Check out production branch
         uses: actions/checkout@v4
@@ -138,13 +144,14 @@ jobs:
             --argjson versionCode "$version_code" \
             --arg changelog "$changelog" \
             --arg publishedAt "$published_at" \
+            --arg forceUpdate "$FORCE_UPDATE" \
             --arg sourceCommit "$source_commit" \
             --arg signer "$signer" \
             --arg fileName "$asset_name" \
             --arg downloadUrl "$download_url" \
             --arg sha256 "$actual_sha" \
             --argjson sizeBytes "$size_bytes" \
-            '{schema:1,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
+            '{schema:1,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,forceUpdate:($forceUpdate == "true"),sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
             > docs/app-update.json
 
           git config user.name "github-actions[bot]"
@@ -159,4 +166,4 @@ jobs:
         if: success()
         run: |
           echo "## Saltfish Shell update published" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' docs/app-update.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' docs/app-update.json >> "$GITHUB_STEP_SUMMARY"
