@@ -73,7 +73,7 @@
         <p class="muted small">验证会读取 APK 包名、版本名/版本代码、签名证书、SHA-256，并从指定源码 Commit 重新构建后比对 APK 内容。签名密钥未配置或校验不通过时会拒绝正式推送。</p>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="versions">
         <div class="between"><div><h2>版本历史</h2><div class="muted small">正式版本、候选版本和草稿统一从 GitHub Releases 读取。</div></div><button id="refresh" class="secondary">刷新列表</button></div>
         <div id="releaseList" class="muted">正在读取版本…</div>
       </section>
