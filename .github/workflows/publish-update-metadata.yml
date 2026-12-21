@@ -1,27 +1,31 @@
-name: Publish app update metadata
+name: Validate release candidate
 
 on:
   release:
     types: [published]
 
 permissions:
-  contents: write
+  contents: read
+  actions: write
 
 concurrency:
-  group: app-update-metadata
+  group: release-candidate-${{ github.event.release.tag_name }}
   cancel-in-progress: false
 
 jobs:
-  publish-metadata:
+  validate-candidate:
+    # This workflow NEVER publishes the production update manifest.
+    # Every APK built during development remains outside the user update channel.
+    if: github.event.release.prerelease == false && github.event.release.draft == false
     runs-on: ubuntu-latest
     steps:
-      - name: Check out master
+      - name: Check out source
         uses: actions/checkout@v4
         with:
           ref: master
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Resolve release APK and metadata
+      - name: Download and inspect release APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -30,84 +34,65 @@ jobs:
         run: |
           set -euo pipefail
           release_json="$(gh api "repos/${GH_REPO}/releases/tags/${RELEASE_TAG}")"
-          apk_url="$(jq -r '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))][0].browser_download_url // empty' <<< "$release_json")"
-          apk_name="$(jq -r '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))][0].name // empty' <<< "$release_json")"
-          apk_size="$(jq -r '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))][0].size // 0' <<< "$release_json")"
-          release_name="$(jq -r '.name // .tag_name' <<< "$release_json")"
-          release_notes="$(jq -r '.body // ""' <<< "$release_json")"
-
-          if [[ -z "$apk_url" || -z "$apk_name" ]]; then
-            echo "No APK asset was attached to release ${RELEASE_TAG}."
+          if [[ "$(jq -r '.draft' <<< "$release_json")" != "false" || "$(jq -r '.prerelease' <<< "$release_json")" != "false" ]]; then
+            echo "Draft and prerelease releases are never eligible for production."
             exit 1
           fi
 
-          mkdir -p build docs
-          curl --fail --location --retry 3 "$apk_url" -o "build/${apk_name}"
-          actual_size="$(stat -c%s "build/${apk_name}")"
-          if [[ "$actual_size" -ne "$apk_size" ]]; then
-            echo "Downloaded APK size does not match the release asset metadata."
+          mapfile -t apk_assets < <(jq -r '.assets[] | select(.name | ascii_downcase | endswith(".apk")) | [.name,.browser_download_url,(.size|tostring)] | @tsv' <<< "$release_json")
+          if [[ "${#apk_assets[@]}" -ne 1 ]]; then
+            echo "A release candidate must contain exactly one APK asset."
             exit 1
           fi
 
-          sha256="$(sha256sum "build/${apk_name}" | awk '{print $1}')"
+          IFS=$'\t' read -r apk_name apk_url expected_size <<< "${apk_assets[0]}"
+          mkdir -p candidate
+          curl --fail --location --retry 3 "$apk_url" -o "candidate/${apk_name}"
+          actual_size="$(stat -c%s "candidate/${apk_name}")"
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "APK size mismatch."
+            exit 1
+          fi
+
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           aapt="${build_tools}/aapt"
-          if [[ ! -x "$aapt" ]]; then
-            echo "Android aapt was not found on the runner."
-            exit 1
-          fi
-
-          badging="$("$aapt" dump badging "build/${apk_name}")"
+          apksigner="${build_tools}/apksigner"
+          badging="$("$aapt" dump badging "candidate/${apk_name}")"
+          package_name="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
           version_name="$(sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
           version_code="$(sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
-          package_name="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
-
-          if [[ -z "$version_code" || -z "$version_name" || -z "$package_name" ]]; then
-            echo "Could not read package identity and version from the APK."
+          if [[ -z "$package_name" || -z "$version_name" || ! "$version_code" =~ ^[0-9]+$ ]]; then
+            echo "APK package identity or version could not be verified."
             exit 1
           fi
 
+          "$apksigner" verify --verbose "candidate/${apk_name}"
+          signer_output="$("$apksigner" verify --print-certs "candidate/${apk_name}")"
+          signer_sha256="$(sed -n 's/.*certificate SHA-256 digest: *//p' <<< "$signer_output" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$signer_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Could not verify APK signing certificate fingerprint."
+            exit 1
+          fi
+
+          sha256="$(sha256sum "candidate/${apk_name}" | awk '{print $1}')"
           jq -n \
+            --arg tag "$RELEASE_TAG" \
             --arg packageName "$package_name" \
             --arg versionName "$version_name" \
             --argjson versionCode "$version_code" \
-            --arg releaseTag "$RELEASE_TAG" \
-            --arg releaseName "$release_name" \
-            --arg releaseNotes "$release_notes" \
             --arg apkName "$apk_name" \
             --arg apkUrl "$apk_url" \
             --arg sha256 "$sha256" \
-            --argjson apkSize "$actual_size" \
+            --arg signerSha256 "$signer_sha256" \
+            --argjson sizeBytes "$actual_size" \
             --arg publishedAt "$(jq -r '.published_at' <<< "$release_json")" \
-            '{
-              schemaVersion: 1,
-              packageName: $packageName,
-              versionName: $versionName,
-              versionCode: $versionCode,
-              releaseTag: $releaseTag,
-              releaseName: $releaseName,
-              releaseNotes: $releaseNotes,
-              apk: {
-                fileName: $apkName,
-                downloadUrl: $apkUrl,
-                sizeBytes: $apkSize,
-                sha256: $sha256
-              },
-              publishedAt: $publishedAt
-            }' > docs/app-update.json
+            '{status:"candidate_only_not_published", releaseTag:$tag, packageName:$packageName, versionName:$versionName, versionCode:$versionCode, apk:{fileName:$apkName,downloadUrl:$apkUrl,sizeBytes:$sizeBytes,sha256:$sha256,signerCertificateSha256:$signerSha256},publishedAt:$publishedAt}' \
+            > candidate/release-candidate.json
+          cat candidate/release-candidate.json
 
-          jq . docs/app-update.json
-
-      - name: Commit update metadata
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/app-update.json
-          if git diff --cached --quiet; then
-            echo "Update metadata is unchanged."
-            exit 0
-          fi
-          git commit -m "Publish app update metadata"
-          git push origin HEAD:master
+      - name: Store candidate report privately as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-${{ github.event.release.tag_name }}
+          path: candidate/release-candidate.json
+          retention-days: 30
