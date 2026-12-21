@@ -3,6 +3,8 @@ package com.sukisu.nova.ui.component
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +39,6 @@ import com.sukisu.nova.ui.theme.ThemeController
 import com.sukisu.nova.ui.theme.Typography
 import com.sukisu.nova.ui.theme.animateAsState
 import com.sukisu.nova.ui.theme.rememberKernelSUColorScheme
-import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +56,13 @@ fun AppUpdateGate(enabled: Boolean) {
     var isInstalling by remember { mutableStateOf(false) }
     var installSubmitted by remember { mutableStateOf(false) }
     var installError by remember { mutableStateOf<String?>(null) }
+    var canInstallPackages by remember {
+        mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls())
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+    }
 
     LaunchedEffect(enabled) {
         if (!enabled || BuildConfig.IS_PR_BUILD) return@LaunchedEffect
@@ -79,8 +87,7 @@ fun AppUpdateGate(enabled: Boolean) {
     }
 
     val currentUpdate = update ?: return
-    val showInstallPermissionAction = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-        !context.packageManager.canRequestPackageInstalls()
+    val showInstallPermissionAction = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallPackages
 
     val dialog: @Composable () -> Unit = {
         AlertDialog(
@@ -130,14 +137,15 @@ fun AppUpdateGate(enabled: Boolean) {
                             isInstalling = true
                             installError = null
                             try {
-                                val keepApk = withContext(Dispatchers.IO) {
+                                installSubmitted = false
+                                val installedImmediately = withContext(Dispatchers.IO) {
                                     val settings = SettingsRepositoryImpl()
                                     CiManagerUpdater(context).updateAndInstall(
                                         currentUpdate,
                                         keepApk = !settings.autoDeleteUpdateApk,
                                     )
                                 }
-                                if (keepApk) {
+                                if (installedImmediately) {
                                     update = null
                                 } else {
                                     installSubmitted = true
