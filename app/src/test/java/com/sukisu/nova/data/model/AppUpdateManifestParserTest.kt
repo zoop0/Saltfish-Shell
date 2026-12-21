@@ -1,0 +1,61 @@
+package com.sukisu.nova.data.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AppUpdateManifestParserTest {
+    private fun manifest(
+        status: String = "published",
+        packageName: String = "com.sukisu.nova",
+        downloadUrl: String = "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.2.0/SaltfishShell.apk",
+        sha256: String = "a".repeat(64),
+    ) = """
+        {
+          "schema": 1,
+          "status": "$status",
+          "packageName": "$packageName",
+          "versionName": "1.2.0",
+          "versionCode": 120,
+          "changelog": "Bug fixes",
+          "apk": {
+            "fileName": "SaltfishShell.apk",
+            "downloadUrl": "$downloadUrl",
+            "sha256": "$sha256",
+            "sizeBytes": 123456
+          }
+        }
+    """.trimIndent()
+
+    @Test
+    fun acceptsOnlyPublishedOfficialPackageWithChecksum() {
+        val result = AppUpdateManifestParser.parse(manifest(), "com.sukisu.nova")
+        requireNotNull(result)
+        assertEquals(120L, result.versionCode)
+        assertEquals("1.2.0", result.versionName)
+        assertEquals("a".repeat(64), result.sha256)
+        assertEquals("Bug fixes", result.changelog)
+    }
+
+    @Test
+    fun rejectsCandidateOrDisabledManifest() {
+        assertNull(AppUpdateManifestParser.parse(manifest(status = "disabled"), "com.sukisu.nova"))
+        assertNull(AppUpdateManifestParser.parse(manifest(status = "candidate_only_not_published"), "com.sukisu.nova"))
+    }
+
+    @Test
+    fun rejectsDifferentPackageAndUntrustedAssetHost() {
+        assertNull(AppUpdateManifestParser.parse(manifest(packageName = "com.other.app"), "com.sukisu.nova"))
+        assertNull(
+            AppUpdateManifestParser.parse(
+                manifest(downloadUrl = "https://example.com/SaltfishShell.apk"),
+                "com.sukisu.nova",
+            ),
+        )
+    }
+
+    @Test
+    fun rejectsMissingOrMalformedChecksum() {
+        assertNull(AppUpdateManifestParser.parse(manifest(sha256 = "1234"), "com.sukisu.nova"))
+    }
+}
