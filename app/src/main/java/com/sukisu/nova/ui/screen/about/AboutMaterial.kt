@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.about
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -269,13 +270,41 @@ fun AboutScreenMaterial(
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("NH", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
+                                    Text("NN", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("NH科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("NN科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(stringResource(R.string.about_support), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        actions.onOpenLink("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003")
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.ic_qq_penguin),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        stringResource(R.string.about_join_qq),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        stringResource(R.string.about_qq_group_summary),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
