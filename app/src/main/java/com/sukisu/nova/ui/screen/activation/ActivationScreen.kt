@@ -119,21 +119,24 @@ fun ActivationScreen(onBack: () -> Unit) {
     var pairingPortInput by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()) }
     var pairingCodeInput by remember { mutableStateOf("") }
     var pairingInputError by remember { mutableStateOf<String?>(null) }
-    var showPairingDialog by remember { mutableStateOf(pairingPrefs.getString("state", "idle") == "found") }
+    var showPairingDialog by remember { mutableStateOf(pairingPrefs.getString("state", "idle") in setOf("searching", "found")) }
     fun selectMethod(method: ActivationMethod) {
         selected = method
-        if (method == ActivationMethod.WIRELESS && pairingState == "found") showPairingDialog = true
+        if (method == ActivationMethod.WIRELESS && pairingState in setOf("searching", "found")) showPairingDialog = true
     }
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") {
                 pairingState = statePrefs.getString("state", "idle") ?: "idle"
-                if (pairingState == "found" && selected == ActivationMethod.WIRELESS) {
-                    pairingPortInput = statePrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()
-                    pairingCodeInput = ""
-                    pairingInputError = null
+                if (pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
+                    val discoveredPort = statePrefs.getInt("found_port", -1)
+                    if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
+                    if (pairingState == "found") {
+                        pairingCodeInput = ""
+                        pairingInputError = null
+                    }
                     showPairingDialog = true
-                } else if (pairingState != "found") showPairingDialog = false
+                } else if (pairingState !in setOf("searching", "found")) showPairingDialog = false
             }
             if (key == "result") {
                 val activated = hasCurrentActivation()
@@ -154,8 +157,9 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
-        if (pairingState == "found" && selected == ActivationMethod.WIRELESS) {
-            pairingPortInput = pairingPrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()
+        if (pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
+            val discoveredPort = pairingPrefs.getInt("found_port", -1)
+            if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
             showPairingDialog = true
         }
         isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
@@ -258,8 +262,8 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showPairingDialog && pairingState == "found" && selected == ActivationMethod.WIRELESS) {
-        val discoveredHost = pairingPrefs.getString("found_host", "").orEmpty()
+    if (showPairingDialog && pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
+        val discoveredHost = pairingPrefs.getString("found_host", null)?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
         val parsedPort = pairingPortInput.toIntOrNull()
         AlertDialog(
             onDismissRequest = { showPairingDialog = false },
@@ -284,9 +288,9 @@ fun ActivationScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 Button(
-                    enabled = parsedPort != null && parsedPort in 1..65535 && pairingCodeInput.length == 6 && discoveredHost.isNotBlank(),
+                    enabled = pairingState in setOf("searching", "found") && parsedPort != null && parsedPort in 1..65535 && pairingCodeInput.length == 6,
                     onClick = {
-                        if (parsedPort == null || parsedPort !in 1..65535 || pairingCodeInput.length != 6 || discoveredHost.isBlank()) {
+                        if (pairingState !in setOf("searching", "found") || parsedPort == null || parsedPort !in 1..65535 || pairingCodeInput.length != 6) {
                             pairingInputError = context.getString(R.string.pairing_invalid_input)
                         } else {
                             val intent = AdbPairingService.replyIntent(context, discoveredHost, parsedPort!!, pairingCodeInput)
