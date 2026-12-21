@@ -320,7 +320,7 @@ private fun PermissionGrantRow(
                 }
             }
             Button(onClick = onClick, enabled = !granted) {
-                Text(stringResource(if (granted) R.string.island_permission_granted else R.string.island_permission_go))
+                Text(if (granted) stringResource(R.string.island_permission_granted) else action)
             }
         }
     }
