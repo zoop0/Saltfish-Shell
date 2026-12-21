@@ -154,7 +154,7 @@ class CiManagerUpdater(private val context: Context) {
             ?: throw IOException(context.getString(R.string.ci_update_invalid_apk))
         if (candidate.packageName != BuildConfig.APPLICATION_ID ||
             candidate.longVersionCodeCompat() != expectedVersionCode ||
-            candidate.versionName != expectedVersionName ||
+            (expectedVersionName.isNotBlank() && candidate.versionName != expectedVersionName) ||
             abi !in apkAbis(apk)) {
             throw IOException(context.getString(R.string.ci_update_invalid_apk))
         }
