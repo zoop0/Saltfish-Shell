@@ -2087,4 +2087,7 @@
     <string name="settings_feedback_send_email">Send email</string>
     <string name="settings_feedback_email_copied">Email address copied</string>
     <string name="settings_feedback_email_open_failed">No email app is available</string>
+    <string name="terminal_stderr_prefix">[stderr] </string>
+    <string name="terminal_exit_code">Exit code: %1$d</string>
+    <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
 </resources>
