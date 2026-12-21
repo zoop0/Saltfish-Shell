@@ -136,7 +136,10 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             }
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    AdbSessionManager.executeStreaming(input) { chunk -> updates.trySend(chunk) }
+                    AdbSessionManager.executeStreamingWithExit(input) { isStderr, chunk ->
+                        val rendered = if (isStderr) context.getString(R.string.terminal_stderr_prefix) + chunk else chunk
+                        updates.trySend(rendered)
+                    }
                 }
             }
             updates.close()
@@ -148,15 +151,24 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     if (liveOutput.isNotEmpty()) append("\n")
                     append(context.getString(R.string.terminal_stopped))
                 }
-            } else {
-                header + if (result.isSuccess) {
-                    result.getOrNull().orEmpty().ifBlank { context.getString(R.string.terminal_no_output) }
-                } else {
-                    buildString {
-                        append(liveOutput)
-                        if (liveOutput.isNotEmpty()) append("\n")
-                        append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
+            } else if (result.isSuccess) {
+                val execution = result.getOrThrow()
+                buildString {
+                    append(header)
+                    append(liveOutput.toString().ifBlank { context.getString(R.string.terminal_no_output) })
+                    append("\n")
+                    if (execution.exitCode != null) {
+                        append(context.getString(R.string.terminal_exit_code, execution.exitCode))
+                    } else {
+                        append(context.getString(R.string.terminal_exit_code_unavailable))
                     }
+                }
+            } else {
+                buildString {
+                    append(header)
+                    append(liveOutput)
+                    if (liveOutput.isNotEmpty()) append("\n")
+                    append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
                 }
             }
             shellConnected = AdbSessionManager.isConnected()

@@ -5,6 +5,13 @@ import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 
+data class AdbShellExecutionResult(
+    val stdout: String,
+    val stderr: String,
+    /** Null only when the daemon requires the legacy shell protocol. */
+    val exitCode: Int?,
+)
+
 /**
  * Keeps the verified ADB TLS transport alive while the pairing foreground service runs.
  * Commands are serialized because ADB packets share one socket.
@@ -73,6 +80,48 @@ object AdbSessionManager {
     }
 
     /**
+     * Preferred terminal path: ADB shell v2 exposes stderr and the real process
+     * exit code. Older daemons fall back to the legacy merged output stream.
+     */
+    fun executeStreamingWithExit(
+        command: String,
+        onOutput: (isStderr: Boolean, text: String) -> Unit,
+    ): AdbShellExecutionResult = synchronized(commandLock) {
+        val active = synchronized(stateLock) {
+            checkNotNull(client) { "ADB shell is not connected" }
+        }
+        val stdout = StringBuilder()
+        val stderr = StringBuilder()
+        val stdoutDecoder = Utf8StreamDecoder { text ->
+            stdout.append(text)
+            onOutput(false, text)
+        }
+        val stderrDecoder = Utf8StreamDecoder { text ->
+            stderr.append(text)
+            onOutput(true, text)
+        }
+
+        val exitCode = try {
+            active.shellCommandV2(
+                command = command,
+                onStdout = stdoutDecoder::append,
+                onStderr = stderrDecoder::append,
+            )
+        } catch (_: AdbShellV2UnsupportedException) {
+            active.shellCommand(command, stdoutDecoder::append)
+            stdoutDecoder.finish()
+            return@synchronized AdbShellExecutionResult(
+                stdout = stdout.toString(),
+                stderr = "",
+                exitCode = null,
+            )
+        }
+        stdoutDecoder.finish()
+        stderrDecoder.finish()
+        AdbShellExecutionResult(stdout.toString(), stderr.toString(), exitCode)
+    }
+
+    /**
      * Close outside commandLock so the socket can be interrupted while a long
      * running shell command is blocked waiting for its next output packet.
      */
@@ -81,5 +130,38 @@ object AdbSessionManager {
             client.also { client = null }
         }
         active?.close()
+    }
+
+    private class Utf8StreamDecoder(private val onText: (String) -> Unit) {
+        private val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPLACE)
+            .onUnmappableCharacter(CodingErrorAction.REPLACE)
+        private var pending = ByteArray(0)
+        private var finished = false
+
+        fun append(bytes: ByteArray) {
+            if (bytes.isEmpty() || finished) return
+            val combined = ByteArray(pending.size + bytes.size)
+            pending.copyInto(combined)
+            bytes.copyInto(combined, pending.size)
+            val input = ByteBuffer.wrap(combined)
+            val chars = CharBuffer.allocate((combined.size * decoder.maxCharsPerByte()).toInt() + 2)
+            decoder.decode(input, chars, false)
+            pending = combined.copyOfRange(input.position(), combined.size)
+            chars.flip()
+            if (chars.hasRemaining()) onText(chars.toString())
+        }
+
+        fun finish() {
+            if (finished) return
+            val input = ByteBuffer.wrap(pending)
+            val chars = CharBuffer.allocate((pending.size * decoder.maxCharsPerByte()).toInt() + 2)
+            decoder.decode(input, chars, true)
+            decoder.flush(chars)
+            chars.flip()
+            if (chars.hasRemaining()) onText(chars.toString())
+            pending = ByteArray(0)
+            finished = true
+        }
     }
 }

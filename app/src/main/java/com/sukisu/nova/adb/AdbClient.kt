@@ -18,12 +18,36 @@ import com.sukisu.nova.adb.AdbProtocol.A_WRTE
 import com.sukisu.nova.adb.AdbProtocol.A_CLSE
 import java.io.Closeable
 import java.io.DataInputStream
+import java.io.IOException
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
+
+class AdbShellV2UnsupportedException(message: String) : IOException(message)
+
+sealed interface AdbShellV2Packet {
+    data class Output(val isStderr: Boolean, val bytes: ByteArray) : AdbShellV2Packet
+    data class Exit(val code: Int) : AdbShellV2Packet
+    data class Unknown(val streamId: Int) : AdbShellV2Packet
+}
+
+internal fun parseAdbShellV2Packet(data: ByteArray): AdbShellV2Packet {
+    require(data.isNotEmpty()) { "ADB shell v2 packet has no stream identifier" }
+    val streamId = data[0].toInt() and 0xff
+    val payload = data.copyOfRange(1, data.size)
+    return when (streamId) {
+        1 -> AdbShellV2Packet.Output(isStderr = false, bytes = payload)
+        2 -> AdbShellV2Packet.Output(isStderr = true, bytes = payload)
+        3 -> {
+            require(payload.isNotEmpty()) { "ADB shell v2 returned an empty exit status" }
+            AdbShellV2Packet.Exit(payload[0].toInt() and 0xff)
+        }
+        else -> AdbShellV2Packet.Unknown(streamId)
+    }
+}
 
 class AdbClient(
     private val host: String,
@@ -105,6 +129,53 @@ class AdbClient(
             }
             A_CLSE -> write(A_CLSE, localId, message.arg0)
             else -> error("ADB shell channel was not opened")
+        }
+    }
+
+    /**
+     * Executes a command through ADB shell protocol v2. Unlike the legacy shell
+     * stream, v2 keeps stdout, stderr and the process exit status separate.
+     */
+    fun shellCommandV2(
+        command: String,
+        onStdout: (ByteArray) -> Unit,
+        onStderr: (ByteArray) -> Unit,
+    ): Int {
+        require(command.isNotBlank()) { "Command must not be blank" }
+        runCatching { socket?.soTimeout = 0 }
+        runCatching { tlsSocket?.soTimeout = 0 }
+        val localId = 1
+        write(A_OPEN, localId, 0, "shell,v2,raw:$command")
+        val opened = read()
+        if (opened.command == A_CLSE) {
+            write(A_CLSE, localId, opened.arg0)
+            throw AdbShellV2UnsupportedException("ADB daemon does not support shell protocol v2")
+        }
+        check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
+        val remoteId = opened.arg0
+        var exitCode: Int? = null
+        while (true) {
+            val message = read()
+            when (message.command) {
+                A_WRTE -> {
+                    val packet = message.data
+                    if (packet != null && packet.isNotEmpty()) {
+                        when (val frame = parseAdbShellV2Packet(packet)) {
+                            is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
+                                if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
+                            }
+                            is AdbShellV2Packet.Exit -> exitCode = frame.code
+                            is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
+                        }
+                    }
+                    write(A_OKAY, localId, remoteId)
+                }
+                A_CLSE -> {
+                    write(A_CLSE, localId, remoteId)
+                    return exitCode ?: error("ADB shell v2 closed without an exit status")
+                }
+                else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
+            }
         }
     }
 

@@ -2082,4 +2082,7 @@
     <string name="settings_feedback_send_email">寄送郵件</string>
     <string name="settings_feedback_email_copied">信箱地址已複製</string>
     <string name="settings_feedback_email_open_failed">找不到可用的郵件應用程式</string>
+    <string name="terminal_stderr_prefix">[錯誤輸出] </string>
+    <string name="terminal_exit_code">結束代碼：%1$d</string>
+    <string name="terminal_exit_code_unavailable">目前的 ADB 服務不支援讀取結束代碼</string>
 </resources>

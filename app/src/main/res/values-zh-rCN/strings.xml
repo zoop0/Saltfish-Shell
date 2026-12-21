@@ -2081,4 +2081,7 @@
     <string name="settings_feedback_send_email">发送邮件</string>
     <string name="settings_feedback_email_copied">邮箱地址已复制</string>
     <string name="settings_feedback_email_open_failed">未找到可用的邮件应用</string>
+    <string name="terminal_stderr_prefix">[错误输出] </string>
+    <string name="terminal_exit_code">退出代码：%1$d</string>
+    <string name="terminal_exit_code_unavailable">当前 ADB 服务不支持读取退出代码</string>
 </resources>
