@@ -79,10 +79,10 @@ fun checkNewCiVersion(): LatestVersionInfo {
             if (!response.isSuccessful) return LatestVersionInfo()
             val json = org.json.JSONObject(response.body.string())
             val assets = json.getJSONArray("assets")
-            val versionCode = Regex("""\\((\\d+)\\)""").find(json.optString("name"))
+            val versionCode = Regex("""\((\d+)\)""").find(json.optString("name"))
                 ?.groupValues?.get(1)?.toLongOrNull() ?: return LatestVersionInfo()
             val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: return LatestVersionInfo()
-            val pattern = Regex("""^SukiSU_Nova_.+_${versionCode}-${Regex.escape(abi)}-release\\.apk$""")
+            val pattern = Regex("""^SukiSU_Nova_.+_${versionCode}-${Regex.escape(abi)}-release\.apk$""")
             val apk = (0 until assets.length()).asSequence()
                 .mapNotNull { assets.optJSONObject(it) }
                 .firstOrNull { pattern.matches(it.optString("name")) }
