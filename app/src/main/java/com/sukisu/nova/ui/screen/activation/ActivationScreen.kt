@@ -342,9 +342,8 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     }
                                     ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
                                     ActivationMethod.TERMINAL -> {
-                                        // The terminal option opens the in-app terminal directly.
-                                        // It must not redirect users to Developer Options.
-                                        navigator.push(Route.Terminal)
+                                        // Android 10 and earlier use the non-interactive activation preflight.
+                                        navigator.push(Route.TerminalDebug)
                                         isConnecting = false
                                     }
                                     ActivationMethod.PC_CODE -> {
