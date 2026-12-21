@@ -1947,7 +1947,7 @@
     <string name="donation_payment_not_configured">微信支付商户 API 尚未接入，目前无法生成真实收款二维码；不会发起任何付款。</string>
     <string name="donation_footer">你的每一份支持，都会成为我们持续更新的动力，让 Saltfish Shell 变得更好。</string>
     <string name="donation_disclaimer_title">赞赏须知</string>
-    <string name="donation_disclaimer">赞赏完全出于赞赏者自愿，是否付款及付款金额均由赞赏者自行决定。作者不以赞赏作为使用软件的条件，赞赏也不代表购买商品或服务。付款前请仔细核对收款方和金额。付款后如有误付或争议，请通过微信支付官方客服及争议处理渠道解决。本声明不免除法律规定不得排除的责任。</string>
+    <string name="donation_disclaimer">所有赞赏均为自愿行为，是否付款及金额由付款者自行决定。作者不会以赞赏作为使用软件的条件，也不发起、控制或经手付款及退款。请勿利用赞赏码进行恶意转账、骚扰或其他违法行为。如遇未经请求的恶意付款、误付或争议，请通过微信支付官方客服、举报及争议处理渠道处理。作者并非自愿赞赏交易的一方。本声明不免除法律规定不得排除的责任。</string>
     <string name="battery_magic_title">电池魔术师</string>
     <string name="battery_magic_level">模拟电量：%1$d%%</string>
     <string name="battery_magic_status">模拟电池状态</string>
