@@ -2084,4 +2084,5 @@
     <string name="terminal_stderr_prefix">[错误输出] </string>
     <string name="terminal_exit_code">退出代码：%1$d</string>
     <string name="terminal_exit_code_unavailable">当前 ADB 服务不支持读取退出代码</string>
+    <string name="ci_update_checksum_mismatch">APK 校验失败，已取消更新。</string>
 </resources>
