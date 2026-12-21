@@ -54,3 +54,8 @@ base64 -w0 saltfish-release.jks
 ## 正式更新清单
 
 `docs/app-update.json` 默认是 `status: "disabled"` 且 `forceUpdate: false`。只有人工发布工作流会把它改为 `published`。客户端检查包名、下载地址和 SHA-256，并在安装前检查 APK 签名。旧清单缺少 `forceUpdate` 时按普通可跳过更新处理；格式错误的值会被拒绝。强制更新需要成功读取到正式清单才会生效；离线或 GitHub 不可达时，客户端无法得知新发布的强制版本。
+
+
+## 全员公告
+
+管理页的“公告测试 / 全员推送”可发布或停止公告。发布后 Android 客户端在启动时读取 `docs/app-announcement.json`，每个公告 ID 对每台设备最多展示一次；用户可点击“跳过公告”或关闭弹窗，不会阻断应用使用。公告不等同于系统推送通知：用户需要打开应用或返回应用时才能拉取。管理员 Token 仅在浏览器内存中使用，发布公告需要 Contents 写入权限。
