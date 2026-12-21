@@ -1,6 +1,5 @@
 package com.sukisu.nova.ui.screen.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,17 +28,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -50,7 +45,6 @@ import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
 import com.sukisu.nova.R
-import kotlinx.coroutines.launch
 
 @Composable
 fun SettingPager(
@@ -58,19 +52,8 @@ fun SettingPager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
-    val context = LocalContext.current
     val settings = viewModel<SettingsViewModel>()
-    val scope = rememberCoroutineScope()
-    var bootEnabled by remember { mutableStateOf(false) }
-    var bootLoading by remember { mutableStateOf(true) }
-    var suDowngradeEnabled by remember { mutableStateOf(false) }
     var showUiStyleDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        bootEnabled = RootStartupManager.isEnabled(context)
-        suDowngradeEnabled = context.getSharedPreferences("saltfish_security", 0).getBoolean("auto_downgrade_su", false)
-        bootLoading = false
-    }
-
     if (showUiStyleDialog) {
         AlertDialog(
             onDismissRequest = { showUiStyleDialog = false },
@@ -109,54 +92,6 @@ fun SettingPager(
         ) {
             Text(stringResource(R.string.settings_title_custom), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-            SettingsSection(stringResource(R.string.settings_feature)) {
-                SettingsToggleAction(
-                    title = stringResource(R.string.settings_root_autostart),
-                    description = stringResource(R.string.settings_root_autostart_desc),
-                    checked = bootEnabled,
-                    loading = bootLoading,
-                    onCheckedChange = { checked ->
-                        scope.launch {
-                            bootLoading = true
-                            val result = runCatching {
-                                RootStartupManager.setEnabled(checked, context.packageName, context)
-                            }
-                            if (result.isSuccess) {
-                                bootEnabled = checked
-                                Toast.makeText(
-                                    context,
-                                    context.getString(if (checked) R.string.settings_root_autostart_enabled else R.string.settings_root_autostart_disabled),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.settings_root_autostart_failed, result.exceptionOrNull()?.message.orEmpty()),
-                                    Toast.LENGTH_LONG,
-                                ).show()
-                            }
-                            bootLoading = false
-                        }
-                    },
-                )
-                SettingsToggleAction(
-                    title = stringResource(R.string.settings_su_downgrade),
-                    description = stringResource(R.string.settings_su_downgrade_desc),
-                    checked = suDowngradeEnabled,
-                    loading = false,
-                    onCheckedChange = { checked ->
-                        context.getSharedPreferences("saltfish_security", 0)
-                            .edit().putBoolean("auto_downgrade_su", checked).apply()
-                        suDowngradeEnabled = checked
-                        Toast.makeText(
-                            context,
-                            context.getString(if (checked) R.string.settings_su_downgrade_enabled else R.string.settings_su_downgrade_disabled),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    },
-                )
-            }
-
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Terminal) })
@@ -188,28 +123,6 @@ fun SettingPager(
                     onClick = { navigator.push(Route.MoreSettings) })
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsToggleAction(
-    title: String,
-    description: String,
-    checked: Boolean,
-    loading: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, enabled = !loading, onCheckedChange = onCheckedChange)
     }
 }
 
