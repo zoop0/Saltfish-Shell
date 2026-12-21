@@ -10,20 +10,25 @@ import java.nio.charset.CodingErrorAction
  * Commands are serialized because ADB packets share one socket.
  */
 object AdbSessionManager {
-    private val lock = Any()
+    private val stateLock = Any()
+    private val commandLock = Any()
     private var client: AdbClient? = null
 
     fun install(newClient: AdbClient) {
-        synchronized(lock) {
-            client?.close()
-            client = newClient
+        synchronized(commandLock) {
+            val previous = synchronized(stateLock) {
+                client.also { client = newClient }
+            }
+            previous?.close()
         }
     }
 
-    fun isConnected(): Boolean = synchronized(lock) { client != null }
+    fun isConnected(): Boolean = synchronized(stateLock) { client != null }
 
-    fun execute(command: String): String = synchronized(lock) {
-        val active = checkNotNull(client) { "ADB shell is not connected" }
+    fun execute(command: String): String = synchronized(commandLock) {
+        val active = synchronized(stateLock) {
+            checkNotNull(client) { "ADB shell is not connected" }
+        }
         val output = ByteArrayOutputStream()
         active.shellCommand(command) { bytes -> output.write(bytes) }
         String(output.toByteArray(), Charsets.UTF_8)
@@ -34,8 +39,10 @@ object AdbSessionManager {
      * output for every ADB packet. The stateful decoder preserves UTF-8 characters
      * that happen to be split across packet boundaries.
      */
-    fun executeStreaming(command: String, onOutput: (String) -> Unit): String = synchronized(lock) {
-        val active = checkNotNull(client) { "ADB shell is not connected" }
+    fun executeStreaming(command: String, onOutput: (String) -> Unit): String = synchronized(commandLock) {
+        val active = synchronized(stateLock) {
+            checkNotNull(client) { "ADB shell is not connected" }
+        }
         val output = ByteArrayOutputStream()
         val decoder = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPLACE)
@@ -65,10 +72,14 @@ object AdbSessionManager {
         String(output.toByteArray(), Charsets.UTF_8)
     }
 
+    /**
+     * Close outside commandLock so the socket can be interrupted while a long
+     * running shell command is blocked waiting for its next output packet.
+     */
     fun close() {
-        synchronized(lock) {
-            client?.close()
-            client = null
+        val active = synchronized(stateLock) {
+            client.also { client = null }
         }
+        active?.close()
     }
 }
