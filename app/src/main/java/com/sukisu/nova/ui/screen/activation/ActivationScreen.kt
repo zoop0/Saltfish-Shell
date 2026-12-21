@@ -342,9 +342,8 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     }
                                     ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
                                     ActivationMethod.TERMINAL -> {
-                                        // The terminal option opens the in-app terminal directly.
-                                        // It must not redirect users to Developer Options.
-                                        navigator.push(Route.Terminal)
+                                        // Android 10 and earlier use the non-interactive activation preflight.
+                                        navigator.push(Route.TerminalDebug)
                                         isConnecting = false
                                     }
                                     ActivationMethod.PC_CODE -> {
@@ -400,7 +399,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                             MethodRow(ActivationMethod.WIRELESS, selected) { selectMethod(it) }
                             MethodRow(ActivationMethod.WIRELESS_AUTO, selected) { selectMethod(it) }
                         }
-                        MethodRow(ActivationMethod.TERMINAL, selected) { selectMethod(it) }
+                        if (!wirelessAvailable) {
+                            MethodRow(ActivationMethod.TERMINAL, selected) { selectMethod(it) }
+                        }
                         Text(stringResource(R.string.activation_pc), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp))

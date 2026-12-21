@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.ui.util.ShellCommandExecutor
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
@@ -74,16 +73,18 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         pendingCommand = diagnostic
         running = true
         output = "$ $diagnostic\n"
-        val result = runCatching { ShellCommandExecutor.execute(diagnostic) }
+        if (!AdbSessionManager.isConnected()) {
+            output += context.getString(R.string.terminal_auto_check_no_permission)
+            output += "\n\n" + context.getString(R.string.terminal_android10_requires_external)
+            running = false
+            return@LaunchedEffect
+        }
+        val result = runCatching { AdbSessionManager.execute(diagnostic) }
         if (result.isSuccess) {
             val details = result.getOrNull().orEmpty()
             output += details.ifBlank { context.getString(R.string.terminal_no_output) }
             val uid = details.lineSequence().firstOrNull()?.trim()
-            val backend = when {
-                uid == "0" -> "root"
-                uid == "2000" && AdbSessionManager.isConnected() -> "adb_shell"
-                else -> null
-            }
+            val backend = if (uid == "2000" && AdbSessionManager.isConnected()) "adb_shell" else null
             if (backend != null) {
                 val currentBoot = runCatching {
                     Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -95,19 +96,18 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     .putInt("activation_boot_count", currentBoot)
                     .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                     .apply()
-                output += "\n\n" + context.getString(
-                    if (backend == "root") R.string.terminal_auto_check_root_success
-                    else R.string.terminal_auto_check_adb_success
-                )
+                output += "\n\n" + context.getString(R.string.terminal_auto_check_adb_success)
             } else {
-                output += "\\n\\n" + context.getString(R.string.terminal_auto_check_no_permission)
+                output += "\n\n" + context.getString(R.string.terminal_auto_check_no_permission)
+                output += "\n\n" + context.getString(R.string.terminal_android10_requires_external)
             }
         } else {
             output += context.getString(
                 R.string.terminal_failed,
                 result.exceptionOrNull()?.message.orEmpty(),
             )
-            output += "\\n\\n" + context.getString(R.string.terminal_auto_check_no_permission)
+            output += "\n\n" + context.getString(R.string.terminal_auto_check_no_permission)
+            output += "\n\n" + context.getString(R.string.terminal_android10_requires_external)
         }
         running = false
     }
@@ -152,7 +152,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     }
     val backendLabel = when {
         shellConnected -> stringResource(R.string.terminal_backend_adb)
-        runStartupCheck -> stringResource(R.string.terminal_backend_root)
+        runStartupCheck -> stringResource(R.string.terminal_backend_missing)
         else -> stringResource(R.string.terminal_backend_missing)
     }
     val commandEntryAllowed = !runStartupCheck && shellConnected

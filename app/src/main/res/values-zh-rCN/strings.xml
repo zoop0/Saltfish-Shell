@@ -1851,7 +1851,7 @@
     <string name="activation_wireless_auto_hint">此功能仅在本次激活过程中读取 Android 设置中的配对码页面。若设备不向无障碍服务提供配对码，请使用普通无线配对输入方式。开启无线调试及系统确认仍由你操作。</string>
     <string name="pairing_accessibility_service_description">仅在免手动无线激活期间读取 Android 设置中可见的配对码，并提交给 Saltfish Shell；忽略其他应用的内容。</string>
     <string name="activation_terminal">终端调试</string>
-    <string name="activation_terminal_desc">Android 10 及以下或无线调试不可用时使用</string>
+    <string name="activation_terminal_desc">Android 10 及以下自动检查 ADB Shell 是否已授权；若没有可用 Shell，会说明可行的后续方式。</string>
     <string name="activation_pc">电脑调试</string>
     <string name="activation_pc_code">电脑调试 · 代码调试</string>
     <string name="activation_pc_code_desc">通过电脑执行配对与连接命令</string>
@@ -2063,4 +2063,5 @@
     <string name="island_permission_accessibility_desc">仅在你主动启动免手动激活时读取 Android 设置中的配对码页面，不读取其他应用内容。</string>
     <string name="island_permission_background_title">后台持续运行授权</string>
     <string name="island_permission_background_desc">可将应用加入电池优化白名单，帮助流动岛持续运行；此项可选，仍受系统后台限制。</string>
+    <string name="terminal_android10_requires_external">Android 10 及以下没有系统无线调试配对码流程，普通应用无法自行取得 ADB Shell。请连接已授权的电脑使用 ADB；如果设备确实拥有 Root，也可选择独立的 Root 激活方式。</string>
 </resources>
