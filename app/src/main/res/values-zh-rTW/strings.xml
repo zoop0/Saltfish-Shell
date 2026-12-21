@@ -1910,6 +1910,8 @@
     <string name="pairing_service_found_title">已找到配對服務</string>
     <string name="pairing_service_found_text">已找到配對服務。請在流動島或此通知的輸入框中填寫系統顯示的六位配對碼。</string>
     <string name="pairing_input_hint">配對碼</string>
+    <string name="pairing_port_label">配對連接埠</string>
+    <string name="pairing_manual_dialog_hint">請輸入 Android 系統顯示的六位配對碼。配對連接埠會自動探索，也可以手動修改。</string>
     <string name="pairing_enter_code">輸入配對碼</string>
     <string name="pairing_submit_code">提交配對碼</string>
     <string name="pairing_working_title">正在與 Android 配對</string>
