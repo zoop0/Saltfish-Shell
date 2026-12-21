@@ -18,6 +18,7 @@ import com.sukisu.nova.adb.AdbProtocol.A_WRTE
 import com.sukisu.nova.adb.AdbProtocol.A_CLSE
 import java.io.Closeable
 import java.io.DataInputStream
+import java.io.IOException
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -108,6 +109,56 @@ class AdbClient(
         }
     }
 
+    /**
+     * Executes a command through ADB shell protocol v2. Unlike the legacy shell
+     * stream, v2 keeps stdout, stderr and the process exit status separate.
+     */
+    fun shellCommandV2(
+        command: String,
+        onStdout: (ByteArray) -> Unit,
+        onStderr: (ByteArray) -> Unit,
+    ): Int {
+        require(command.isNotBlank()) { "Command must not be blank" }
+        runCatching { socket?.soTimeout = 0 }
+        runCatching { tlsSocket?.soTimeout = 0 }
+        val localId = 1
+        write(A_OPEN, localId, 0, "shell,v2,raw:$command")
+        val opened = read()
+        if (opened.command == A_CLSE) {
+            write(A_CLSE, localId, opened.arg0)
+            throw AdbShellV2UnsupportedException("ADB daemon does not support shell protocol v2")
+        }
+        check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
+        val remoteId = opened.arg0
+        var exitCode: Int? = null
+        while (true) {
+            val message = read()
+            when (message.command) {
+                A_WRTE -> {
+                    val packet = message.data
+                    if (packet != null && packet.isNotEmpty()) {
+                        val streamId = packet[0].toInt() and 0xff
+                        val payload = packet.copyOfRange(1, packet.size)
+                        when (streamId) {
+                            SHELL_V2_STDOUT -> if (payload.isNotEmpty()) onStdout(payload)
+                            SHELL_V2_STDERR -> if (payload.isNotEmpty()) onStderr(payload)
+                            SHELL_V2_EXIT -> {
+                                require(payload.isNotEmpty()) { "ADB shell v2 returned an empty exit status" }
+                                exitCode = payload[0].toInt() and 0xff
+                            }
+                        }
+                    }
+                    write(A_OKAY, localId, remoteId)
+                }
+                A_CLSE -> {
+                    write(A_CLSE, localId, remoteId)
+                    return exitCode ?: error("ADB shell v2 closed without an exit status")
+                }
+                else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
+            }
+        }
+    }
+
     private fun write(command: Int, arg0: Int, arg1: Int, data: ByteArray? = null) =
         write(AdbMessage(command, arg0, arg1, data))
 
@@ -145,5 +196,8 @@ class AdbClient(
 
     companion object {
         private const val TAG = "SaltfishAdbClient"
+        private const val SHELL_V2_STDOUT = 1
+        private const val SHELL_V2_STDERR = 2
+        private const val SHELL_V2_EXIT = 3
     }
 }
