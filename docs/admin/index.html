@@ -67,7 +67,7 @@
       <section class="panel">
         <div class="between"><div><h2>上传最新 APK</h2><div class="muted small">上传后先创建草稿候选版本，自动验证；不会直接推送给普通用户。</div></div><span class="badge warn">需人工推送</span></div>
         <label for="apkFile">APK 文件</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive">
-        <label for="changelog">更新公告</label><textarea id="changelog" placeholder="填写本次更新内容、修复说明…"></textarea>
+        <label for="changelog">更新公告（绑定本次 APK 版本）</label><textarea id="changelog" placeholder="填写本次版本新增功能、修复内容和注意事项…"></textarea><p class="muted small">此内容只会随本次 APK 正式版本展示在更新提示中，不会作为普通公告单独推送。</p>
         <details style="margin:10px 0"><summary class="muted small">高级设置：源码 Commit（默认自动读取 master）</summary><label for="sourceCommit">源码 Commit SHA</label><input id="sourceCommit" placeholder="留空则自动读取 master 最新提交"></details>
         <div class="row"><button id="upload" disabled>上传并开始验证</button><span id="uploadState" class="muted small">请先连接管理员 Token</span></div>
         <p class="muted small">验证会读取 APK 包名、版本名/版本代码、签名证书、SHA-256，并从指定源码 Commit 重新构建后比对 APK 内容。签名密钥未配置或校验不通过时会拒绝正式推送。</p>
