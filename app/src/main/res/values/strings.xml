@@ -2096,4 +2096,7 @@
     <string name="terminal_history_clear">Clear history</string>
     <string name="about_join_qq">Join the QQ group</string>
     <string name="about_qq_group_summary">Chat with the Saltfish Shell community</string>
+    <string name="home_shell_permission_granted">Shell permission granted</string>
+    <string name="home_shell_permission_verified">A live ADB Shell session is connected and its identity has been verified.</string>
+    <string name="home_grant_shell_permission">Grant Shell permission</string>
 </resources>
