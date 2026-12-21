@@ -12,6 +12,8 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputFilter
 import android.util.TypedValue
@@ -43,6 +45,16 @@ class DynamicIslandOverlayService : Service() {
     private var lastPairingState: String? = null
     private var foregroundActive = false
     private var codeEntryRequested = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val hideCompletedRunnable = Runnable {
+        val state = pairingPrefs.getString("state", "idle") ?: "idle"
+        val manuallyEnabled = islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
+        if (state in setOf("success", "connected", "failed") && !manuallyEnabled) {
+            removeIsland()
+            stopForegroundIfNeeded()
+            stopSelf()
+        }
+    }
 
     companion object {
         private const val CHANNEL_ID = "saltfish_dynamic_island"
@@ -80,18 +92,26 @@ class DynamicIslandOverlayService : Service() {
         val previousState = lastPairingState
         lastPairingState = state
         val pairingActive = state in setOf("searching", "found", "working", "connecting")
+        val completed = state in setOf("success", "connected", "failed")
         val manuallyEnabled = islandPrefs.getBoolean("enabled", false) && islandPrefs.getBoolean("persistent", false)
         val overlayAllowed = Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(this)
-        if (overlayAllowed && (manuallyEnabled || pairingActive)) ensureForeground()
+        if (completed && !manuallyEnabled) {
+            // Keep the result visible briefly so success/failure is not hidden by
+            // the immediate end of the pairing foreground session.
+            mainHandler.removeCallbacks(hideCompletedRunnable)
+            mainHandler.postDelayed(hideCompletedRunnable, 4_500L)
+        } else {
+            mainHandler.removeCallbacks(hideCompletedRunnable)
+        }
+        val shouldShow = manuallyEnabled || pairingActive || completed
+        if (overlayAllowed && shouldShow) ensureForeground()
         else stopForegroundIfNeeded()
-        // Always prefer the island while pairing, even if the user has not enabled
-        // a permanently visible island. Outside pairing, respect the appearance setting.
-        if (!overlayAllowed || (!pairingActive && !manuallyEnabled)) {
+        // Always prefer the island while pairing. Keep a short completion result
+        // after pairing, then return to the user's persistent-display preference.
+        if (!overlayAllowed || !shouldShow) {
             removeIsland()
-            if (!overlayAllowed || !manuallyEnabled) {
-                stopForegroundIfNeeded()
-                stopSelf()
-            }
+            stopForegroundIfNeeded()
+            stopSelf()
             return
         }
         ensureIsland()
@@ -300,6 +320,7 @@ class DynamicIslandOverlayService : Service() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(hideCompletedRunnable)
         islandPrefs.unregisterOnSharedPreferenceChangeListener(islandListener)
         pairingPrefs.unregisterOnSharedPreferenceChangeListener(pairingListener)
         removeIsland()
