@@ -45,7 +45,7 @@ class CiManagerUpdater(private val context: Context) {
         val apk = File.createTempFile("manager-ci-", ".apk", context.cacheDir)
         try {
             download(update.downloadUrl, apk)
-            verifyApk(apk, abi, update.versionCode, update.sha256)
+            verifyApk(apk, abi, update.versionCode, update.versionName, update.sha256)
             if (keepApk) {
                 saveToDownloads(apk, update.downloadUrl)
             }
@@ -146,7 +146,7 @@ class CiManagerUpdater(private val context: Context) {
         }
     }
 
-    private fun verifyApk(apk: File, abi: String, expectedVersionCode: Long, expectedSha256: String) {
+    private fun verifyApk(apk: File, abi: String, expectedVersionCode: Long, expectedVersionName: String, expectedSha256: String) {
         if (expectedSha256.isNotBlank() && !sha256Of(apk).equals(expectedSha256, ignoreCase = true)) {
             throw IOException(context.getString(R.string.ci_update_checksum_mismatch))
         }
@@ -154,6 +154,7 @@ class CiManagerUpdater(private val context: Context) {
             ?: throw IOException(context.getString(R.string.ci_update_invalid_apk))
         if (candidate.packageName != BuildConfig.APPLICATION_ID ||
             candidate.longVersionCodeCompat() != expectedVersionCode ||
+            candidate.versionName != expectedVersionName ||
             abi !in apkAbis(apk)) {
             throw IOException(context.getString(R.string.ci_update_invalid_apk))
         }
