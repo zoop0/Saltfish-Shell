@@ -1,0 +1,49 @@
+name: Validate version admin panel
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "docs/admin/**"
+      - ".github/workflows/validate-app-release.yml"
+      - ".github/workflows/promote-app-release.yml"
+      - ".github/workflows/set-update-channel.yml"
+      - ".github/workflows/deploy-admin-pages.yml"
+      - ".github/workflows/validate-admin-panel.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out changes
+        uses: actions/checkout@v4
+
+      - name: Check admin JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("docs/admin/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline admin script, found {len(scripts)}")
+          Path("/tmp/admin-panel.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/admin-panel.js
+
+      - name: Validate update manifest JSON
+        run: python3 -m json.tool docs/app-update.json > /dev/null
+
+      - name: Parse release workflow YAML
+        shell: bash
+        run: |
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file, aliases: true) }' \
+            .github/workflows/validate-app-release.yml \
+            .github/workflows/promote-app-release.yml \
+            .github/workflows/set-update-channel.yml \
+            .github/workflows/deploy-admin-pages.yml

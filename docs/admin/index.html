@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Saltfish Shell · 版本管理后台</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f4f6fa;--panel:#fff;--ink:#172033;--muted:#64748b;--line:#e3e8f0;--accent:#2864dc;--good:#16834a;--warn:#b7791f;--bad:#c0392b}
+    @media(prefers-color-scheme:dark){:root{--bg:#111827;--panel:#1b2637;--ink:#edf2f7;--muted:#a0aec0;--line:#334155;--accent:#75a5ff;--good:#56d08c;--warn:#f3bd58;--bad:#ff8b82}}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{padding:24px max(20px,calc((100% - 1120px)/2));background:var(--panel);border-bottom:1px solid var(--line)}
+    h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 14px}h3{font-size:16px;margin:0}
+    .muted{color:var(--muted)}.small{font-size:12px}.wrap{max-width:1120px;margin:22px auto;padding:0 18px}
+    .grid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+    .project{width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+    .project.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+    label{display:block;font-weight:600;margin:10px 0 6px}input,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+    textarea{min-height:96px;resize:vertical}input[type=file]{padding:9px}
+    button,.button{border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:white;font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    button.secondary,.button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}button.danger{background:var(--bad)}button:disabled{opacity:.45;cursor:not-allowed}
+    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{padding:12px;border-radius:12px;background:var(--bg)}.stat strong{display:block;font-size:20px}
+    .badge{font-size:12px;border-radius:999px;padding:3px 9px;background:var(--bg);border:1px solid var(--line)}.badge.good{color:var(--good)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--bad)}
+    .release{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:10px}.release pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 system-ui,sans-serif;color:var(--muted);max-height:120px;overflow:auto}
+    .asset{font-size:13px;padding:7px 0;border-top:1px dashed var(--line)}.notice{padding:12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 10%,var(--panel));color:var(--ink);font-size:13px}
+    .force-option{display:inline-flex;align-items:center;gap:8px;margin:8px 0;color:var(--warn);font-size:13px;font-weight:650}.force-option input{width:auto;margin:0;accent-color:var(--bad)}
+    #message{position:sticky;top:10px;z-index:5;margin-bottom:12px}.hidden{display:none!important}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}header{padding:18px}.wrap{margin:14px auto}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="between">
+    <div><h1>Saltfish Shell 版本管理后台</h1><div class="muted small">GitHub Releases + GitHub Actions · 无独立服务器、无数据库</div></div>
+    <a class="button secondary" href="https://github.com/zoop0/Saltfish-Shell" target="_blank" rel="noopener">打开 GitHub 项目</a>
+  </div>
+</header>
+<div class="wrap">
+  <div id="message" class="notice hidden" role="status"></div>
+  <section class="panel">
+    <div class="between"><div><h2>管理员连接</h2><div class="muted small">需要仅授权 Saltfish-Shell 仓库的 Fine-grained PAT。</div></div><span id="authState" class="badge warn">未连接</span></div>
+    <div class="row" style="margin-top:10px">
+      <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 GitHub Token（仅保存在当前页面内存）" style="flex:1;min-width:240px">
+      <button id="connect">连接</button><button id="disconnect" class="secondary" disabled>断开</button>
+    </div>
+    <p class="muted small">Token 不会写入 localStorage、Cookie 或仓库；刷新页面即清空。建议只授予本仓库 Contents（读写）和 Actions（读写）权限。请勿在公共设备上使用。</p>
+  </section>
+
+  <div class="grid">
+    <aside>
+      <section class="panel">
+        <h2>项目列表</h2>
+        <button id="projectButton" class="project active" type="button"><strong>Saltfish Shell</strong><br><span class="muted small">zoop0/Saltfish-Shell · Android</span></button>
+      </section>
+      <section class="panel">
+        <h2>正式更新通道</h2>
+        <div id="currentVersion" class="muted">正在读取正式版本清单…</div>
+        <div class="row" style="margin-top:12px">
+          <button id="pauseUpdates" class="secondary" disabled>暂停更新</button>
+          <button id="resumeUpdates" class="secondary" disabled>恢复更新</button>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="panel">
+        <div class="between"><div><h2>上传最新 APK</h2><div class="muted small">上传后先创建草稿候选版本，自动验证；不会直接推送给普通用户。</div></div><span class="badge warn">需人工推送</span></div>
+        <label for="apkFile">APK 文件</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive">
+        <label for="changelog">更新公告</label><textarea id="changelog" placeholder="填写本次更新内容、修复说明…"></textarea>
+        <details style="margin:10px 0"><summary class="muted small">高级设置：源码 Commit（默认自动读取 master）</summary><label for="sourceCommit">源码 Commit SHA</label><input id="sourceCommit" placeholder="留空则自动读取 master 最新提交"></details>
+        <div class="row"><button id="upload" disabled>上传并开始验证</button><span id="uploadState" class="muted small">请先连接管理员 Token</span></div>
+        <p class="muted small">验证会读取 APK 包名、版本名/版本代码、签名证书、SHA-256，并从指定源码 Commit 重新构建后比对 APK 内容。签名密钥未配置或校验不通过时会拒绝正式推送。</p>
+      </section>
+
+      <section class="panel" id="versions">
+        <div class="between"><div><h2>版本历史</h2><div class="muted small">正式版本、候选版本和草稿统一从 GitHub Releases 读取。</div></div><button id="refresh" class="secondary">刷新列表</button></div>
+        <div id="releaseList" class="muted">正在读取版本…</div>
+      </section>
+    </main>
+  </div>
+  <footer class="muted small" style="padding:4px 2px 28px">文件、公告、版本和正式清单均存放在 GitHub；后台页面只负责管理，不保存 APK 或用户数据。</footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const OWNER = "zoop0";
+  const REPO = "Saltfish-Shell";
+  const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+  const RAW_MANIFEST = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-update.json`;
+  let token = "";
+  let releases = [];
+  let validationRuns = [];
+  let manifest = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const bytes = (n) => n < 1024*1024 ? (n/1024).toFixed(1)+" KB" : (n/1024/1024).toFixed(1)+" MB";
+  const date = (s) => s ? new Date(s).toLocaleString() : "—";
+  function message(text, bad=false) {
+    $("message").textContent = text;
+    $("message").classList.remove("hidden");
+    $("message").style.border = bad ? "1px solid var(--bad)" : "1px solid var(--line)";
+  }
+  function setAuth(connected) {
+    $("authState").textContent = connected ? "已连接" : "未连接";
+    $("authState").className = "badge " + (connected ? "good" : "warn");
+    $("connect").disabled = connected;
+    $("disconnect").disabled = !connected;
+    $("token").disabled = connected;
+    $("upload").disabled = !connected;
+    $("pauseUpdates").disabled = !connected;
+    $("resumeUpdates").disabled = !connected;
+  }
+  async function api(path, options={}) {
+    const headers = {"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})};
+    if(token) headers.Authorization = "Bearer " + token;
+    if(options.body && typeof options.body !== "string") {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(options.body);
+    }
+    const response = await fetch(API + path, {...options,headers});
+    if(!response.ok) {
+      const detail = await response.text();
+      throw new Error(`GitHub API ${response.status}: ${detail.slice(0,500)}`);
+    }
+    if(response.status === 204) return null;
+    return response.json();
+  }
+  async function fetchAllReleases() {
+    const all = [];
+    for(let page=1; page<=10; page++) {
+      const batch = await api(`/releases?per_page=100&page=${page}`);
+      all.push(...batch);
+      if(batch.length < 100) break;
+    }
+    return all;
+  }
+  async function fetchValidationRuns() {
+    if(!token) return [];
+    try {
+      const data = await api("/actions/workflows/validate-app-release.yml/runs?per_page=100");
+      return data.workflow_runs || [];
+    } catch { return []; }
+  }
+  async function refresh() {
+    $("releaseList").textContent = "正在读取版本…";
+    try {
+      const [raw, list] = await Promise.all([
+        fetch(RAW_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetchAllReleases()
+      ]);
+      manifest = raw;
+      releases = list;
+      validationRuns = await fetchValidationRuns();
+      renderManifest();
+      renderReleases();
+    } catch(e) {
+      $("releaseList").textContent = e.message;
+      message("读取失败：" + e.message, true);
+    }
+  }
+  function renderManifest() {
+    const el = $("currentVersion");
+    if(!manifest || manifest.status !== "published") {
+      el.innerHTML = '<span class="badge warn">暂停 / 未发布</span><p class="muted small">正式更新清单当前没有可推送版本。</p>';
+      return;
+    }
+    const updatePolicy = manifest.forceUpdate
+      ? '<span class="badge bad">强制更新 · 不可跳过</span>'
+      : '<span class="badge good">普通更新 · 可跳过</span>';
+    el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
+  }
+  function runForTag(tag) {
+    return validationRuns.find(r => (r.display_title || r.name || "").includes(tag));
+  }
+  function renderReleases() {
+    if(!releases.length) {
+      $("releaseList").innerHTML = '<p class="muted">暂无可见版本。连接管理员 Token 后可查看草稿候选版本。</p>';
+      return;
+    }
+    $("releaseList").innerHTML = releases.map(r => {
+      const state = r.draft ? ["草稿","warn"] : r.prerelease ? ["候选版","warn"] : ["正式版","good"];
+      const run = runForTag(r.tag_name);
+      const validated = run && run.status === "completed" && run.conclusion === "success";
+      const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "验证通过" : "验证未通过";
+      const assets = (r.assets || []).map(a => `<div class="asset between"><span>${esc(a.name)} · ${bytes(a.size)}</span><span><a href="${esc(a.browser_download_url)}" target="_blank" rel="noopener">下载</a> ${token ? `<button class="danger" data-delete-asset="${a.id}">删除文件</button>` : ""}</span></div>`).join("");
+      const forceControl = r.draft && validated
+        ? `<label class="force-option"><input type="checkbox" data-force-update="${esc(r.tag_name)}">强制更新（用户不能跳过）</label>`
+        : "";
+      const actions = token ? `<div class="row" style="margin-top:12px"><button class="secondary" data-edit="${r.id}">编辑公告</button>${r.draft ? `<button class="secondary" data-validate="${esc(r.tag_name)}">重新验证</button>` : ""}${forceControl}${r.draft && validated ? `<button data-publish="${esc(r.tag_name)}" data-run="${run.id}">推送正式版</button>` : ""}</div>` : "";
+      return `<article class="release"><div class="between"><div><h3>${esc(r.name || r.tag_name)}</h3><div class="muted small">${esc(r.tag_name)} · ${esc(date(r.published_at || r.created_at))}</div></div><span class="badge ${state[1]}">${state[0]}</span></div><p class="small muted">验证状态：${esc(validationText)}</p><pre>${esc(r.body || "暂无公告")}</pre>${assets || '<div class="muted small">暂无 APK 文件</div>'}${actions}</article>`;
+    }).join("");
+    $("releaseList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRelease(Number(b.dataset.edit)));
+    $("releaseList").querySelectorAll("[data-delete-asset]").forEach(b => b.onclick = () => deleteAsset(Number(b.dataset.deleteAsset)));
+    $("releaseList").querySelectorAll("[data-validate]").forEach(b => b.onclick = () => validateRelease(b.dataset.validate));
+    $("releaseList").querySelectorAll("[data-publish]").forEach(b => b.onclick = () => {
+      const forceUpdate = b.closest(".release")?.querySelector("[data-force-update]")?.checked === true;
+      publishRelease(b.dataset.publish, Number(b.dataset.run), forceUpdate);
+    });
+  }
+  async function connect() {
+    token = $("token").value.trim();
+    if(!token) return message("请先粘贴 GitHub Fine-grained PAT。", true);
+    try {
+      const repository = await api("");
+      setAuth(true);
+      message("已连接仓库：" + repository.full_name);
+      const commit = await api("/commits/master");
+      if(!$("sourceCommit").value) $("sourceCommit").value = commit.sha;
+      await refresh();
+    } catch(e) {
+      token = "";
+      $("token").value = "";
+      setAuth(false);
+      message(e.message, true);
+    }
+  }
+  async function disconnect() {
+    token = "";
+    $("token").value = "";
+    setAuth(false);
+    validationRuns = [];
+    await refresh();
+    message("已断开管理员连接。");
+  }
+  async function uploadCandidate() {
+    const file = $("apkFile").files[0];
+    const changelog = $("changelog").value.trim();
+    if(!token) return message("请先连接管理员 Token。", true);
+    if(!file || !file.name.toLowerCase().endsWith(".apk")) return message("请选择 APK 文件。", true);
+    if(!changelog) return message("请填写更新公告。", true);
+    $("upload").disabled = true;
+    $("uploadState").textContent = "正在创建候选版本并上传 APK…";
+    let draftUrl = "";
+    try {
+      const sourceCommit = $("sourceCommit").value.trim() || (await api("/commits/master")).sha;
+      const tag = "candidate-" + new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14);
+      const release = await api("/releases", {method:"POST",body:{
+        tag_name:tag,name:"Saltfish Shell candidate",body:changelog,draft:true,prerelease:true,target_commitish:sourceCommit
+      }});
+      draftUrl = release.html_url;
+      const uploadUrl = release.upload_url.replace(/\{\?name,label\}$/,"") + "?name=" + encodeURIComponent(file.name);
+      const uploaded = await fetch(uploadUrl, {method:"POST",headers:{
+        Authorization:"Bearer "+token,Accept:"application/vnd.github+json","Content-Type":"application/vnd.android.package-archive","X-GitHub-Api-Version":"2022-11-28"
+      },body:file});
+      if(!uploaded.ok) throw new Error("APK 上传失败：" + (await uploaded.text()).slice(0,400));
+      await api("/actions/workflows/validate-app-release.yml/dispatches", {method:"POST",body:{
+        ref:"master",inputs:{tag_name:tag,source_commit:sourceCommit}
+      }});
+      $("uploadState").textContent = "已上传，正在执行签名和源码一致性验证。";
+      message("候选版本已创建，验证完成前不会推送给普通用户。");
+      $("apkFile").value = "";
+      await refresh();
+    } catch(e) {
+      $("uploadState").innerHTML = draftUrl
+        ? `上传未完成。可<a href="${esc(draftUrl)}" target="_blank" rel="noopener">打开 GitHub 草稿</a>手动补传 APK。`
+        : "上传或验证启动失败。";
+      message(e.message, true);
+    } finally {
+      $("upload").disabled = !token;
+    }
+  }
+  async function editRelease(id) {
+    const release = releases.find(r => r.id === id);
+    if(!release) return;
+    const body = prompt("编辑更新公告：", release.body || "");
+    if(body === null) return;
+    try {
+      await api("/releases/"+id,{method:"PATCH",body:{body}});
+      message("公告已保存。");
+      await refresh();
+    } catch(e) { message(e.message,true); }
+  }
+  async function deleteAsset(id) {
+    if(!confirm("确定删除这个 APK 文件吗？")) return;
+    try {
+      await api("/releases/assets/"+id,{method:"DELETE"});
+      message("APK 文件已删除。");
+      await refresh();
+    } catch(e) { message(e.message,true); }
+  }
+  async function validateRelease(tag) {
+    try {
+      const sourceCommit = $("sourceCommit").value.trim() || (await api("/commits/master")).sha;
+      await api("/actions/workflows/validate-app-release.yml/dispatches",{method:"POST",body:{ref:"master",inputs:{tag_name:tag,source_commit:sourceCommit}}});
+      message("已重新启动候选版本验证：" + tag);
+      setTimeout(refresh,3000);
+    } catch(e) { message(e.message,true); }
+  }
+  async function publishRelease(tag, runId, forceUpdate) {
+    const policy = forceUpdate ? "强制更新（用户不能跳过）" : "普通更新（用户可以暂时跳过）";
+    if(!confirm("确认推送为正式版？\n\n更新策略：" + policy + "\n\n普通用户将收到此版本更新。")) return;
+    try {
+      await api("/actions/workflows/promote-app-release.yml/dispatches",{method:"POST",body:{
+        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),force_update:forceUpdate ? "true" : "false",confirm_publish:"true"}
+      }});
+      message("正式推送流程已启动，更新策略：" + policy + "。");
+      setTimeout(refresh,5000);
+    } catch(e) { message(e.message,true); }
+  }
+  async function setChannel(action) {
+    const label = action === "pause" ? "暂停正式更新" : "恢复正式更新";
+    if(!confirm("确定" + label + "？")) return;
+    try {
+      await api("/actions/workflows/set-update-channel.yml/dispatches",{method:"POST",body:{ref:"master",inputs:{action}}});
+      message(label + "流程已启动。");
+      setTimeout(refresh,4000);
+    } catch(e) { message(e.message,true); }
+  }
+
+  $("projectButton").onclick = () => $("versions").scrollIntoView({behavior:"smooth",block:"start"});
+  $("connect").onclick = connect;
+  $("disconnect").onclick = disconnect;
+  $("upload").onclick = uploadCandidate;
+  $("refresh").onclick = refresh;
+  $("pauseUpdates").onclick = () => setChannel("pause");
+  $("resumeUpdates").onclick = () => setChannel("resume");
+  window.addEventListener("pagehide", () => { token = ""; $("token").value = ""; });
+  setAuth(false);
+  refresh();
+})();
+</script>
+</body>
+</html>

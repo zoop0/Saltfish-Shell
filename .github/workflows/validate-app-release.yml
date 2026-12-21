@@ -1,0 +1,225 @@
+name: Validate app release candidate
+run-name: Validate Saltfish release ${{ inputs.tag_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Draft GitHub Release tag
+        required: true
+        type: string
+      source_commit:
+        description: Exact source commit used to build the APK
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: validate-app-release-${{ inputs.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KPM_TOOLS_BASE_URL: https://raw.githubusercontent.com/SukiSU-Nova/SukiSU_patch/main/kpm
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
+      RELEASE_TAG: ${{ inputs.tag_name }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_commit }}
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" "cmake;3.31.0" "ndk;29.0.14206865"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare official signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 repository secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD repository secret}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS repository secret}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD repository secret}"
+          : "${ANDROID_SIGNING_CERT_SHA256:?Missing ANDROID_SIGNING_CERT_SHA256 repository secret}"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/saltfish-release.jks"
+          test -s "$RUNNER_TEMP/saltfish-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/saltfish-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed APK from source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :app:assembleRelease             -PKEYSTORE_FILE="$KEYSTORE_PATH"             -PKEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"             -PKEY_ALIAS="$ANDROID_KEY_ALIAS"             -PKEY_PASSWORD="$ANDROID_KEY_PASSWORD"
+          mapfile -t built_apks < <(find app/build/outputs/apk/release -type f -name '*.apk' | sort)
+          if [[ "${#built_apks[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one release APK from the source build."
+            exit 1
+          fi
+          echo "BUILT_APK=${built_apks[0]}" >> "$GITHUB_ENV"
+
+      - name: Inspect uploaded APK and compare with source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[] | select(.tag_name == $tag)][0]')"
+          if [[ "$release_json" == "null" ]]; then
+            echo "::error::Draft release $RELEASE_TAG was not found."
+            exit 1
+          fi
+          if [[ "$(jq -r '.draft' <<< "$release_json")" != "true" || "$(jq -r '.prerelease' <<< "$release_json")" != "true" ]]; then
+            echo "::error::Only a draft prerelease candidate can be validated."
+            exit 1
+          fi
+
+          mapfile -t apk_assets < <(jq -r '.assets[] | select(.name | ascii_downcase | endswith(".apk")) | [.id,.name,(.size|tostring)] | @tsv' <<< "$release_json")
+          if [[ "${#apk_assets[@]}" -ne 1 ]]; then
+            echo "::error::Candidate must contain exactly one APK asset."
+            exit 1
+          fi
+          IFS=$'\t' read -r asset_id asset_name expected_size <<< "${apk_assets[0]}"
+          candidate_apk="candidate/$asset_name"
+          curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/octet-stream" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/assets/$asset_id" \
+            -o "$candidate_apk"
+          actual_size="$(stat -c%s "$candidate_apk")"
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "::error::Uploaded APK size does not match the GitHub Release asset metadata."
+            exit 1
+          fi
+
+          source_commit="$(git rev-parse HEAD)"
+          if [[ "$source_commit" != "$SOURCE_COMMIT" ]]; then
+            echo "::error::Checkout does not match the declared source commit."
+            exit 1
+          fi
+          git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          tag_commit="$(git rev-parse "$RELEASE_TAG^{commit}")"
+          if [[ "$tag_commit" != "$source_commit" ]]; then
+            echo "::error::Release tag does not point to the declared source commit."
+            exit 1
+          fi
+          git fetch origin master
+          current_manifest="$(git show origin/master:docs/app-update.json)"
+          current_version_code="$(jq -r '.versionCode // 0' <<< "$current_manifest")"
+
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          aapt="$build_tools/aapt"
+          apksigner="$build_tools/apksigner"
+          badging="$("$aapt" dump badging "$candidate_apk")"
+          built_badging="$("$aapt" dump badging "$BUILT_APK")"
+          package_name="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          version_name="$(sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          version_code="$(sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          built_package="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$built_badging" | head -n 1)"
+          built_version_name="$(sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$built_badging" | head -n 1)"
+          built_version_code="$(sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" <<< "$built_badging" | head -n 1)"
+
+          [[ "$package_name" == "com.sukisu.nova" ]] || { echo "::error::Unexpected APK package: $package_name"; exit 1; }
+          [[ "$built_package" == "$package_name" && "$built_version_name" == "$version_name" && "$built_version_code" == "$version_code" ]] || {
+            echo "::error::Uploaded APK identity/version does not match the source build."; exit 1;
+          }
+          [[ "$version_code" =~ ^[0-9]+$ ]] || { echo "::error::Invalid versionCode."; exit 1; }
+          (( version_code > current_version_code )) || { echo "::error::versionCode must increase beyond the current production version."; exit 1; }
+          if grep -q "application-debuggable" <<< "$badging"; then
+            echo "::error::Debuggable APKs cannot be published."; exit 1
+          fi
+
+          "$apksigner" verify --verbose "$candidate_apk"
+          "$apksigner" verify --verbose "$BUILT_APK"
+          signer_output="$("$apksigner" verify --print-certs "$candidate_apk")"
+          signer_sha256="$(sed -n 's/.*certificate SHA-256 digest: *//p' <<< "$signer_output" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          built_signer_output="$("$apksigner" verify --print-certs "$BUILT_APK")"
+          built_signer_sha256="$(sed -n 's/.*certificate SHA-256 digest: *//p' <<< "$built_signer_output" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          expected_signer="$(printf '%s' "$ANDROID_SIGNING_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          [[ "$signer_sha256" =~ ^[0-9a-f]{64}$ && "$signer_sha256" == "$expected_signer" ]] || {
+            echo "::error::Uploaded APK signing certificate does not match the pinned official fingerprint."; exit 1;
+          }
+          [[ "$built_signer_sha256" == "$expected_signer" ]] || {
+            echo "::error::Source build was not signed with the pinned official certificate."; exit 1;
+          }
+
+          compare_apk_contents() {
+            local uploaded="$1" rebuilt="$2"
+            mapfile -t uploaded_entries < <(zipinfo -1 "$uploaded" | grep -v '^META-INF/' | grep -v '/$' | LC_ALL=C sort)
+            mapfile -t rebuilt_entries < <(zipinfo -1 "$rebuilt" | grep -v '^META-INF/' | grep -v '/$' | LC_ALL=C sort)
+            [[ "${#uploaded_entries[@]}" -eq "${#rebuilt_entries[@]}" ]] || return 1
+            for index in "${!uploaded_entries[@]}"; do
+              [[ "${uploaded_entries[$index]}" == "${rebuilt_entries[$index]}" ]] || return 1
+              uploaded_hash="$(unzip -p "$uploaded" "${uploaded_entries[$index]}" | sha256sum | awk '{print $1}')"
+              rebuilt_hash="$(unzip -p "$rebuilt" "${rebuilt_entries[$index]}" | sha256sum | awk '{print $1}')"
+              [[ "$uploaded_hash" == "$rebuilt_hash" ]] || return 1
+            done
+          }
+          compare_apk_contents "$candidate_apk" "$BUILT_APK" || {
+            echo "::error::APK contents do not match a clean build from the declared source commit."; exit 1;
+          }
+
+          apk_sha256="$(sha256sum "$candidate_apk" | awk '{print $1}')"
+          permissions="$("$aapt" dump permissions "$candidate_apk" | sort -u)"
+          warnings="$(grep -E 'READ_SMS|RECEIVE_SMS|READ_CALL_LOG|READ_CONTACTS|RECORD_AUDIO|CAMERA|ACCESS_FINE_LOCATION|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|WRITE_SETTINGS' <<< "$permissions" || true)"
+          dynamic_scan=""
+          while IFS= read -r entry; do
+            if [[ "$entry" == classes*.dex ]]; then
+              found="$(unzip -p "$candidate_apk" "$entry" | strings | grep -E 'DexClassLoader|PathClassLoader|InMemoryDexClassLoader|Runtime\.exec|ProcessBuilder|http://' | sort -u | head -n 20 || true)"
+              if [[ -n "$found" ]]; then dynamic_scan+="$entry: $found"$'\n'; fi
+            fi
+          done < <(zipinfo -1 "$candidate_apk")
+
+          jq -n \
+            --arg status "passed" \
+            --arg tag "$RELEASE_TAG" \
+            --arg sourceCommit "$source_commit" \
+            --arg packageName "$package_name" \
+            --arg versionName "$version_name" \
+            --argjson versionCode "$version_code" \
+            --arg apkName "$asset_name" \
+            --arg apkUrl "$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .browser_download_url' <<< "$release_json")" \
+            --arg sha256 "$apk_sha256" \
+            --arg signer "$signer_sha256" \
+            --argjson sizeBytes "$actual_size" \
+            --arg warnings "$warnings" \
+            --arg dynamicScan "$dynamic_scan" \
+            '{status:$status,releaseTag:$tag,sourceCommit:$sourceCommit,packageName:$packageName,versionName:$versionName,versionCode:$versionCode,apk:{fileName:$apkName,downloadUrl:$apkUrl,sha256:$sha256,signerCertificateSha256:$signer,sizeBytes:$sizeBytes},securityWarnings:($warnings|split("\n")|map(select(length>0))),dynamicLoadingScan:($dynamicScan|split("\n")|map(select(length>0)))}' \
+            > candidate/release-validation.json
+          cat candidate/release-validation.json
+
+      - name: Upload validation report
+        if: always() && hashFiles('candidate/release-validation.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-validation-report
+          path: candidate/release-validation.json
+          retention-days: 90

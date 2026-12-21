@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "status": "disabled",
+  "forceUpdate": false,
   "packageName": "com.sukisu.nova",
   "versionName": "",
   "versionCode": 0,

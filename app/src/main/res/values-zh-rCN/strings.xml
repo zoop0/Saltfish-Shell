@@ -2093,4 +2093,15 @@
     <string name="home_shell_permission_granted">Shell 权限已授予</string>
     <string name="home_shell_permission_verified">已建立并验证真实 ADB Shell 会话。</string>
     <string name="home_grant_shell_permission">授予 Shell 权限</string>
+    <string name="app_update_title">发现新版本</string>
+    <string name="app_update_version">新版本 %1$s 已发布。</string>
+    <string name="app_update_force_notice">此版本为强制更新，必须完成安装后才能继续使用。</string>
+    <string name="app_update_optional_notice">你可以立即更新，也可以暂时跳过。</string>
+    <string name="app_update_now">立即更新</string>
+    <string name="app_update_skip">暂时跳过</string>
+    <string name="app_update_installing">正在准备更新…</string>
+    <string name="app_update_install_submitted">系统安装程序已打开，请完成安装后继续使用。</string>
+    <string name="app_update_install_failed">更新失败：%1$s</string>
+    <string name="app_update_allow_installs">允许安装此应用</string>
+    <string name="app_update_unknown_error">未知错误</string>
 </resources>
