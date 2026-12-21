@@ -73,17 +73,33 @@ jobs:
 
           release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[] | select(.tag_name == $tag)][0]')"
           [[ "$release_json" != "null" ]] || { echo "::error::Draft release not found."; exit 1; }
-          [[ "$(jq -r '.draft' <<< "$release_json")" == "true" && "$(jq -r '.prerelease' <<< "$release_json")" == "true" ]] || {
-            echo "::error::Only the validated draft prerelease can be promoted."; exit 1;
-          }
+          release_draft="$(jq -r '.draft' <<< "$release_json")"
+          release_prerelease="$(jq -r '.prerelease' <<< "$release_json")"
+          if [[ "$release_draft" != "true" || "$release_prerelease" != "true" ]]; then
+            if [[ "$release_draft" != "false" || "$release_prerelease" != "false" ]]; then
+              echo "::error::Release is neither a draft candidate nor an already-published production release."
+              exit 1
+            fi
+            echo "Release was already published; continuing to support safe manifest recovery."
+          fi
 
           asset_name="$(jq -r '.apk.fileName' <<< "$report")"
           expected_sha="$(jq -r '.apk.sha256' <<< "$report")"
           version_code="$(jq -r '.versionCode' <<< "$report")"
           current_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
-          (( version_code > current_version_code )) || {
-            echo "::error::versionCode must be greater than the currently published version."; exit 1;
-          }
+          if (( version_code < current_version_code )); then
+            echo "::error::versionCode is older than the currently published version."
+            exit 1
+          fi
+          if (( version_code == current_version_code )); then
+            current_sha="$(jq -r '.apk.sha256 // empty' docs/app-update.json)"
+            if [[ "$current_sha" == "$expected_sha" ]]; then
+              echo "The exact version and APK are already in the production manifest; nothing to do."
+              exit 0
+            fi
+            echo "::error::A different APK already uses this versionCode."
+            exit 1
+          fi
           asset_id="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .id' <<< "$release_json" | head -n 1)"
           [[ -n "$asset_id" ]] || { echo "::error::Validated APK asset is no longer present."; exit 1; }
           mkdir -p verify
@@ -101,10 +117,12 @@ jobs:
           release_id="$(jq -r '.id' <<< "$release_json")"
           version_name="$(jq -r '.versionName' <<< "$report")"
           changelog="$(jq -r '.body // empty' <<< "$release_json")"
-          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
-            -F draft=false -F prerelease=false \
-            -f "name=Saltfish Shell v$version_name" \
-            -f "body=$changelog"
+          if [[ "$release_draft" == "true" && "$release_prerelease" == "true" ]]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
+              -F draft=false -F prerelease=false \
+              -f "name=Saltfish Shell v$version_name" \
+              -f "body=$changelog"
+          fi
 
           published_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/$release_id")"
           published_at="$(jq -r '.published_at' <<< "$published_json")"
@@ -133,6 +151,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/app-update.json
           git commit -m "Publish Saltfish Shell v$version_name update metadata"
+          git fetch origin master
+          git rebase origin/master
           git push origin HEAD:master
 
       - name: Summarize production update
