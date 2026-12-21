@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -53,6 +54,7 @@ fun MoreSettingsScreen(
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
+    var feedbackDialogVisible by remember { mutableStateOf(false) }
     val languages = remember {
         listOf(LocaleHelper.SYSTEM) + LocaleHelper.SUPPORTED_TAGS
     }
@@ -133,10 +135,16 @@ fun MoreSettingsScreen(
                 onClick = onOpenRepository,
             )
             MoreSettingsAction(
-                title = stringResource(R.string.settings_feedback),
-                summary = stringResource(R.string.settings_feedback_desc),
+                title = stringResource(R.string.settings_join_qq),
+                summary = stringResource(R.string.settings_qq_group_summary),
                 icon = { Icon(Icons.Rounded.OpenInNew, contentDescription = null) },
                 onClick = onJoinGroup,
+            )
+            MoreSettingsAction(
+                title = stringResource(R.string.settings_feedback),
+                summary = stringResource(R.string.settings_feedback_desc),
+                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                onClick = { feedbackDialogVisible = true },
             )
             MoreSettingsAction(
                 title = stringResource(R.string.about),
@@ -145,6 +153,19 @@ fun MoreSettingsScreen(
                 onClick = onOpenAbout,
             )
         }
+    }
+
+    if (feedbackDialogVisible) {
+        AlertDialog(
+            onDismissRequest = { feedbackDialogVisible = false },
+            title = { Text(stringResource(R.string.settings_feedback_pending_title)) },
+            text = { Text(stringResource(R.string.settings_feedback_pending_message)) },
+            confirmButton = {
+                TextButton(onClick = { feedbackDialogVisible = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
     }
 }
 

@@ -1831,7 +1831,9 @@
     <string name="settings_open_source">Open-source project</string>
     <string name="settings_open_source_desc">Saltfish Shell repository</string>
     <string name="settings_feedback">Send feedback</string>
-    <string name="settings_feedback_desc">Send issues and suggestions through the QQ group</string>
+    <string name="settings_feedback_desc">Email and QQ feedback contacts will be available in a later update.</string>
+    <string name="settings_feedback_pending_title">Feedback contacts are being prepared</string>
+    <string name="settings_feedback_pending_message">The feedback email address and QQ contact are not configured yet. They will be added in a later update.</string>
     <string name="settings_join_qq">Join our QQ group</string>
     <string name="settings_project_team">Project team</string>
     <string name="settings_about_desc">Author, development team and upstream contributors</string>

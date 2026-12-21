@@ -1813,7 +1813,9 @@
     <string name="settings_open_source">查看開源專案</string>
     <string name="settings_open_source_desc">Saltfish Shell 專案儲存庫</string>
     <string name="settings_feedback">回饋我們</string>
-    <string name="settings_feedback_desc">透過 QQ 群提交問題與建議</string>
+    <string name="settings_feedback_desc">回饋信箱和 QQ 聯絡方式將於後續版本開放。</string>
+    <string name="settings_feedback_pending_title">回饋管道準備中</string>
+    <string name="settings_feedback_pending_message">我們正在設定回饋信箱和 QQ 聯絡方式，將於後續版本開放。</string>
     <string name="settings_join_qq">加入我們的 QQ 群</string>
     <string name="settings_project_team">專案團隊</string>
     <string name="settings_about_desc">作者、研發團隊與上游貢獻者</string>
