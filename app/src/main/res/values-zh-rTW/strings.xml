@@ -1843,7 +1843,7 @@
     <string name="activation_wireless_auto_hint">此功能僅在本次啟用期間讀取 Android 設定中的配對碼頁面。若裝置不向無障礙服務提供配對碼，請使用一般無線配對輸入方式。開啟無線偵錯及系統確認仍由你操作。</string>
     <string name="pairing_accessibility_service_description">僅在免手動無線啟用期間讀取 Android 設定中可見的配對碼，並提交給 Saltfish Shell；忽略其他應用程式的內容。</string>
     <string name="activation_terminal">終端偵錯</string>
-    <string name="activation_terminal_desc">Android 10 及以下或無線偵錯不可用時使用</string>
+    <string name="activation_terminal_desc">Android 10 及以下自動檢查 ADB Shell 是否已授權；若沒有可用 Shell，會說明可行的後續方式。</string>
     <string name="activation_pc">電腦偵錯</string>
     <string name="activation_pc_code">電腦偵錯 · 指令列</string>
     <string name="activation_pc_code_desc">透過電腦執行配對與連線指令</string>
