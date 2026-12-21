@@ -32,15 +32,20 @@ class CiManagerUpdater(private val context: Context) {
      * writes the APK to Downloads, so nothing is left behind after the update.
      */
     fun updateAndInstall(update: LatestVersionInfo, keepApk: Boolean = true): Boolean {
-        if (!update.downloadUrl.startsWith(RELEASE_ASSET_PREFIX)) {
+        val isSaltfishRelease = update.downloadUrl.startsWith(SALT_FISH_RELEASE_ASSET_PREFIX)
+        val isCiRelease = update.downloadUrl.startsWith(CI_RELEASE_ASSET_PREFIX)
+        if (!isSaltfishRelease && !isCiRelease) {
             throw IOException(context.getString(R.string.ci_update_request_failed))
+        }
+        if (isSaltfishRelease && !update.sha256.matches(Regex("[0-9a-fA-F]{64}"))) {
+            throw IOException(context.getString(R.string.ci_update_checksum_mismatch))
         }
         val abi = Build.SUPPORTED_ABIS.firstOrNull()?.takeIf { it in SUPPORTED_ABIS }
             ?: throw IOException(context.getString(R.string.ci_update_unsupported_arch))
         val apk = File.createTempFile("manager-ci-", ".apk", context.cacheDir)
         try {
             download(update.downloadUrl, apk)
-            verifyApk(apk, abi, update.versionCode)
+            verifyApk(apk, abi, update.versionCode, update.sha256)
             if (keepApk) {
                 saveToDownloads(apk, update.downloadUrl)
             }
@@ -141,7 +146,10 @@ class CiManagerUpdater(private val context: Context) {
         }
     }
 
-    private fun verifyApk(apk: File, abi: String, expectedVersionCode: Long) {
+    private fun verifyApk(apk: File, abi: String, expectedVersionCode: Long, expectedSha256: String) {
+        if (expectedSha256.isNotBlank() && !sha256Of(apk).equals(expectedSha256, ignoreCase = true)) {
+            throw IOException(context.getString(R.string.ci_update_checksum_mismatch))
+        }
         val candidate = archivePackageInfo(apk)
             ?: throw IOException(context.getString(R.string.ci_update_invalid_apk))
         if (candidate.packageName != BuildConfig.APPLICATION_ID ||
@@ -241,8 +249,23 @@ class CiManagerUpdater(private val context: Context) {
         }
     }
 
+    private fun sha256Of(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
     companion object {
-        private const val RELEASE_ASSET_PREFIX =
+        private const val SALT_FISH_RELEASE_ASSET_PREFIX =
+            "https://github.com/zoop0/Saltfish-Shell/releases/download/"
+        private const val CI_RELEASE_ASSET_PREFIX =
             "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/releases/download/"
         private const val MAX_APK_BYTES = 512L * 1024 * 1024
         private val SUPPORTED_ABIS = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "riscv64")
