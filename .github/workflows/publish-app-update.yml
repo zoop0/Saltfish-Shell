@@ -1,0 +1,160 @@
+name: Publish Android app update
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Published GitHub Release tag containing the official APK"
+        required: true
+        type: string
+      changelog:
+        description: "Update announcement shown in the app"
+        required: true
+        type: string
+      force_update:
+        description: "Force every supported client to update before continuing"
+        required: true
+        default: false
+        type: boolean
+      confirm_publish:
+        description: "I have reviewed the release and want to publish it to all users"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-android-app-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: inputs.confirm_publish == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out production branch
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 1
+
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Validate release APK and publish production manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          CHANGELOG: ${{ inputs.changelog }}
+          FORCE_UPDATE: ${{ inputs.force_update }}
+          CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+          EXPECTED_SIGNER_SHA256: ${{ vars.APP_SIGNER_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRM_PUBLISH" != "true" ]]; then
+            echo "Explicit publish confirmation is required."
+            exit 1
+          fi
+          if [[ ! "$EXPECTED_SIGNER_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "Repository variable APP_SIGNER_SHA256 must contain the official release certificate SHA-256 fingerprint."
+            exit 1
+          fi
+
+          release_json="$(gh api "repos/${GH_REPO}/releases/tags/${RELEASE_TAG}")"
+          if [[ "$(jq -r '.draft' <<< "$release_json")" != "false" || "$(jq -r '.prerelease' <<< "$release_json")" != "false" ]]; then
+            echo "Draft and prerelease releases cannot be published to users."
+            exit 1
+          fi
+          published_at="$(jq -r '.published_at // empty' <<< "$release_json")"
+          if [[ -z "$published_at" ]]; then
+            echo "Release is not published."
+            exit 1
+          fi
+
+          mapfile -t apk_assets < <(jq -r '.assets[] | select(.name | ascii_downcase | endswith(".apk")) | [.name,.browser_download_url,(.size|tostring)] | @tsv' <<< "$release_json")
+          if [[ "${#apk_assets[@]}" -ne 1 ]]; then
+            echo "Exactly one APK asset is required in the release."
+            exit 1
+          fi
+
+          IFS=$'\t' read -r apk_name apk_url expected_size <<< "${apk_assets[0]}"
+          mkdir -p candidate
+          curl --fail --location --retry 3 "$apk_url" -o "candidate/${apk_name}"
+          actual_size="$(stat -c%s "candidate/${apk_name}")"
+          if [[ "$actual_size" != "$expected_size" ]]; then
+            echo "APK size mismatch."
+            exit 1
+          fi
+
+          sdkmanager "build-tools;36.0.0" >/dev/null
+          build_tools="${ANDROID_HOME}/build-tools/36.0.0"
+          badging="$("$build_tools/aapt" dump badging "candidate/${apk_name}")"
+          package_name="$(sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          version_name="$(sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          version_code="$(sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" <<< "$badging" | head -n 1)"
+          if [[ "$package_name" != "com.sukisu.nova" || -z "$version_name" || ! "$version_code" =~ ^[0-9]+$ ]]; then
+            echo "APK package identity or version could not be verified."
+            exit 1
+          fi
+
+          "$build_tools/apksigner" verify --verbose "candidate/${apk_name}"
+          signer_output="$("$build_tools/apksigner" verify --print-certs "candidate/${apk_name}")"
+          signer_sha256="$(sed -n 's/.*certificate SHA-256 digest: *//p' <<< "$signer_output" | head -n 1 | tr '[:upper:]' '[:lower:]')"
+          expected_signer="$(tr '[:upper:]' '[:lower:]' <<< "$EXPECTED_SIGNER_SHA256")"
+          if [[ "$signer_sha256" != "$expected_signer" ]]; then
+            echo "APK signer does not match APP_SIGNER_SHA256."
+            exit 1
+          fi
+
+          current_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
+          if (( version_code <= current_version_code )); then
+            echo "Published versionCode must be greater than the current production version."
+            exit 1
+          fi
+
+          sha256="$(sha256sum "candidate/${apk_name}" | awk '{print $1}')"
+          jq -n \
+            --arg packageName "$package_name" \
+            --arg versionName "$version_name" \
+            --argjson versionCode "$version_code" \
+            --arg changelog "$CHANGELOG" \
+            --arg publishedAt "$published_at" \
+            --arg forceUpdate "$FORCE_UPDATE" \
+            --arg fileName "$apk_name" \
+            --arg downloadUrl "$apk_url" \
+            --arg sha256 "$sha256" \
+            --arg signerSha256 "$signer_sha256" \
+            --argjson sizeBytes "$actual_size" \
+            '{
+              schema: 1,
+              status: "published",
+              packageName: $packageName,
+              versionName: $versionName,
+              versionCode: $versionCode,
+              changelog: $changelog,
+              publishedAt: $publishedAt,
+              forceUpdate: ($forceUpdate == "true"),
+              apk: {
+                fileName: $fileName,
+                downloadUrl: $downloadUrl,
+                sha256: $sha256,
+                signerCertificateSha256: $signerSha256,
+                sizeBytes: $sizeBytes
+              }
+            }' > docs/app-update.json
+
+          jq . docs/app-update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/app-update.json
+          if git diff --cached --quiet; then
+            echo "The production update manifest already contains these values."
+            exit 0
+          fi
+          git commit -m "Publish Android update ${version_name} (forced: ${FORCE_UPDATE})"
+          git push origin HEAD:master
