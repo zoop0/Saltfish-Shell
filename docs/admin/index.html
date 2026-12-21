@@ -209,7 +209,7 @@
       const state = r.draft ? ["草稿","warn"] : r.prerelease ? ["候选版","warn"] : ["正式版","good"];
       const run = runForTag(r.tag_name);
       const validated = run && run.status === "completed" && run.conclusion === "success";
-      const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "验证通过" : "验证未通过";
+      const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "官方产物验证通过" : "官方产物验证未通过";
       const assets = (r.assets || []).map(a => `<div class="asset between"><span>${esc(a.name)} · ${bytes(a.size)}</span><span><a href="${esc(a.browser_download_url)}" target="_blank" rel="noopener">下载</a> ${token ? `<button class="danger" data-delete-asset="${a.id}">删除文件</button>` : ""}</span></div>`).join("");
       const forceControl = r.draft && validated
         ? `<label class="force-option"><input type="checkbox" data-force-update="${esc(r.tag_name)}">强制更新（用户不能跳过）</label>`
