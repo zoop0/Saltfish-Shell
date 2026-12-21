@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -34,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,20 +54,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.LocalMainPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.LocalCustomTexts
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.R
-import com.sukisu.nova.adb.AdbSessionManager
 import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.delay
@@ -107,8 +108,6 @@ fun HomePager(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         homeViewModel.onResume(isCurrentPage)
     }
-    val homeLoadState by homeViewModel.uiState.collectAsState()
-    val authorizedCount = homeLoadState.content?.superuserCount ?: 0
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
@@ -262,13 +261,17 @@ fun HomePager(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
                 onClick = { scope.launch { mainPagerState.animateToPage(1) } },
-                enabled = authorizedCount > 0,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.home_authorized_apps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(authorizedCount?.toString() ?: stringResource(R.string.home_unavailable), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(if (activationValid) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
             Card(
@@ -329,6 +332,15 @@ fun ShellPermissionsPager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
+    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+
+    LaunchedEffect(isCurrentPage) {
+        if (isCurrentPage) shellConnected = AdbSessionManager.isConnected()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        shellConnected = AdbSessionManager.isConnected()
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
@@ -337,13 +349,20 @@ fun ShellPermissionsPager(
         Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.home_shell_session_missing), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    stringResource(R.string.home_shell_permission_rule),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(if (shellConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
-                OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.home_go_activate))
+                Text(
+                    stringResource(if (shellConnected) R.string.home_shell_permission_verified else R.string.home_shell_permission_rule),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!shellConnected) {
+                    OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.home_grant_shell_permission))
+                    }
                 }
             }
         }
