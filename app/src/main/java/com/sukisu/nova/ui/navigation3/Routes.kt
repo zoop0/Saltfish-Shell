@@ -71,6 +71,22 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object BypassCharging : Route
+
+    @Parcelize
+    @Serializable
+    data object ChargingLimit : Route
+
+    @Parcelize
+    @Serializable
+    data object LiveFps : Route
+
+    @Parcelize
+    @Serializable
+    data object GameHighPerformance : Route
+
+    @Parcelize
+    @Serializable
     data object Sulog : Route
 
     

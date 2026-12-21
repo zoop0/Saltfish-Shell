@@ -100,6 +100,10 @@ import com.sukisu.nova.ui.screen.about.AboutScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
+import com.sukisu.nova.ui.screen.settings.BypassChargingScreen
+import com.sukisu.nova.ui.screen.settings.ChargingLimitScreen
+import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
+import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
@@ -381,6 +385,10 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Donation>(swipeDismiss = swipeDismiss) { DonationScreen(onBack = { navigator.pop() }) }
                             entry<Route.BatteryMagic>(swipeDismiss = swipeDismiss) { BatteryMagicScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
+                            entry<Route.BypassCharging>(swipeDismiss = swipeDismiss) { BypassChargingScreen(onBack = { navigator.pop() }) }
+                            entry<Route.ChargingLimit>(swipeDismiss = swipeDismiss) { ChargingLimitScreen(onBack = { navigator.pop() }) }
+                            entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
+                            entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, runStartupCheck = true) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
