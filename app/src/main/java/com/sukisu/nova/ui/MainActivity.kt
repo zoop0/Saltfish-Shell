@@ -127,7 +127,7 @@ import com.sukisu.nova.ui.screen.extensions.VersionSpoofScreen
 import com.sukisu.nova.ui.screen.executemoduleaction.ExecuteModuleActionScreen
 import com.sukisu.nova.ui.screen.flash.FlashScreen
 import com.sukisu.nova.ui.screen.home.HomePager
-import com.sukisu.nova.ui.screen.superuser.SuperUserPager
+import com.sukisu.nova.ui.screen.home.ShellPermissionsPager
 import com.sukisu.nova.ui.screen.home.StatusPager
 import com.sukisu.nova.ui.screen.install.InstallScreen
 import com.sukisu.nova.ui.screen.kernelmodules.KernelModulesScreen
@@ -780,7 +780,7 @@ fun MainScreen(
                     val isCurrentPage = page == settledPage
                     when (page) {
                         0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
-                        1 -> if (contentReady || isCurrentPage) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
+                        1 -> if (contentReady || isCurrentPage) ShellPermissionsPager(navController, bottomInnerPadding, isCurrentPage)
                         2 -> if (contentReady || isCurrentPage) StatusPager(bottomInnerPadding, isCurrentPage)
                         3 -> if (contentReady || isCurrentPage) {
                             if (uiMode == UiMode.Miuix) {
