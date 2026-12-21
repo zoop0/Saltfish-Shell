@@ -26,6 +26,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
 
+class AdbShellV2UnsupportedException(message: String) : IOException(message)
+
 class AdbClient(
     private val host: String,
     private val port: Int,
