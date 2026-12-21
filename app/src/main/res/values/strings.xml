@@ -2090,4 +2090,7 @@
     <string name="terminal_stderr_prefix">[stderr] </string>
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
+    <string name="terminal_history">Command history</string>
+    <string name="terminal_history_empty">No command history yet</string>
+    <string name="terminal_history_clear">Clear history</string>
 </resources>
