@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.LocaleHelper
@@ -158,13 +159,13 @@ fun MoreSettingsScreen(
             MoreSettingsAction(
                 title = stringResource(R.string.settings_join_qq),
                 summary = stringResource(R.string.settings_qq_group_summary),
-                icon = { Text("🐧", fontSize = 23.sp) },
+                icon = { Icon(painterResource(R.drawable.ic_qq_penguin), contentDescription = null, modifier = Modifier.size(24.dp), tint = androidx.compose.ui.graphics.Color.Unspecified) },
                 onClick = onJoinGroup,
             )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_feedback),
                 summary = stringResource(R.string.settings_feedback_desc),
-                icon = { Text("✉️", fontSize = 21.sp) },
+                icon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                 onClick = { contactDialogVisible = true },
             )
         }

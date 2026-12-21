@@ -1953,7 +1953,7 @@
     <string name="donation_payment_not_configured">WeChat Pay merchant API is not connected yet. QR generation is unavailable; no payment will be requested.</string>
     <string name="donation_footer">Every bit of support helps us update the app faster and make Saltfish Shell better.</string>
     <string name="donation_disclaimer_title">Donation notice</string>
-    <string name="donation_disclaimer">Donations are entirely voluntary and are initiated at the donor\'s own discretion. The author does not require or solicit payment as a condition of using the app, and a donation does not purchase goods or services. Please verify the recipient and amount before paying. The donor is responsible for deciding whether to pay and for entering the amount. If a payment is mistaken or disputed, use WeChat Pay\'s official support and dispute channels. Nothing in this notice excludes responsibilities that cannot legally be excluded.</string>
+    <string name="donation_disclaimer">All donations are voluntary; the donor alone decides whether to pay and the amount. The author does not require payment as a condition of using the app and does not initiate, control, or process payments or refunds. Do not use the reward code for malicious transfers, harassment, or unlawful activity. If you receive an unwanted or mistaken payment, report it and seek help through WeChat Pay\'s official support and dispute channels. The author is not a party to a voluntary payment. Nothing here excludes responsibilities that cannot legally be excluded.</string>
     <string name="battery_magic_title">Battery wizard</string>
     <string name="battery_magic_level">Simulated battery level: %1$d%%</string>
     <string name="battery_magic_status">Simulated battery state</string>
@@ -2091,4 +2091,9 @@
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
     <string name="ci_update_checksum_mismatch">APK checksum verification failed. Update cancelled.</string>
+    <string name="terminal_history">Command history</string>
+    <string name="terminal_history_empty">No command history yet</string>
+    <string name="terminal_history_clear">Clear history</string>
+    <string name="about_join_qq">Join the QQ group</string>
+    <string name="about_qq_group_summary">Chat with the Saltfish Shell community</string>
 </resources>
