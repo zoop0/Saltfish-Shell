@@ -74,11 +74,11 @@
       </section>
 
       <section class="panel" id="announcement">
-        <div class="between"><div><h2>公告测试 / 全员推送</h2><div class="muted small">发布后所有用户下次打开应用时会收到公告；用户可以跳过，同一公告只展示一次。</div></div><span id="announcementState" class="badge warn">未读取</span></div>
+        <div class="between"><div><h2>独立公告管理</h2><div class="muted small">此处只发布应用公告，与 APK 上传、版本更新和强制更新完全分开；不会因为发布公告而更新应用。</div></div><span id="announcementState" class="badge warn">未读取</span></div>
         <label for="announcementTitle">公告标题</label><input id="announcementTitle" maxlength="80" placeholder="例如：Saltfish Shell 功能测试公告">
         <label for="announcementBody">公告内容</label><textarea id="announcementBody" maxlength="3000" placeholder="填写要通知所有用户的内容…"></textarea>
-        <div class="row" style="margin-top:12px"><button id="publishAnnouncement" disabled>测试并推送给所有人</button><button id="disableAnnouncement" class="secondary" disabled>停止当前公告</button></div>
-        <p class="muted small">公告通过官方 GitHub Pages 更新清单分发，不需要常驻服务器。发布前请检查内容；停用公告不会影响已跳过用户。</p>
+        <div class="row" style="margin-top:12px"><button id="publishAnnouncement" disabled>发布公告（不更新 APK）</button><button id="disableAnnouncement" class="secondary" disabled>停止当前公告</button></div>
+        <p class="muted small">公告使用独立的 docs/app-announcement.json 文件，通过 GitHub 分发；不会修改版本号、APK 或更新清单。用户下次打开支持公告功能的版本时看到公告，可自行跳过。停用公告不会影响已跳过用户。</p>
       </section>
 
       <section class="panel" id="versions">
@@ -134,6 +134,7 @@
     const response = await fetch(API + path, {...options,headers});
     if(!response.ok) {
       const detail = await response.text();
+      if(response.status === 403 && path.includes("/dispatches")) throw new Error("GitHub 拒绝启动 Actions 工作流（403）。请检查 Fine-grained PAT 是否选择了 Saltfish-Shell 仓库，并授予 Actions：Read and write；保存权限后重新生成 Token，再断开并重新连接。公告发布本身只需要 Contents：Read and write，不需要 Actions。原始错误：" + detail.slice(0,260));
       throw new Error(`GitHub API ${response.status}: ${detail.slice(0,500)}`);
     }
     if(response.status === 204) return null;
