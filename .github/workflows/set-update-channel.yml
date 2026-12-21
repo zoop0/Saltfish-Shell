@@ -1,0 +1,57 @@
+name: Pause or resume production app updates
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Update channel action
+        required: true
+        type: choice
+        options:
+          - pause
+          - resume
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production-update-channel
+  cancel-in-progress: false
+
+jobs:
+  update-channel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out production branch
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Change production update channel state
+        env:
+          CHANNEL_ACTION: ${{ inputs.action }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CHANNEL_ACTION" == "pause" ]]; then
+            jq '.status = "disabled"' docs/app-update.json > docs/app-update.json.tmp
+          elif [[ "$CHANNEL_ACTION" == "resume" ]]; then
+            jq -e '
+              .packageName == "com.sukisu.nova" and
+              (.versionCode | type == "number" and . > 0) and
+              (.versionName | type == "string" and length > 0) and
+              (.apk.downloadUrl | type == "string" and startswith("https://github.com/zoop0/Saltfish-Shell/releases/download/")) and
+              (.apk.sha256 | type == "string" and test("^[0-9a-fA-F]{64}$"))
+            ' docs/app-update.json >/dev/null
+            jq '.status = "published"' docs/app-update.json > docs/app-update.json.tmp
+          else
+            echo "::error::Unsupported channel action."
+            exit 1
+          fi
+          mv docs/app-update.json.tmp docs/app-update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/app-update.json
+          git commit -m "${CHANNEL_ACTION^} Saltfish Shell production updates"
+          git push origin HEAD:master
