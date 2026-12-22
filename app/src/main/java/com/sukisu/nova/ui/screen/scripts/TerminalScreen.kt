@@ -386,11 +386,19 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
                 ) {
-                    Text(
-                        annotatedOutput.ifBlank { buildAnnotatedString { append(stringResource(R.string.terminal_no_output)) } },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                    if (output.isBlank()) {
+                        Text(
+                            stringResource(R.string.terminal_no_output),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    } else {
+                        Text(
+                            annotatedOutput,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(4.dp))
