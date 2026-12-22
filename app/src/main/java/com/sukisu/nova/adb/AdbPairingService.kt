@@ -115,7 +115,9 @@ class AdbPairingService : Service() {
                         }
                     }
                     "working", "connecting", "connected" -> {
-                        // Rebuild the TLS connection using the saved ADB identity after process recreation.
+                        // A process restart means the old socket is gone. Discard any
+                        // uncheckpointed runtime before reconnecting the saved ADB identity.
+                        ShellRuntimeTracker.stop(this)
                         startAsForeground(workingNotification())
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString("state", "connecting").apply()
