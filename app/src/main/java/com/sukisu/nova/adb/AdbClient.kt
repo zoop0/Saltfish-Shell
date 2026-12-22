@@ -153,7 +153,13 @@ class AdbClient(
         }
         check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
         val remoteId = opened.arg0
+        // Treat 30 seconds without any ADB packet as an execution timeout.
+        // Do not disable socket timeouts here: a silent/hung command must not
+        // leave the terminal waiting forever.
+        socket?.soTimeout = 30_000
+        tlsSocket?.soTimeout = 30_000
         var exitCode: Int? = null
+        try {
         while (true) {
             val message = read()
             when (message.command) {
@@ -176,6 +182,11 @@ class AdbClient(
                 }
                 else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
             }
+        }
+        } finally {
+            // Restore the persistent transport's idle timeout after this command.
+            socket?.soTimeout = 0
+            tlsSocket?.soTimeout = 0
         }
     }
 
