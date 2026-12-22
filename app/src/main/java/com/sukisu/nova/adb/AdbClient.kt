@@ -135,6 +135,11 @@ class AdbClient(
     /**
      * Executes a command through ADB shell protocol v2. Unlike the legacy shell
      * stream, v2 keeps stdout, stderr and the process exit status separate.
+     *
+     * A command that is killed, or a daemon that closes the channel before it
+     * emits the exit-status frame, is not an error: the output already streamed
+     * to the caller is valid, so the unknown status is reported as
+     * [EXIT_STATUS_UNKNOWN] instead of throwing.
      */
     fun shellCommandV2(
         command: String,
@@ -172,7 +177,15 @@ class AdbClient(
                 }
                 A_CLSE -> {
                     write(A_CLSE, localId, remoteId)
-                    return exitCode ?: error("ADB shell v2 closed without an exit status")
+                    val code = exitCode
+                    if (code == null) {
+                        // The shell channel can close without an exit frame when the
+                        // command is signalled, the daemon restarts, or the session is
+                        // cancelled. The command output stays usable, so surface an
+                        // unknown status rather than failing the whole execution.
+                        Log.w(TAG, "ADB shell v2 channel closed before an exit status arrived")
+                    }
+                    return code ?: EXIT_STATUS_UNKNOWN
                 }
                 else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
             }
@@ -216,5 +229,12 @@ class AdbClient(
 
     companion object {
         private const val TAG = "SaltfishAdbClient"
+
+        /**
+         * Reported when the daemon closes a shell v2 channel without sending the
+         * exit-status frame. Real exit codes are 0..255, so this value is
+         * unambiguous, and callers can show "退出码未知" instead of crashing.
+         */
+        const val EXIT_STATUS_UNKNOWN = -1
     }
 }
