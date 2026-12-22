@@ -183,7 +183,7 @@ fun AboutScreenMaterial(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.about_contributors),
+                                text = "上游贡献者及项目",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -211,67 +211,55 @@ fun AboutScreenMaterial(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.author_xiaohan),
+                                        contentDescription = "小涵",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(48.dp).clip(CircleShape),
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("小涵", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text("本项目作者", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Text("上游项目", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    listOf(
+                                        "Shizuku" to "Rikka / Xingchen",
+                                        "Shizuku+" to "",
+                                        "aShell You" to "DP-Hridayan",
+                                        "SukiSU Ultra" to "杂鱼面具",
+                                    ).forEach { (project, author) ->
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Box(
+                                                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(project.take(1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                Text(project, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "本项目参考、学习以上开源项目思路与实现。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                         TonalCard(shape = MaterialTheme.shapes.extraLarge) {
                             ContributorNameWordmark(
                                 names = contributors.map { it.login },
                                 modifier = Modifier.padding(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "开源项目致谢",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 4.dp),
-                    )
-                    TonalCard(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            listOf(
-                                "Shizuku" to "Rikka / Xingchen",
-                                "Shizuku+" to "",
-                                "aShell You" to "DP-Hridayan",
-                                "SukiSU Ultra" to "杂鱼面具",
-                            ).forEach { (project, author) ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(48.dp).clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            project.take(2),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        )
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(project, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        if (author.isNotBlank()) {
-                                            Text(author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                }
-                            }
-                            Text(
-                                "本项目参考、学习以上开源项目思路与实现。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
