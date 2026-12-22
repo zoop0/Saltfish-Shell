@@ -2,19 +2,29 @@
    Data extraction rules for API 31 and above.
    See https://developer.android.com/about/versions/12/backup-restore#xml-changes
 
-   Security: the ADB pairing key pair ("adbkey" SharedPreferences entry) is
-   excluded from both cloud backup and device-to-device transfer. The Android
-   Keystore master key is non-exportable, so a restored copy could not be
-   decrypted; excluding it also avoids restoring a pairing that would fail
-   authentication on the new device.
+   Security: these SharedPreferences files are excluded from both cloud backup
+   and device-to-device transfer.
+     - saltfish_adb_keys: the ADB pairing key pair (keystore-encrypted).
+       The Android Keystore master key is non-exportable, so a restored copy
+       could not be decrypted; excluding it also avoids restoring a pairing
+       that would fail authentication on the new device.
+     - saltfish_activation: records activated=true plus the boot count and
+       elapsed-realtime stamp of the live session. Restoring it elsewhere
+       would show a fake "activated" state with no shell behind it.
+     - saltfish_pairing_state: in-flight pairing endpoint and state, which is
+       only meaningful for the device it was produced on.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
-        <exclude domain="sharedpref" path="adbkey.xml"/>
+        <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+        <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+        <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
-        <exclude domain="sharedpref" path="adbkey.xml"/>
+        <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+        <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+        <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
     </device-transfer>
 </data-extraction-rules>
