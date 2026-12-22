@@ -135,6 +135,8 @@ class AdbPairingService : Service() {
                 }
             }
             ACTION_RECONNECT -> {
+                // Reuse the saved pairing identity; once Android Wireless Debugging is on,
+                // mDNS discovers the current TLS-connect port without asking for the code again.
                 if (AdbSessionManager.isConnected()) return START_STICKY
                 val savedState = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getString("state", "idle")
