@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
+        const val ACTION_RECONNECT = "com.sukisu.nova.adb.RECONNECT"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
@@ -132,6 +133,22 @@ class AdbPairingService : Service() {
                     }
                     else -> return START_NOT_STICKY
                 }
+            }
+            ACTION_RECONNECT -> {
+                if (AdbSessionManager.isConnected()) return START_STICKY
+                val savedState = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString("state", "idle")
+                if (savedState !in setOf("connected", "connecting")) return START_NOT_STICKY
+                verifyingConnection = false
+                mdns?.stop()
+                connectMdns?.stop()
+                mdns = null
+                connectMdns = null
+                startAsForeground(workingNotification())
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("state", "connecting").apply()
+                startAdbConnectDiscovery()
+                return START_STICKY
             }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
