@@ -2100,7 +2100,7 @@ private fun MaterialCategoryGrid(
             modifier = Modifier.padding(8.dp).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            listOf("主题", "外观").forEachIndexed { index, label ->
+            listOf(stringResource(R.string.theme_settings_tab_theme), stringResource(R.string.theme_settings_tab_appearance)).forEachIndexed { index, label ->
                 val isAppearance = index == 1
                 ExpressiveToggleButton(
                     checked = isAppearance && selected == ThemeSettingsCategory.COLORS,
