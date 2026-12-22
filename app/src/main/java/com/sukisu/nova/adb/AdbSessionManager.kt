@@ -101,14 +101,17 @@ object AdbSessionManager {
             onOutput(true, text)
         }
 
+        // Always send one shell command to adbd; let /system/bin/sh parse
+        // the normalized multiline script so shell,v2 can deliver its EXIT frame.
+        val wrappedCommand = AdbShellScript.adbCommand(command)
         val exitCode = try {
             active.shellCommandV2(
-                command = command,
+                command = wrappedCommand,
                 onStdout = stdoutDecoder::append,
                 onStderr = stderrDecoder::append,
             )
         } catch (_: AdbShellV2UnsupportedException) {
-            active.shellCommand(command, stdoutDecoder::append)
+            active.shellCommand(wrappedCommand, stdoutDecoder::append)
             stdoutDecoder.finish()
             return@synchronized AdbShellExecutionResult(
                 stdout = stdout.toString(),
