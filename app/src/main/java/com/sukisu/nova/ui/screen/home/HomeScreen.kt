@@ -139,6 +139,19 @@ fun HomePager(
         shellSessionConnected = AdbSessionManager.isConnected()
         homeViewModel.onResume(isCurrentPage)
     }
+    val shellAppPermissionPrefs = remember { context.getSharedPreferences("saltfish_shell_app_permissions", 0) }
+    var authorizedShellAppCount by remember {
+        mutableIntStateOf(shellAppPermissionPrefs.getStringSet("allowed_packages", emptySet()).orEmpty().size)
+    }
+    DisposableEffect(shellAppPermissionPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == null || key == "allowed_packages") {
+                authorizedShellAppCount = prefs.getStringSet("allowed_packages", emptySet()).orEmpty().size
+            }
+        }
+        shellAppPermissionPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { shellAppPermissionPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
     var activationEnabled by remember { mutableStateOf(activationPrefs.getBoolean("activated", false)) }
     var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
@@ -272,9 +285,9 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("已授权软件", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        stringResource(if (shellSessionConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
+                        "$authorizedShellAppCount 个应用",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
