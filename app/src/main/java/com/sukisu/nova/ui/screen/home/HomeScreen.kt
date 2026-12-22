@@ -106,7 +106,8 @@ fun HomePager(
             genericThemeHomeTitle.ifBlank { defaultAppName }
         }
     }
-    val themeAppName = if (isUpstreamManagerName(requestedThemeName)) defaultAppName else requestedThemeName
+    val containsUpstreamBranding = isUpstreamManagerName(localizedThemeAppName) || isUpstreamManagerName(genericThemeHomeTitle)
+    val themeAppName = if (containsUpstreamBranding) defaultAppName else requestedThemeName
     val homeViewModel = viewModel<HomeViewModel>()
     var shellSessionConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
