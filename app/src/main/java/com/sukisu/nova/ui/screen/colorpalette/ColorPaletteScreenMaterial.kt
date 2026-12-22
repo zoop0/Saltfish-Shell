@@ -440,6 +440,7 @@ fun ColorPaletteScreenMaterial(
                 MaterialCategoryGrid(
                     selected = selectedCategory,
                     onSelect = { selectedCategoryKey = it.name },
+                    onOpenThemeStore = actions.onOpenThemeStore,
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = 8.dp),
@@ -466,6 +467,7 @@ fun ColorPaletteScreenMaterial(
                         MaterialCategoryGrid(
                             selected = selectedCategory,
                             onSelect = { selectedCategoryKey = it.name },
+                            onOpenThemeStore = actions.onOpenThemeStore,
                         )
                     }
                 }
@@ -1846,15 +1848,6 @@ fun ColorPaletteScreenMaterial(
                         )
                     }
                     item(visible = true) {
-                        val storeTitle = customText(CustomTextKey.PAGE_THEME_STORE)
-                        SegmentedListItem(
-                            onClick = actions.onOpenThemeStore,
-                            headlineContent = { Text(storeTitle) },
-                            supportingContent = { Text(stringResource(id = R.string.theme_store_summary)) },
-                            leadingContent = { IconTile(Icons.Rounded.Storefront, storeTitle) },
-                        )
-                    }
-                    item(visible = true) {
                         SegmentedListItem(
                             onClick = {
                                 importThemeLauncher.launch(
@@ -2094,6 +2087,7 @@ private fun MaterialCompactPreviewCard(
 private fun MaterialCategoryGrid(
     selected: ThemeSettingsCategory,
     onSelect: (ThemeSettingsCategory) -> Unit,
+    onOpenThemeStore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -2102,49 +2096,35 @@ private fun MaterialCategoryGrid(
         shape = MaterialTheme.shapes.extraLarge,
         color = backgroundAwareColor(MaterialTheme.colorScheme.surfaceBright),
     ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        Row(
+            modifier = Modifier.padding(8.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            listOf(ThemeSettingsCategory.COLORS).chunked(4).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    row.forEachIndexed { index, category ->
-                        ExpressiveToggleButton(
-                            checked = category == selected,
-                            onCheckedChange = { checked ->
-                                if (checked) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                    onSelect(category)
-                                }
-                            },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                row.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Icon(
-                                    imageVector = category.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = stringResource(category.labelRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+            listOf("主题", "外观").forEachIndexed { index, label ->
+                val isAppearance = index == 1
+                ExpressiveToggleButton(
+                    checked = if (isAppearance) selected == ThemeSettingsCategory.COLORS else false,
+                    onCheckedChange = { checked ->
+                        if (checked) {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            if (isAppearance) onSelect(ThemeSettingsCategory.COLORS) else onOpenThemeStore()
                         }
+                    },
+                    shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isAppearance) Icons.Rounded.Colorize else Icons.Rounded.Palette,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
                 }
             }
