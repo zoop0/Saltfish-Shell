@@ -300,38 +300,44 @@ private fun ShellActiveStatusCard(
     state: HomeUiState,
     onClick: () -> Unit,
 ) {
-    val container = backgroundAwareColor(MaterialTheme.colorScheme.primaryContainer)
-    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = MaterialTheme.colorScheme
+    val content = colors.onPrimary
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = container,
+        color = backgroundAwareColor(colors.primary),
         contentColor = content,
         shape = HeroShape,
         onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 188.dp)
-                .padding(22.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StatusTag(
-                label = "SHELL",
-                contentColor = content,
-                backgroundColor = MaterialTheme.colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Shell 已启动",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Black,
+        BoxWithConstraints {
+            Box(
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(92.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircleOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(88.dp),
+                    tint = content.copy(alpha = 0.22f),
                 )
-                Text(
-                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(18.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusTag(label = "SHELL", contentColor = colors.primary, backgroundColor = content)
+                    StatusTag(label = "ADB", contentColor = colors.onTertiaryContainer, backgroundColor = colors.tertiaryContainer)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("已激活", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                    Text(
+                        text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = content.copy(alpha = 0.82f),
+                    )
+                }
             }
         }
     }
@@ -541,10 +547,14 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles = buildList {
-        state.superuserCount?.let { add(Triple(it, R.string.superuser, actions.onSuperuserClick)) }
-        state.moduleCount?.let { add(Triple(it, R.string.module, actions.onModuleClick)) }
-        state.kpmCount?.let { add(Triple(it, R.string.kpm_title, null)) }
+    val tiles: List<Triple<Int, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(Triple(1, "Shell 会话", null), Triple(state.shellUid ?: 2000, "Shell UID", null), Triple(1, "已授权", null))
+    } else {
+        buildList {
+            state.superuserCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it, stringResource(R.string.kpm_title), null)) }
+        }
     }
     if (tiles.isEmpty()) return
 
@@ -553,14 +563,9 @@ private fun StatsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tiles.forEach { (count, label, onClick) ->
-            val labelText = when (label) {
-                R.string.superuser -> customText(CustomTextKey.HOME_STATS_SUPERUSER)
-                R.string.module -> customText(CustomTextKey.HOME_STATS_MODULE)
-                else -> stringResource(label)
-            }
             StatTile(
                 count = count,
-                label = labelText,
+                label = label,
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
             )
