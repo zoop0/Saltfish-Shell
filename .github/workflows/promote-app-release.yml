@@ -180,4 +180,4 @@ jobs:
         if: success()
         run: |
           echo "## Saltfish Shell update published" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"- Channel: \(.channel)\n- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' "$manifest_path" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Channel: \(.channel)\n- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' "$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo docs/app-update-beta.json || echo docs/app-update.json)" >> "$GITHUB_STEP_SUMMARY"
