@@ -210,6 +210,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     if (execution.exitCode != null) {
                         append(context.getString(R.string.terminal_exit_code, execution.exitCode))
                     } else {
+                        append("已降级兼容模式，退出码不可靠\n")
                         append(context.getString(R.string.terminal_exit_code_unavailable))
                     }
                 }
