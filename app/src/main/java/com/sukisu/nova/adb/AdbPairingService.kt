@@ -306,12 +306,23 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
-            getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+            val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+            val currentBootCount = runCatching {
+                Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            }.getOrDefault(-1)
+            val previousBootCount = activationPrefs.getInt("activation_boot_count", -2)
+            val previousActivationTime = activationPrefs.getLong("activated_elapsed_realtime", 0L)
+            val activationTime = if (
+                activationPrefs.getString("backend", null) == "adb_shell" &&
+                previousBootCount == currentBootCount &&
+                previousActivationTime > 0L
+            ) previousActivationTime else SystemClock.elapsedRealtime()
+            activationPrefs.edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", uid)
-                .putInt("activation_boot_count", runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
-                .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
+                .putInt("activation_boot_count", currentBootCount)
+                .putLong("activated_elapsed_realtime", activationTime)
                 .apply()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
