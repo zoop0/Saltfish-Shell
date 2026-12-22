@@ -342,12 +342,6 @@ fun SettingPagerMiuix(
                             onClick = { navigator.push(Route.GameHighPerformance) },
                         )
                         ArrowPreference(
-                            title = stringResource(R.string.island_title),
-                            summary = stringResource(R.string.island_enable_desc),
-                            startAction = { Icon(Icons.Rounded.Notifications, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.DynamicIslandSettings) },
-                        )
-                        ArrowPreference(
                             title = stringResource(R.string.settings_more),
                             summary = stringResource(R.string.settings_more_desc),
                             startAction = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = colorScheme.onBackground) },
