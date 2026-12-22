@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -48,6 +49,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,6 +99,7 @@ import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.util.drawPainterCover
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import java.io.File
+import kotlinx.coroutines.delay
 
 private val HeroShape = RoundedCornerShape(28.dp)
 private val TileShape = RoundedCornerShape(22.dp)
@@ -548,13 +551,27 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles: List<Triple<Int, String, (() -> Unit)?>> = if (state.isShellActive) {
-        listOf(Triple(1, "Shell 会话", null), Triple(state.shellUid ?: 2000, "Shell UID", null), Triple(1, "已授权", null))
+    val runtimeNow by produceState(SystemClock.elapsedRealtime(), state.shellActivatedElapsedRealtime) {
+        while (true) {
+            value = SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    val runtimeMs = (runtimeNow - state.shellActivatedElapsedRealtime).coerceAtLeast(0L)
+    val runtimeText = if (state.shellActivatedElapsedRealtime > 0L) {
+        val totalSeconds = runtimeMs / 1000L
+        "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60, totalSeconds % 60)
+    } else "—"
+    val tiles: List<Triple<String, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(
+            Triple("1", "已授权应用", null),
+            Triple(runtimeText, "运行时长", null),
+        )
     } else {
         buildList {
-            state.superuserCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
-            state.moduleCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
-            state.kpmCount?.let { add(Triple(it, stringResource(R.string.kpm_title), null)) }
+            state.superuserCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it.toString(), stringResource(R.string.kpm_title), null)) }
         }
     }
     if (tiles.isEmpty()) return
@@ -563,9 +580,9 @@ private fun StatsRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        tiles.forEach { (count, label, onClick) ->
+        tiles.forEach { (value, label, onClick) ->
             StatTile(
-                count = count,
+                count = value,
                 label = label,
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
@@ -576,7 +593,7 @@ private fun StatsRow(
 
 @Composable
 private fun StatTile(
-    count: Int,
+    count: String,
     label: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -589,7 +606,7 @@ private fun StatTile(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = count.toString(),
+                text = count,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
