@@ -138,7 +138,9 @@ class AdbPairingService : Service() {
                 if (AdbSessionManager.isConnected()) return START_STICKY
                 val savedState = getSharedPreferences(PREFS, MODE_PRIVATE)
                     .getString("state", "idle")
-                if (savedState !in setOf("connected", "connecting")) return START_NOT_STICKY
+                val hasSavedAdbIdentity = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+                    .getString("backend", null) == "adb_shell"
+                if (savedState !in setOf("connected", "connecting") && !hasSavedAdbIdentity) return START_NOT_STICKY
                 verifyingConnection = false
                 mdns?.stop()
                 connectMdns?.stop()
