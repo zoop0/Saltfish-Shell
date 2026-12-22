@@ -29,6 +29,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.data.model.AppUpdateManifestParser
+import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.data.repository.CiManagerUpdater
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ksuApp
@@ -64,17 +65,15 @@ fun AppUpdateGate(enabled: Boolean) {
     var hasCompletedInitialCheck by remember { mutableStateOf(false) }
     var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
-    val betaChannel = remember(refreshCounter) {
-        context.getSharedPreferences("saltfish_update_channel", android.content.Context.MODE_PRIVATE)
-            .getBoolean("beta_enabled", false)
-    }
+    LaunchedEffect(Unit) { AppUpdateChannelPreference.load(context) }
+    val betaChannel = AppUpdateChannelPreference.betaEnabled
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
         if (hasCompletedInitialCheck) refreshCounter += 1
     }
 
-    LaunchedEffect(enabled, refreshCounter) {
+    LaunchedEffect(enabled, refreshCounter, betaChannel) {
         if (!enabled || BuildConfig.IS_PR_BUILD) return@LaunchedEffect
         val settings = SettingsRepositoryImpl()
         val result = withContext(Dispatchers.IO) {
