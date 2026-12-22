@@ -3,6 +3,14 @@ name: Pause or resume production app updates
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: Target update channel
+        required: true
+        default: production
+        type: choice
+        options:
+          - production
+          - beta
       action:
         description: Update channel action
         required: true
@@ -31,11 +39,14 @@ jobs:
       - name: Change production update channel state
         env:
           CHANNEL_ACTION: ${{ inputs.action }}
+      UPDATE_CHANNEL: ${{ inputs.channel }}
         shell: bash
         run: |
           set -euo pipefail
+          manifest="docs/app-update.json"
+          if [[ "$UPDATE_CHANNEL" == "beta" ]]; then manifest="docs/app-update-beta.json"; fi
           if [[ "$CHANNEL_ACTION" == "pause" ]]; then
-            jq '.status = "disabled"' docs/app-update.json > docs/app-update.json.tmp
+            jq '.status = "disabled"' "$manifest" > "$manifest.tmp"
           elif [[ "$CHANNEL_ACTION" == "resume" ]]; then
             jq -e '
               .packageName == "com.sukisu.nova" and
@@ -44,15 +55,15 @@ jobs:
               (.apk.downloadUrl | type == "string" and startswith("https://github.com/zoop0/Saltfish-Shell/releases/download/")) and
               (.apk.sha256 | type == "string" and test("^[0-9a-fA-F]{64}$")) and
               (.forceUpdate == null or (.forceUpdate | type == "boolean"))
-            ' docs/app-update.json >/dev/null
-            jq '.status = "published"' docs/app-update.json > docs/app-update.json.tmp
+            ' "$manifest" >/dev/null
+            jq '.status = "published"' "$manifest" > "$manifest.tmp"
           else
             echo "::error::Unsupported channel action."
             exit 1
           fi
-          mv docs/app-update.json.tmp docs/app-update.json
+          mv "$manifest.tmp" "$manifest"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/app-update.json
-          git commit -m "${CHANNEL_ACTION^} Saltfish Shell production updates"
+          git add "$manifest"
+          git commit -m "${CHANNEL_ACTION^} Saltfish Shell ${UPDATE_CHANNEL} updates"
           git push origin HEAD:master
