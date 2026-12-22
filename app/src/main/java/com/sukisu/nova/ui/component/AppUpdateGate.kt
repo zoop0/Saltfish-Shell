@@ -65,16 +65,26 @@ fun AppUpdateGate(enabled: Boolean) {
     var hasCompletedInitialCheck by remember { mutableStateOf(false) }
     var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
+    var handledManualRequestId by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { AppUpdateChannelPreference.load(context) }
     val betaChannel = AppUpdateChannelPreference.betaEnabled
+    val manualRequestId = AppUpdateRequest.requestId
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
         if (hasCompletedInitialCheck) refreshCounter += 1
     }
 
-    LaunchedEffect(enabled, refreshCounter, betaChannel) {
-        if (!enabled || BuildConfig.IS_PR_BUILD) return@LaunchedEffect
+    LaunchedEffect(enabled, refreshCounter, betaChannel, manualRequestId) {
+        val manualCheck = manualRequestId > handledManualRequestId
+        if ((!enabled && !manualCheck) || BuildConfig.IS_PR_BUILD) {
+            if (manualCheck) {
+                handledManualRequestId = manualRequestId
+                AppUpdateRequest.reportResult("当前构建暂不支持检查更新")
+            }
+            return@LaunchedEffect
+        }
+        if (manualCheck) handledManualRequestId = manualRequestId
         val settings = SettingsRepositoryImpl()
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -92,11 +102,21 @@ fun AppUpdateGate(enabled: Boolean) {
         // A temporary network failure must not dismiss a forced-update gate
         // that was already shown. A successfully fetched disabled/invalid manifest may clear it.
         if (result.isSuccess) {
-            update = result.getOrNull()?.takeIf {
-                it.versionCode > BuildConfig.VERSION_CODE.toLong() &&
-                    (it.forceUpdate || settings.checkUpdate) &&
-                    (it.forceUpdate || it.versionCode != skippedVersionCode)
+            val candidate = result.getOrNull()?.takeIf {
+                it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
+            update = candidate?.takeIf {
+                it.forceUpdate ||
+                    ((settings.checkUpdate || manualCheck) && (manualCheck || it.versionCode != skippedVersionCode))
+            }
+            if (manualCheck) {
+                AppUpdateRequest.reportResult(
+                    if (candidate == null) "当前已是最新版本"
+                    else "发现新版本 ${candidate.versionName}，请查看更新提示",
+                )
+            }
+        } else if (manualCheck) {
+            AppUpdateRequest.reportResult("检查更新失败：${result.exceptionOrNull()?.message ?: "网络错误"}")
         }
         hasCompletedInitialCheck = true
     }
