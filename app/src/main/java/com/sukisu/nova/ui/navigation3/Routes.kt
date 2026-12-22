@@ -35,7 +35,6 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object DynamicIslandSettings : Route
 
     @Parcelize
     @Serializable
