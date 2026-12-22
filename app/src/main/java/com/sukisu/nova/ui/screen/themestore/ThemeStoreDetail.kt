@@ -380,7 +380,7 @@ internal fun ThemeStoreDetailScreen(
                     if (!compatible) {
                         Spacer(Modifier.height(8.dp))
                         ThemeStoreInlineNotice(
-                            text = stringResource(R.string.theme_store_requires_manager),
+                            text = stringResource(R.string.theme_store_requires_manager_version, entry.minManagerVersion, BuildConfig.VERSION_CODE),
                             isError = true,
                         )
                     }
