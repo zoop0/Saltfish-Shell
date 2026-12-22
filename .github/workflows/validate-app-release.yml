@@ -147,7 +147,9 @@ jobs:
           fi
           if [[ "$RELEASE_CHANNEL" == "beta" ]]; then manifest_path="docs/app-update-beta.json"; else manifest_path="docs/app-update.json"; fi
           current_manifest="$(git show "origin/master:$manifest_path")"
-          current_version_code="$(jq -r '.versionCode // 0' <<< "$current_manifest")"
+          stable_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
+          beta_version_code="$(jq -r '.versionCode // 0' docs/app-update-beta.json)"
+          current_version_code="$(( stable_version_code > beta_version_code ? stable_version_code : beta_version_code ))"
 
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           aapt="$build_tools/aapt"
