@@ -35,9 +35,6 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-
-    @Parcelize
-    @Serializable
     data object MoreSettings : Route
 
     @Parcelize
