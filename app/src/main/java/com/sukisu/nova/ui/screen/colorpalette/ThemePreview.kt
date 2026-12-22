@@ -734,7 +734,7 @@ private fun MiuixPreviewHeroCard(spec: ThemePreviewSpec) {
                             color = colors.onSurface,
                         )
                         MiuixText(
-                            text = BuildConfig.VERSION_NAME,
+                            text = "ADB Shell UID 2000",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = colors.onSurfaceVariantSummary,
@@ -1176,7 +1176,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
     MaterialSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .height(168.dp)
             .clip(heroShape)
             .then(
                 if (cardImagePainter != null) {
@@ -1223,7 +1223,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
                             fontWeight = FontWeight.Black,
                         )
                         MaterialText(
-                            text = BuildConfig.VERSION_NAME,
+                            text = "ADB Shell UID 2000",
                             style = MaterialTheme.typography.labelMedium,
                             fontFamily = FontFamily.Monospace,
                         )
