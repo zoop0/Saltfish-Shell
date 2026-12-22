@@ -3,14 +3,21 @@
    See https://developer.android.com/guide/topics/data/autobackup
    for details.
 
-   Security: the ADB pairing key pair is stored (keystore-encrypted) in the
-   "adbkey" SharedPreferences entry. It must never leave the device through
-   cloud backup or device-to-device transfer, so it is excluded here. The
-   Android Keystore master key is non-exportable, so a restored copy could
-   not be decrypted anyway; excluding it also avoids restoring a broken
-   pairing that would silently fail to authenticate.
+   Security: these SharedPreferences files must never leave the device
+   through cloud backup or device-to-device transfer.
+     - saltfish_adb_keys: the ADB pairing key pair (keystore-encrypted).
+       The Android Keystore master key is non-exportable, so a restored copy
+       could not be decrypted; excluding it also avoids restoring a broken
+       pairing that would silently fail to authenticate.
+     - saltfish_activation: records activated=true plus the boot count and
+       elapsed-realtime stamp of the live session. Restoring it on another
+       device would show a fake "activated" state with no shell behind it.
+     - saltfish_pairing_state: in-flight pairing endpoint and state, which is
+       only meaningful for the device it was produced on.
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="theme_device_access.xml"/>
-    <exclude domain="sharedpref" path="adbkey.xml"/>
+    <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+    <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+    <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
 </full-backup-content>
