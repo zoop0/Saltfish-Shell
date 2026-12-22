@@ -62,6 +62,9 @@ fun ShellMonitorScreen(onBack: () -> Unit) {
             }
         }
     }
+    LaunchedEffect(events.size, paused) {
+        if (!paused && events.isNotEmpty()) listState.animateScrollToItem(events.lastIndex)
+    }
 
     Scaffold(
         topBar = {
