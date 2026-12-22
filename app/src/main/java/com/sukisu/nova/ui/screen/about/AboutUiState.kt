@@ -8,6 +8,8 @@ data class AboutUiState(
     val title: String,
     val appName: String,
     val versionName: String,
+    val versionCode: Int,
+    val updateCheckStatus: String,
     val icon: BuiltinAppIcon,
     val links: List<LinkInfo>,
     val checkUpdate: Boolean = true,
@@ -19,6 +21,7 @@ data class AboutUiState(
 data class AboutScreenActions(
     val onBack: () -> Unit,
     val onOpenLink: (String) -> Unit,
+    val onCheckUpdate: () -> Unit = {},
     val onSetCheckUpdate: (Boolean) -> Unit = {},
     val onSetCheckCiUpdate: (Boolean) -> Unit = {},
     val onSetCheckModuleUpdate: (Boolean) -> Unit = {},
