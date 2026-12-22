@@ -180,7 +180,8 @@ class AdbClient(
             },
             readOutput = { onOutput ->
                 var exitCode: Int? = null
-                while (true) {
+                var closed = false
+                while (!closed) {
                     val message = read()
                     when (message.command) {
                         A_WRTE -> {
@@ -200,14 +201,12 @@ class AdbClient(
                         A_CLSE -> {
                             pendingAck.getAndSet(null)?.countDown()
                             write(A_CLSE, localId, remoteId)
-                            return@AdbInteractiveShellSession exitCode
-                                ?: error("ADB shell v2 closed without an exit status")
+                            closed = true
                         }
                         else -> error("Unexpected interactive ADB shell packet 0x${message.command.toString(16)}")
                     }
                 }
-                @Suppress("UNREACHABLE_CODE")
-                0
+                exitCode ?: error("ADB shell v2 closed without an exit status")
             },
             closeSession = { close() },
         )
@@ -316,7 +315,7 @@ class AdbClient(
 
 class AdbInteractiveShellSession internal constructor(
     private val sendBytes: (ByteArray) -> Unit,
-    private val readOutput: (((Boolean, ByteArray) -> Unit)) -> Int,
+    private val readOutput: ((Boolean, ByteArray) -> Unit) -> Int,
     private val closeSession: () -> Unit,
 ) : Closeable {
     private val sendLock = Any()
