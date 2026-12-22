@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import java.io.File
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -570,13 +573,24 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles: List<Triple<Int, String, (() -> Unit)?>> = if (state.isShellActive) {
-        listOf(Triple(1, "Shell 会话", null), Triple(state.shellUid ?: 2000, "Shell UID", null), Triple(1, "已授权", null))
+    val runtimeNow by produceState(SystemClock.elapsedRealtime(), state.shellActivatedElapsedRealtime) {
+        while (true) {
+            value = SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    val runtimeMs = (runtimeNow - state.shellActivatedElapsedRealtime).coerceAtLeast(0L)
+    val runtimeText = if (state.shellActivatedElapsedRealtime > 0L) {
+        val totalSeconds = runtimeMs / 1000L
+        "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60, totalSeconds % 60)
+    } else "—"
+    val tiles: List<Triple<String, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(Triple("1", "已授权应用", null), Triple(runtimeText, "运行时长", null))
     } else {
         buildList {
-            state.superuserCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
-            state.moduleCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
-            state.kpmCount?.let { add(Triple(it, stringResource(R.string.kpm_title), null)) }
+            state.superuserCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it.toString(), stringResource(R.string.kpm_title), null)) }
         }
     }
     if (tiles.isEmpty()) return
@@ -585,7 +599,7 @@ private fun StatsRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        tiles.forEach { (count, label, onClick) ->
+        tiles.forEach { (value, label, onClick) ->
             AppCard(
                 modifier = Modifier.weight(1f),
                 colors = backgroundAwareCardColors(),
@@ -594,23 +608,11 @@ private fun StatsRow(
                 pressFeedbackType = PressFeedbackType.Sink
             ) {
                 Column(
-                    modifier = Modifier
-                        .height(88.dp)
-                        .padding(14.dp),
+                    modifier = Modifier.height(88.dp).padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = count.toString(),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        text = label,
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
+                    Text(text = value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+                    Text(text = label, fontSize = MiuixTheme.textStyles.body2.fontSize, color = colorScheme.onSurfaceVariantSummary, maxLines = 1)
                 }
             }
         }
