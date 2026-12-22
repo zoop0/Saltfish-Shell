@@ -979,7 +979,7 @@ private fun MiuixPreviewLinksCard() {
         )
         HorizontalDivider()
         ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
+            title = "Shell 权限说明",
             startAction = {
                 MiuixIcon(
                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
@@ -1205,7 +1205,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusTagMaterial(
-                        label = "LKM",
+                        label = "SHELL",
                         backgroundColor = colors.onPrimary,
                         contentColor = colors.primary,
                     )
@@ -1307,7 +1307,7 @@ private fun MaterialPreviewImmersiveStatus(spec: ThemePreviewSpec) {
                             .background(colors.onSurface.copy(alpha = 0.18f))
                     )
                     MaterialText(
-                        text = "LKM · ${BuildConfig.VERSION_NAME}",
+                        text = "Shell · ${BuildConfig.VERSION_NAME}",
                         fontSize = HomeStatusStyle.pillSp(HomeStatusStyle.META_SIZE_SP, pillScale),
                         fontFamily = FontFamily.Monospace,
                         color = colors.onSurfaceVariant,
@@ -1398,7 +1398,7 @@ private fun MaterialPreviewNoticeCard() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MaterialText(
-                text = stringResource(R.string.home_lkm_update_available),
+                text = "Shell 服务已连接，可以使用已授权的 Shell 权限。",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
             )
