@@ -62,6 +62,15 @@ fun AboutScreenMaterial(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val contributors = rememberContributors()
+    val wallEntries = remember(contributors) {
+        contributors + listOf(
+            Contributor("author_xiaohan", "", "about/projects/author_xiaohan.b64", "小涵（Side 小涵）· 作者"),
+            Contributor("shizuku", "https://github.com/RikkaApps/Shizuku", "about/projects/shizuku.b64", "Shizuku · Rikka / Xingchen"),
+            Contributor("shizuku_plus", "https://github.com/thejaustin/ShizukuPlus", "about/projects/shizuku_plus.b64", "Shizuku+ · thejaustin", badgeText = "+"),
+            Contributor("ashell_you", "https://github.com/DP-Hridayan/aShellYou", "about/projects/ashell_you.b64", "aShell You · DP-Hridayan"),
+            Contributor("sukisu_ultra", "https://github.com/SukiSU-Nova/SukiSU-Nova", displayName = "SukiSU Ultra · 杂鱼面具", avatarResource = R.drawable.ic_project_sukisu),
+        )
+    }
     val isKsuValid = remember { Natives.isManager }
 
     ExpressiveScaffold(
@@ -188,7 +197,7 @@ fun AboutScreenMaterial(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = contributors.size.toString(),
+                                text = wallEntries.size.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier
@@ -203,7 +212,7 @@ fun AboutScreenMaterial(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 ContributorWall(
-                                    contributors = contributors,
+                                    contributors = wallEntries,
                                     onSelect = { actions.onOpenLink(it.profileUrl) },
                                 )
                                 Text(
@@ -211,44 +220,6 @@ fun AboutScreenMaterial(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Image(
-                                        painter = painterResource(R.drawable.author_xiaohan),
-                                        contentDescription = "小涵",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(48.dp).clip(CircleShape),
-                                    )
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("小涵", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text("本项目作者", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                Text("上游项目", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    listOf(
-                                        "Shizuku" to "Rikka / Xingchen",
-                                        "Shizuku+" to "",
-                                        "aShell You" to "DP-Hridayan",
-                                        "SukiSU Ultra" to "杂鱼面具",
-                                    ).forEach { (project, author) ->
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            Box(
-                                                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(project.take(1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                            }
-                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                Text(project, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                                if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                        }
-                                    }
-                                }
                                 Text(
                                     "本项目参考、学习以上开源项目思路与实现。",
                                     style = MaterialTheme.typography.bodySmall,
@@ -258,7 +229,7 @@ fun AboutScreenMaterial(
                         }
                         TonalCard(shape = MaterialTheme.shapes.extraLarge) {
                             ContributorNameWordmark(
-                                names = contributors.map { it.login },
+                                names = wallEntries.map { it.displayName ?: it.login },
                                 modifier = Modifier.padding(18.dp),
                             )
                         }
