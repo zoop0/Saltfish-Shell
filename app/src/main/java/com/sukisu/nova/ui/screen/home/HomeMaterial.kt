@@ -306,43 +306,48 @@ private fun ShellActiveStatusCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val content = colors.onPrimary
+    val cardImagePainter = state.homeCardImagePath.takeIf { it.isNotEmpty() }?.let { path ->
+        rememberAsyncImagePainter(
+            model = ImageRequest.Builder(LocalContext.current).data(File(path)).crossfade(true).build(),
+            contentScale = ContentScale.Crop,
+        )
+    }
+    val hideDecoration = state.homeCardImagePath.isNotEmpty() && state.hideHomeCardDecoration
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = backgroundAwareColor(colors.primary),
+        modifier = Modifier.fillMaxWidth().clip(HeroShape).then(
+            if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+        ),
+        color = if (cardImagePainter != null) Color.Transparent else backgroundAwareColor(colors.primary),
         contentColor = content,
         shape = HeroShape,
         onClick = onClick,
     ) {
-        BoxWithConstraints {
-            Box(
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(92.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircleOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(88.dp),
-                    tint = content.copy(alpha = 0.22f),
-                )
+        BoxWithConstraints(
+            modifier = if (hideDecoration) Modifier else Modifier.drawBehind {
+                drawStatusRings(content.copy(alpha = 0.18f))
             }
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(18.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 188.dp).padding(22.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusTag(label = "SHELL", contentColor = colors.primary, backgroundColor = content)
                     StatusTag(label = "ADB", contentColor = colors.onTertiaryContainer, backgroundColor = colors.tertiaryContainer)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("已激活", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
-                    Text(
-                        text = "ADB Shell UID ${state.shellUid ?: 2000}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = content.copy(alpha = 0.82f),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardStatusText)) {
+                        Text("已激活", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                        Text(
+                            text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            color = content.copy(alpha = 0.82f),
+                        )
+                    }
                 }
             }
+            HomeCardStickerOverlays(stickers = state.homeCardStickers, cardWidth = maxWidth)
         }
     }
 }
