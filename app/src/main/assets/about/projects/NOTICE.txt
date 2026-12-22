@@ -15,7 +15,7 @@ Shizuku+
   License: see the upstream repository license.
 
 aShell You
-  Artwork: app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+  Artwork: vector mark copied from core/resources/src/main/res/drawable/ic_launcher_foreground.xml
   Source: https://github.com/DP-Hridayan/aShellYou
   License: GPL-3.0.
 
