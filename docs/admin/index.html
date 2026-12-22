@@ -66,6 +66,7 @@
     <main>
       <section class="panel">
         <div class="between"><div><h2>上传最新 APK</h2><div class="muted small">上传后先创建草稿候选版本，自动验证；不会直接推送给普通用户。</div></div><span class="badge warn">需人工推送</span></div>
+        <label for="releaseChannel">发布渠道</label><select id="releaseChannel"><option value="stable">正式版（所有用户）</option><option value="beta">测试版（仅主动加入测试的用户）</option></select>
         <label for="apkFile">APK 文件</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive">
         <label for="changelog">更新公告（绑定本次 APK 版本）</label><textarea id="changelog" placeholder="填写本次版本新增功能、修复内容和注意事项…"></textarea><p class="muted small">此内容只会随本次 APK 正式版本展示在更新提示中，不会作为普通公告单独推送。</p>
         <details style="margin:10px 0"><summary class="muted small">高级设置：源码 Commit（默认自动读取 master）</summary><label for="sourceCommit">源码 Commit SHA</label><input id="sourceCommit" placeholder="留空则自动读取 master 最新提交"></details>
@@ -97,11 +98,13 @@
   const REPO = "Saltfish-Shell";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
   const RAW_MANIFEST = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-update.json`;
+  const RAW_BETA_MANIFEST = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-update-beta.json`;
   const RAW_ANNOUNCEMENT = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-announcement.json`;
   let token = "";
   let releases = [];
   let validationRuns = [];
   let manifest = null;
+  let betaManifest = null;
 
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -163,10 +166,12 @@
     try {
       const [raw, list, notice] = await Promise.all([
         fetch(RAW_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch(RAW_BETA_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
         fetchAllReleases(),
         fetch(RAW_ANNOUNCEMENT + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       manifest = raw;
+      betaManifest = await fetch(RAW_BETA_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null);
       releases = list;
       validationRuns = await fetchValidationRuns();
       renderManifest();
@@ -179,14 +184,16 @@
   }
   function renderManifest() {
     const el = $("currentVersion");
+    const beta = betaManifest;
     if(!manifest || manifest.status !== "published") {
       el.innerHTML = '<span class="badge warn">暂停 / 未发布</span><p class="muted small">正式更新清单当前没有可推送版本。</p>';
+      if (beta && beta.status === "published") el.innerHTML += `<hr><span class="badge warn">测试版</span><strong style="display:block;font-size:18px;margin:8px 0">v${esc(beta.versionName)}</strong><div class="muted small">versionCode：${esc(beta.versionCode)}<br>发布时间：${esc(date(beta.publishedAt))}</div><p class="small">${esc(beta.changelog)}</p>`;
       return;
     }
     const updatePolicy = manifest.forceUpdate
       ? '<span class="badge bad">强制更新 · 不可跳过</span>'
       : '<span class="badge good">普通更新 · 可跳过</span>';
-    el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
+    el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载正式版 APK</a>` + (beta && beta.status === "published" ? `<hr><span class="badge warn">测试版 · 仅加入测试的用户</span><strong style="display:block;font-size:18px;margin:8px 0">v${esc(beta.versionName)}</strong><div class="muted small">versionCode：${esc(beta.versionCode)}<br>发布时间：${esc(date(beta.publishedAt))}</div><p class="small">${esc(beta.changelog)}</p><a href="${esc(beta.apk?.downloadUrl)}" target="_blank" rel="noopener">下载测试版 APK</a>` : `<hr><span class="badge warn">测试版：暂无发布版本</span>`);
   }
   function renderAnnouncement(notice) {
     const state = $("announcementState");
@@ -217,7 +224,7 @@
       const forceControl = r.draft && validated
         ? `<label class="force-option"><input type="checkbox" data-force-update="${esc(r.tag_name)}">强制更新（用户不能跳过）</label>`
         : "";
-      const actions = token ? `<div class="row" style="margin-top:12px"><button class="secondary" data-edit="${r.id}">编辑公告</button>${r.draft ? `<button class="secondary" data-validate="${esc(r.tag_name)}">重新验证</button>` : ""}${forceControl}${r.draft && validated ? `<button data-publish="${esc(r.tag_name)}" data-run="${run.id}">推送正式版</button>` : ""}</div>` : "";
+      const actions = token ? `<div class="row" style="margin-top:12px"><button class="secondary" data-edit="${r.id}">编辑公告</button>${r.draft ? `<button class="secondary" data-validate="${esc(r.tag_name)}">重新验证</button>` : ""}${forceControl}${r.draft && validated ? `<button data-publish="${esc(r.tag_name)}" data-run="${run.id}" data-channel="${r.tag_name.includes("candidate-beta-") ? "beta" : "stable"}">推送${r.tag_name.includes("candidate-beta-") ? "测试版" : "正式版"}</button>` : ""}</div>` : "";
       return `<article class="release"><div class="between"><div><h3>${esc(r.name || r.tag_name)}</h3><div class="muted small">${esc(r.tag_name)} · ${esc(date(r.published_at || r.created_at))}</div></div><span class="badge ${state[1]}">${state[0]}</span></div><p class="small muted">验证状态：${esc(validationText)}</p><pre>${esc(r.body || "暂无公告")}</pre>${assets || '<div class="muted small">暂无 APK 文件</div>'}${actions}</article>`;
     }).join("");
     $("releaseList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editRelease(Number(b.dataset.edit)));
@@ -225,7 +232,7 @@
     $("releaseList").querySelectorAll("[data-validate]").forEach(b => b.onclick = () => validateRelease(b.dataset.validate));
     $("releaseList").querySelectorAll("[data-publish]").forEach(b => b.onclick = () => {
       const forceUpdate = b.closest(".release")?.querySelector("[data-force-update]")?.checked === true;
-      publishRelease(b.dataset.publish, Number(b.dataset.run), forceUpdate);
+      publishRelease(b.dataset.publish, Number(b.dataset.run), forceUpdate, b.dataset.channel);
     });
   }
   async function connect() {
@@ -264,7 +271,8 @@
     let draftUrl = "";
     try {
       const sourceCommit = $("sourceCommit").value.trim() || (await api("/commits/master")).sha;
-      const tag = "candidate-" + new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14);
+      const channel = $("releaseChannel").value;
+      const tag = "candidate-" + channel + "-" + new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14);
       const release = await api("/releases", {method:"POST",body:{
         tag_name:tag,name:"Saltfish Shell candidate",body:changelog,draft:true,prerelease:true,target_commitish:sourceCommit
       }});
@@ -275,7 +283,7 @@
       },body:file});
       if(!uploaded.ok) throw new Error("APK 上传失败：" + (await uploaded.text()).slice(0,400));
       await api("/actions/workflows/validate-app-release.yml/dispatches", {method:"POST",body:{
-        ref:"master",inputs:{tag_name:tag,source_commit:sourceCommit}
+        ref:"master",inputs:{tag_name:tag,source_commit:sourceCommit,channel}
       }});
       $("uploadState").textContent = "已上传，正在执行签名和源码一致性验证。";
       message("候选版本已创建，验证完成前不会推送给普通用户。");
@@ -317,12 +325,12 @@
       setTimeout(refresh,3000);
     } catch(e) { message(e.message,true); }
   }
-  async function publishRelease(tag, runId, forceUpdate) {
-    const policy = forceUpdate ? "强制更新（用户不能跳过）" : "普通更新（用户可以暂时跳过）";
+  async function publishRelease(tag, runId, forceUpdate, channel="stable") {
+    const policy = (channel === "beta" ? "测试版渠道" : "正式版渠道") + " · " + (forceUpdate ? "强制更新（用户不能跳过）" : "普通更新（用户可以暂时跳过）");
     if(!confirm("确认推送为正式版？\n\n更新策略：" + policy + "\n\n普通用户将收到此版本更新。")) return;
     try {
       await api("/actions/workflows/promote-app-release.yml/dispatches",{method:"POST",body:{
-        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),force_update:forceUpdate ? "true" : "false",confirm_publish:"true"}
+        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),force_update:forceUpdate ? "true" : "false",confirm_publish:"true",channel:b.dataset.channel || "stable"}
       }});
       message("正式推送流程已启动，更新策略：" + policy + "。");
       setTimeout(refresh,5000);
