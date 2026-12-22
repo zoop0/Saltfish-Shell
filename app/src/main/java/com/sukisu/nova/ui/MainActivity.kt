@@ -236,7 +236,6 @@ class MainActivity : ComponentActivity() {
             ThemeTrialManager.cleanupOrphan(this)
         }
 
-        ensureDynamicIslandService()
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
