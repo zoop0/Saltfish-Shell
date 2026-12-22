@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellRuntimeTracker
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.LocalMainPagerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,60 +121,40 @@ fun HomePager(
         homeViewModel.onResume(isCurrentPage)
     }
     val activationPrefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
-    val currentBootCount = remember {
-        runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
-    }
     var activationEnabled by remember { mutableStateOf(activationPrefs.getBoolean("activated", false)) }
     var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
-    var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
-    var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
-    val backendValid = when (activationBackend) {
-        "root" -> true
-        "adb_shell" -> AdbSessionManager.isConnected()
-        else -> false
-    }
-    val activationValid = activationEnabled && backendValid && activationStarted > 0L &&
-        activationStarted <= SystemClock.elapsedRealtime() &&
-        ((currentBootCount < 0 && activationBootCount < 0) || activationBootCount == currentBootCount)
     DisposableEffect(activationPrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == null || key == "activated" || key == "backend") {
                 shellSessionConnected = AdbSessionManager.isConnected()
             }
             if (key == null || key == "activated") {
-                activationEnabled = activationPrefs.getBoolean("activated", false)
+                activationEnabled = prefs.getBoolean("activated", false)
             }
             if (key == null || key == "backend") {
-                activationBackend = activationPrefs.getString("backend", "").orEmpty()
-            }
-            if (key == null || key == "activated_elapsed_realtime") {
-                activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)
-            }
-            if (key == null || key == "activation_boot_count") {
-                activationBootCount = activationPrefs.getInt("activation_boot_count", -1)
+                activationBackend = prefs.getString("backend", "").orEmpty()
             }
         }
         activationPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    var elapsedRealtimeNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(activationValid, activationStarted) {
-        if (!activationValid) {
-            elapsedRealtimeNow = SystemClock.elapsedRealtime()
-        } else {
-            while (true) {
-                elapsedRealtimeNow = SystemClock.elapsedRealtime()
-                delay(1_000)
-            }
+    val activationValid = activationEnabled &&
+        activationBackend == "adb_shell" &&
+        AdbSessionManager.isConnected()
+    var runtimeElapsedMs by remember { mutableLongStateOf(ShellRuntimeTracker.elapsedMillis(context)) }
+    LaunchedEffect(activationValid) {
+        while (true) {
+            shellSessionConnected = AdbSessionManager.isConnected()
+            runtimeElapsedMs = ShellRuntimeTracker.elapsedMillis(context)
+            delay(1_000)
         }
     }
-    val runtimeText = if (!activationValid) "—" else {
-        val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
-        val days = elapsedSeconds / 86400L
-        val hours = (elapsedSeconds % 86400L) / 3600L
-        val minutes = (elapsedSeconds % 3600L) / 60L
-        val seconds = elapsedSeconds % 60L
-        stringResource(R.string.home_runtime_elapsed, days, hours, minutes, seconds)
+    val runtimeText = if (!activationValid) "未启动" else {
+        val totalSeconds = runtimeElapsedMs / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
     }
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
@@ -243,18 +224,11 @@ fun HomePager(
                         )
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(themeAppName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text(if (activationValid) "工作中" else "未连接", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text("版本 $versionName", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                         if (activationValid) {
-                            Text(
-                                when (activationBackend) {
-                                    "adb_shell" -> stringResource(R.string.home_backend_adb)
-                                    "root" -> stringResource(R.string.home_backend_root)
-                                    else -> ""
-                                },
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
+                            Text("ADB Shell · UID 2000", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
