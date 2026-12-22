@@ -1,23 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
+   Data extraction rules for API 31 and above.
    See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+
+   Security: the ADB pairing key pair ("adbkey" SharedPreferences entry) is
+   excluded from both cloud backup and device-to-device transfer. The Android
+   Keystore master key is non-exportable, so a restored copy could not be
+   decrypted; excluding it also avoids restoring a pairing that would fail
+   authentication on the new device.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="adbkey.xml"/>
     </cloud-backup>
-    <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
-    -->
     <device-transfer>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
+        <exclude domain="sharedpref" path="adbkey.xml"/>
     </device-transfer>
 </data-extraction-rules>
