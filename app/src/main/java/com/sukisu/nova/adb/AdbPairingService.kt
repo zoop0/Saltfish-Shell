@@ -18,6 +18,9 @@ import androidx.lifecycle.Observer
 import com.sukisu.nova.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -42,6 +45,7 @@ class AdbPairingService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var heartbeatJob: Job? = null
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
     private var verifyingConnection = false
@@ -60,6 +64,23 @@ class AdbPairingService : Service() {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, searchingNotification())
             }
         }
+    }
+
+    private fun startConnectionHeartbeat() {
+        if (heartbeatJob?.isActive == true) return
+        heartbeatJob = serviceScope.launch {
+            while (isActive) {
+                delay(10_000)
+                if (AdbSessionManager.isConnected()) {
+                    AdbSessionManager.ping()
+                }
+            }
+        }
+    }
+
+    private fun stopConnectionHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
     }
 
     private val connectObserver = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
@@ -146,6 +167,7 @@ class AdbPairingService : Service() {
                 return START_STICKY
             }
             ACTION_DISCONNECT -> {
+                stopConnectionHeartbeat()
                 verifyingConnection = false
                 ShellMonitorEventBus.publish("连接", "ADB Shell 已断开")
                 ShellRuntimeTracker.stop(this)
@@ -164,6 +186,7 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                stopConnectionHeartbeat()
                 ShellMonitorEventBus.publish("连接", "开始无线调试配对")
                 try {
                     verifyingConnection = false
@@ -317,6 +340,7 @@ class AdbPairingService : Service() {
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
             ShellRuntimeTracker.start(this)
+            startConnectionHeartbeat()
             ShellMonitorEventBus.publish("连接", "ADB Shell 已连接，身份验证通过（UID 2000）")
             getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                 .putBoolean("activated", true)
@@ -434,6 +458,7 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
+        stopConnectionHeartbeat()
         mdns?.stop()
         connectMdns?.stop()
         mdns = null
