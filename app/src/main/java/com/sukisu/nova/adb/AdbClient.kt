@@ -319,8 +319,10 @@ class AdbInteractiveShellSession internal constructor(
     private val readOutput: (((Boolean, ByteArray) -> Unit)) -> Int,
     private val closeSession: () -> Unit,
 ) : Closeable {
+    private val sendLock = Any()
+
     fun sendInput(text: String) {
-        if (text.isNotEmpty()) {
+        if (text.isNotEmpty()) synchronized(sendLock) {
             ShellMonitorEventBus.publish("交互终端", text.trimEnd())
             sendBytes(text.toByteArray(Charsets.UTF_8))
         }
