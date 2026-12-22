@@ -187,16 +187,16 @@
   }
   function renderManifest() {
     const el = $("currentVersion");
-    const beta = betaManifest;
-    if(!manifest || manifest.status !== "published") {
-      el.innerHTML = '<span class="badge warn">暂停 / 未发布</span><p class="muted small">正式更新清单当前没有可推送版本。</p>';
-      if (beta && beta.status === "published") el.innerHTML += `<hr><span class="badge warn">测试版</span><strong style="display:block;font-size:18px;margin:8px 0">v${esc(beta.versionName)}</strong><div class="muted small">versionCode：${esc(beta.versionCode)}<br>发布时间：${esc(date(beta.publishedAt))}</div><p class="small">${esc(beta.changelog)}</p>`;
-      return;
-    }
-    const updatePolicy = manifest.forceUpdate
-      ? '<span class="badge bad">强制更新 · 不可跳过</span>'
-      : '<span class="badge good">普通更新 · 可跳过</span>';
-    el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载正式版 APK</a>` + (beta && beta.status === "published" ? `<hr><span class="badge warn">测试版 · 仅加入测试的用户</span><strong style="display:block;font-size:18px;margin:8px 0">v${esc(beta.versionName)}</strong><div class="muted small">versionCode：${esc(beta.versionCode)}<br>发布时间：${esc(date(beta.publishedAt))}</div><p class="small">${esc(beta.changelog)}</p><a href="${esc(beta.apk?.downloadUrl)}" target="_blank" rel="noopener">下载测试版 APK</a>` : `<hr><span class="badge warn">测试版：暂无发布版本</span>`);
+    const renderChannel = (item, label) => {
+      if (!item || item.status !== "published") {
+        return `<hr><span class="badge warn">${label}：暂停 / 暂无发布</span>`;
+      }
+      const policy = item.forceUpdate
+        ? '<span class="badge bad">强制更新 · 不可跳过</span>'
+        : '<span class="badge good">普通更新 · 可跳过</span>';
+      return `<hr><span class="badge ${label === "正式版" ? "good" : "warn"}">${label}</span> ${policy}<strong style="display:block;font-size:18px;margin:8px 0">v${esc(item.versionName)}</strong><div class="muted small">versionCode：${esc(item.versionCode)}<br>发布时间：${esc(date(item.publishedAt))}</div><p class="small">${esc(item.changelog)}</p><a href="${esc(item.apk?.downloadUrl)}" target="_blank" rel="noopener">下载${label} APK</a>`;
+    };
+    el.innerHTML = renderChannel(manifest, "正式版") + renderChannel(betaManifest, "测试版");
   }
   function renderAnnouncement(notice) {
     const state = $("announcementState");
