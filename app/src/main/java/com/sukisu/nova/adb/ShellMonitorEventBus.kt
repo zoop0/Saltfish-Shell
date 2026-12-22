@@ -13,7 +13,9 @@ data class ShellMonitorEvent(
 
 object ShellMonitorEventBus {
     private val mutableEvents = MutableSharedFlow<ShellMonitorEvent>(
-        replay = 0,
+        // Keep a short tail so opening the monitor page shows recent connection
+        // and command activity instead of appearing empty until the next event.
+        replay = 100,
         extraBufferCapacity = 256,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
