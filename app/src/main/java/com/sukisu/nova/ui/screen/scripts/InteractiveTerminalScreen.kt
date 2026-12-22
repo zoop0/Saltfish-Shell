@@ -173,7 +173,7 @@ fun InteractiveTerminalScreen(onBack: () -> Unit) {
                         when {
                             connected -> "已连接 · ADB Shell UID 2000"
                             connecting -> "正在建立持久 Shell 会话…"
-                            else -> "未连接",
+                            else -> "未连接"
                         },
                         color = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.titleSmall,
