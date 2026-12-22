@@ -165,15 +165,24 @@ class AdbPairingService : Service() {
                             Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
                         }
                     }
-                    if (mdns == null) {
-                        mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
-                    }
-                    serviceScope.launch {
-                        kotlinx.coroutines.delay(120_000)
-                        val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-                        if (state == "searching") {
-                            mdns?.stop()
-                            finishWithMessage(getString(R.string.pairing_search_timeout))
+                    val pairingPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    if (pairingPrefs.getBoolean("paired", false)) {
+                        // The ADB key was paired previously. Discover the connect
+                        // endpoint and reconnect directly without asking for a code again.
+                        pairingPrefs.edit().putString("state", "connecting").apply()
+                        startAsForeground(workingNotification())
+                        startAdbConnectDiscovery()
+                    } else {
+                        if (mdns == null) {
+                            mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
+                        }
+                        serviceScope.launch {
+                            kotlinx.coroutines.delay(120_000)
+                            val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                            if (state == "searching") {
+                                mdns?.stop()
+                                finishWithMessage(getString(R.string.pairing_search_timeout))
+                            }
                         }
                     }
                 } catch (error: Throwable) {
@@ -215,6 +224,7 @@ class AdbPairingService : Service() {
                             if (it is kotlinx.coroutines.CancellationException) throw it
                         }
                         if (result.isSuccess && result.getOrDefault(false)) {
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("paired", true).apply()
                             mdns?.stop()
                             mdns = null
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
