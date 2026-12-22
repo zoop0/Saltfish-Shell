@@ -1,5 +1,7 @@
 package com.sukisu.nova.adb
 
+import android.content.Context
+import androidx.core.content.edit
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
@@ -20,11 +22,13 @@ object AdbSessionManager {
     private val stateLock = Any()
     private val commandLock = Any()
     private var client: AdbClient? = null
+    private var appContext: Context? = null
     private val interactiveSessions = mutableSetOf<AdbInteractiveShellSession>()
 
-    fun install(newClient: AdbClient) {
+    fun install(newClient: AdbClient, context: Context) {
         synchronized(commandLock) {
             val previous = synchronized(stateLock) {
+                appContext = context.applicationContext
                 val oldClient = client.also { client = newClient }
                 val oldSessions = interactiveSessions.toList()
                 interactiveSessions.clear()
@@ -176,6 +180,19 @@ object AdbSessionManager {
         }
         active.close()
         sessions.forEach { runCatching { it.close() } }
+        appContext?.let { context ->
+            ShellRuntimeTracker.stop(context)
+            context.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE).edit {
+                putBoolean("activated", false)
+                remove("backend")
+                remove("shell_uid")
+                remove("activation_boot_count")
+                remove("activated_elapsed_realtime")
+            }
+            context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE).edit {
+                putString("state", "idle")
+            }
+        }
         ShellMonitorEventBus.publish(
             "连接异常",
             error.message?.takeIf { it.isNotBlank() } ?: "ADB 连接断开",
