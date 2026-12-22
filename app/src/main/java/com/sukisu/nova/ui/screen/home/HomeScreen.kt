@@ -8,7 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -410,7 +410,7 @@ fun ShellPermissionsPager(
                     Icon(Icons.Rounded.Apps, contentDescription = "显示系统应用", tint = if (showSystemApps) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
-                    IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Rounded.Sort, contentDescription = "排序") }
+                    IconButton(onClick = { showSortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序") }
                     DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                         DropdownMenuItem(text = { Text("安装时间") }, onClick = { sortByInstallTime = true; showSortMenu = false }, trailingIcon = { if (sortByInstallTime) Text("✓") })
                         DropdownMenuItem(text = { Text("名称") }, onClick = { sortByInstallTime = false; showSortMenu = false }, trailingIcon = { if (!sortByInstallTime) Text("✓") })
