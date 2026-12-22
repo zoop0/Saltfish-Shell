@@ -1272,6 +1272,7 @@
     <string name="theme_store_transfer_speed">%1$s/s</string>
     <string name="theme_store_transfer_eta">剩餘 %1$s</string>
     <string name="theme_store_requires_manager">需要更新管理器</string>
+    <string name="theme_store_requires_manager_version">需要更新管理工具：最低版本代碼 %1$d，目前 %2$d</string>
     <string name="theme_store_download_failed">主題下載失敗</string>
     <string name="theme_store_offline">正在顯示快取的目錄</string>
     <string name="theme_store_by_author">作者：%1$s</string>
