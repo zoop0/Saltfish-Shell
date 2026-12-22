@@ -103,8 +103,6 @@ fun SettingPager(
                     onClick = { navigator.push(Route.BatteryMagic) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
-                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.DynamicIslandSettings) })
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {
