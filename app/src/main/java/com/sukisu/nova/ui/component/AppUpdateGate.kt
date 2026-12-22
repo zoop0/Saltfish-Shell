@@ -46,6 +46,8 @@ import okhttp3.Request
 
 private const val APP_UPDATE_MANIFEST_URL =
     "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update.json"
+private const val APP_BETA_UPDATE_MANIFEST_URL =
+    "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update-beta.json"
 
 @Composable
 fun AppUpdateGate(enabled: Boolean) {
@@ -73,8 +75,10 @@ fun AppUpdateGate(enabled: Boolean) {
         val settings = SettingsRepositoryImpl()
         val result = withContext(Dispatchers.IO) {
             runCatching {
+                val betaEnabled = context.getSharedPreferences("saltfish_update_channel", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("beta_enabled", false)
                 val request = Request.Builder()
-                    .url(APP_UPDATE_MANIFEST_URL)
+                    .url(if (betaEnabled) APP_BETA_UPDATE_MANIFEST_URL else APP_UPDATE_MANIFEST_URL)
                     .header("Cache-Control", "no-cache")
                     .build()
                 ksuApp.okhttpClient.newCall(request).execute().use { response ->
