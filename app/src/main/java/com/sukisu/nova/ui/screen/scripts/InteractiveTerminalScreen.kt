@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import kotlinx.coroutines.withContext
 
 private data class InteractiveTerminalOutput(val text: String, val isStderr: Boolean = false)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InteractiveTerminalScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
