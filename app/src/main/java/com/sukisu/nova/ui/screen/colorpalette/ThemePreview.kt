@@ -979,7 +979,7 @@ private fun MiuixPreviewLinksCard() {
         )
         HorizontalDivider()
         ArrowPreference(
-            title = "Shell 权限说明",
+            title = "了解 Saltfish Shell",
             startAction = {
                 MiuixIcon(
                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
@@ -1470,7 +1470,7 @@ private fun MaterialPreviewLinksCard() {
         }
         item {
             SegmentedListItem(
-                headlineContent = { MaterialText("Shell 权限说明") },
+                headlineContent = { MaterialText("了解 Saltfish Shell") },
                 leadingContent = {
                     IconTile(Icons.AutoMirrored.Filled.MenuBook, null)
                 },
