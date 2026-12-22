@@ -182,19 +182,6 @@ class AdbPairingService : Service() {
                         .putBoolean("auto_capture_submitted", false)
                         .remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
-                    // Wake the island for the active pairing session even when the
-                    // user has not enabled permanent display.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
-                        runCatching {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(Intent(this, DynamicIslandOverlayService::class.java))
-                            } else {
-                                startService(Intent(this, DynamicIslandOverlayService::class.java))
-                            }
-                        }.onFailure {
-                            Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
-                        }
-                    }
                     if (mdns == null) {
                         mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
                     }
