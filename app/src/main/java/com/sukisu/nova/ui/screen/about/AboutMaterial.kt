@@ -86,14 +86,14 @@ fun AboutScreenMaterial(
             Contributor(
                 login = "ashell_you",
                 profileUrl = "https://github.com/DP-Hridayan/aShellYou",
-                avatarResource = R.drawable.about_ashell_you,
+                avatarResource = R.drawable.ic_project_ashell_you,
                 displayName = "aShell You · DP-Hridayan",
             ),
             Contributor(
                 login = "sukisu_ultra",
                 profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
                 displayName = "SukiSU Ultra · 杂鱼面具",
-                avatarResource = R.drawable.about_sukisu_ultra,
+                avatarResource = R.drawable.ic_project_sukisu,
             ),
         )
     }
