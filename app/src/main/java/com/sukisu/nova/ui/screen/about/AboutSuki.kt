@@ -49,9 +49,9 @@ private fun loadAvatar(context: Context, contributor: Contributor): ImageBitmap?
         val encoded = context.assets.open(asset).bufferedReader().use { it.readText() }
         val bytes = Base64.decode(encoded, Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    } ?: context.assets.open("$AVATAR_DIR/\${contributor.login}.jpg").use { BitmapFactory.decodeStream(it) }
+    } ?: context.assets.open("$AVATAR_DIR/${contributor.login}.jpg").use { BitmapFactory.decodeStream(it) }
     bitmap?.asImageBitmap()
-}.onFailure { Log.w(TAG, "load avatar failed: \${contributor.login}", it) }
+}.onFailure { Log.w(TAG, "load avatar failed: ${contributor.login}", it) }
     .getOrNull()?.also { avatarCache.put(contributor.login, it) }
 
 
