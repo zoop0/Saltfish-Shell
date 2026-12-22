@@ -67,33 +67,33 @@ fun AboutScreenMaterial(
             Contributor(
                 login = "author_xiaohan",
                 profileUrl = "",
-                avatarAsset = "about/projects/author_xiaohan.b64",
+                avatarResource = R.drawable.author_xiaohan,
                 displayName = "小涵（Side 小涵）· 作者",
             ),
             Contributor(
                 login = "shizuku",
                 profileUrl = "https://github.com/RikkaApps/Shizuku",
-                avatarAsset = "about/projects/shizuku.b64",
+                avatarResource = R.drawable.about_shizuku,
                 displayName = "Shizuku · Rikka / Xingchen",
             ),
             Contributor(
                 login = "shizuku_plus",
                 profileUrl = "https://github.com/thejaustin/ShizukuPlus",
-                avatarAsset = "about/projects/shizuku_plus.b64",
+                avatarResource = R.drawable.about_shizuku_plus,
                 displayName = "Shizuku+ · thejaustin",
                 badgeText = "+",
             ),
             Contributor(
                 login = "ashell_you",
                 profileUrl = "https://github.com/DP-Hridayan/aShellYou",
-                avatarAsset = "about/projects/ashell_you.b64",
+                avatarResource = R.drawable.about_ashell_you,
                 displayName = "aShell You · DP-Hridayan",
             ),
             Contributor(
                 login = "sukisu_ultra",
                 profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
                 displayName = "SukiSU Ultra · 杂鱼面具",
-                avatarResource = R.drawable.ic_project_sukisu,
+                avatarResource = R.drawable.about_sukisu_ultra,
             ),
         )
     }
