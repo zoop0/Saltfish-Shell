@@ -5,7 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
@@ -19,6 +19,7 @@ import com.sukisu.nova.ui.component.AppIconImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -401,7 +402,7 @@ fun ShellPermissionsPager(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconButton(onClick = { navigator.push(Route.Sulog) }) {
-                Icon(Icons.AutoMirrored.Rounded.Article, contentDescription = "Shell监听日志")
+                Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = "Shell监听日志")
             }
             Text("Shell权限", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
