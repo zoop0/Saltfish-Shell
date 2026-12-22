@@ -622,7 +622,7 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val learnMoreUrl = "https://github.com/zoop0/Saltfish-Shell"
 
     AppCard(
         modifier = modifier,
@@ -642,12 +642,12 @@ private fun SupportLinks(
             onClick = { onOpenUrl("https://opencollective.com/SukiSU-Ultra") },
         )
         ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
+            title = "了解 Saltfish Shell",
             summary = stringResource(R.string.home_click_to_learn_kernelsu),
             startAction = {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = stringResource(R.string.home_learn_kernelsu),
+                    contentDescription = "了解 Saltfish Shell",
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
                 )
