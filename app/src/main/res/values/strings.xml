@@ -1000,6 +1000,7 @@
     <string name="theme_store_transfer_speed">%1$s/s</string>
     <string name="theme_store_transfer_eta">ETA %1$s</string>
     <string name="theme_store_requires_manager">Requires a newer manager</string>
+    <string name="theme_store_requires_manager_version">Requires manager version %1$d or newer (current: %2$d)</string>
     <string name="theme_store_download_failed">Theme download failed</string>
     <string name="theme_store_offline">Showing the cached catalog</string>
     <string name="theme_store_by_author">By %1$s</string>
