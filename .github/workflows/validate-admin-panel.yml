@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "docs/admin/**"
+      - "docs/app-update*.json"
       - ".github/workflows/validate-app-release.yml"
       - ".github/workflows/promote-app-release.yml"
       - ".github/workflows/set-update-channel.yml"
