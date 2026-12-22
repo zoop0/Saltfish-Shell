@@ -115,7 +115,20 @@ class AdbPairingService : Service() {
                     }
                     "working", "connecting" -> {
                         // The in-flight TLS coroutine cannot be reconstructed after process death.
-                        finishWithMessage(getString(R.string.pairing_connect_failed))
+                        // Re-run the authenticated TLS-connect discovery using the saved ADB key.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
+                    }
+                    "connected" -> {
+                        // The service process may be reclaimed after a successful pairing.
+                        // The pairing key is persistent, so restore the shell session without
+                        // asking the user to pair again.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
                     }
                     else -> return START_NOT_STICKY
                 }
