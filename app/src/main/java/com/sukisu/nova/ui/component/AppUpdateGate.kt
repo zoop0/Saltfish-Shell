@@ -64,6 +64,10 @@ fun AppUpdateGate(enabled: Boolean) {
     var hasCompletedInitialCheck by remember { mutableStateOf(false) }
     var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
+    val betaChannel = remember(refreshCounter) {
+        context.getSharedPreferences("saltfish_update_channel", android.content.Context.MODE_PRIVATE)
+            .getBoolean("beta_enabled", false)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
@@ -76,7 +80,7 @@ fun AppUpdateGate(enabled: Boolean) {
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val request = Request.Builder()
-                    .url(APP_UPDATE_MANIFEST_URL)
+                    .url(if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL)
                     .header("Cache-Control", "no-cache")
                     .build()
                 ksuApp.okhttpClient.newCall(request).execute().use { response ->
