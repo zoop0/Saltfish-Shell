@@ -314,11 +314,18 @@ class AdbInteractiveShellSession internal constructor(
     private val closeSession: () -> Unit,
 ) : Closeable {
     fun sendInput(text: String) {
-        if (text.isNotEmpty()) sendBytes(text.toByteArray(Charsets.UTF_8))
+        if (text.isNotEmpty()) {
+            ShellMonitorEventBus.publish("交互终端", text.trimEnd())
+            sendBytes(text.toByteArray(Charsets.UTF_8))
+        }
     }
 
     fun readLoop(onOutput: (isStderr: Boolean, text: String) -> Unit): Int =
-        readOutput { isStderr, bytes -> onOutput(isStderr, String(bytes, Charsets.UTF_8)) }
+        readOutput { isStderr, bytes ->
+            val text = String(bytes, Charsets.UTF_8)
+            ShellMonitorEventBus.publish(if (isStderr) "stderr" else "stdout", text, isError = isStderr)
+            onOutput(isStderr, text)
+        }
 
     override fun close() = closeSession()
 }
