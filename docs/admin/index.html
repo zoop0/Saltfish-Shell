@@ -164,14 +164,14 @@
   async function refresh() {
     $("releaseList").textContent = "正在读取版本…";
     try {
-      const [raw, list, notice] = await Promise.all([
+      const [raw, betaRaw, list, notice] = await Promise.all([
         fetch(RAW_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
         fetch(RAW_BETA_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
         fetchAllReleases(),
         fetch(RAW_ANNOUNCEMENT + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       manifest = raw;
-      betaManifest = await fetch(RAW_BETA_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null);
+      betaManifest = betaRaw;
       releases = list;
       validationRuns = await fetchValidationRuns();
       renderManifest();
