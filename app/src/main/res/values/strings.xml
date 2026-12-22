@@ -2114,4 +2114,6 @@
     <string name="app_update_install_failed">Update failed: %1$s</string>
     <string name="app_update_allow_installs">Allow app installs</string>
     <string name="app_update_unknown_error">Unknown error</string>
+    <string name="about_ashell_you">aShell You</string>
+    <string name="about_sukisu_ultra">SukiSU Ultra</string>
 </resources>
