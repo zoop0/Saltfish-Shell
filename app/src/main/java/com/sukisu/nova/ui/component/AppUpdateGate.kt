@@ -44,8 +44,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
-private const val APP_UPDATE_MANIFEST_URL =
+private const val STABLE_UPDATE_MANIFEST_URL =
     "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update.json"
+private const val BETA_UPDATE_MANIFEST_URL =
+    "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update-beta.json"
 
 @Composable
 fun AppUpdateGate(enabled: Boolean) {
