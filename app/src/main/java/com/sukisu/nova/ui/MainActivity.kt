@@ -107,6 +107,7 @@ import com.sukisu.nova.ui.screen.settings.ChargingLimitScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
+import com.sukisu.nova.ui.screen.scripts.InteractiveTerminalScreen
 import com.sukisu.nova.ui.screen.scripts.ShellMonitorScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
@@ -484,6 +485,7 @@ class MainActivity : ComponentActivity() {
                                 entry<Route.Kpm>(swipeDismiss = swipeDismiss)  { KpmScreen() }
                                 entry<Route.SuSFS>(swipeDismiss = swipeDismiss)  { key -> SuSFSScreen(key.tab) }
                                 entry<Route.Tool>(swipeDismiss = swipeDismiss)  { ToolsScreen() }
+                                entry<Route.InteractiveTerminal>(swipeDismiss = swipeDismiss) { InteractiveTerminalScreen(onBack = { navigator.pop() }) }
                                 entry<Route.Terminal>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }) }
                                 entry<Route.UmountManager>(swipeDismiss = swipeDismiss)  { UmountManagerScreen() }
                                 entry<Route.KernelModules>(swipeDismiss = swipeDismiss)  { KernelModulesScreen() }
