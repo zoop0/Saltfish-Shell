@@ -2094,6 +2094,7 @@
     <string name="home_shell_permission_granted">Shell 權限已授予</string>
     <string name="home_shell_permission_verified">已建立並驗證真實 ADB Shell 工作階段。</string>
     <string name="home_grant_shell_permission">授予 Shell 權限</string>
+    <string name="announcement_skip">略過公告</string>
     <string name="app_update_title">發現新版本</string>
     <string name="app_update_version">新版本 %1$s 已發佈。</string>
     <string name="app_update_force_notice">此版本為強制更新，必須完成安裝後才能繼續使用。</string>

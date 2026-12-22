@@ -132,6 +132,10 @@ jobs:
             exit 1
           fi
           git fetch origin master
+          if ! git merge-base --is-ancestor "$source_commit" origin/master; then
+            echo "::error::The declared source commit is not part of the official master history."
+            exit 1
+          fi
           current_manifest="$(git show origin/master:docs/app-update.json)"
           current_version_code="$(jq -r '.versionCode // 0' <<< "$current_manifest")"
 

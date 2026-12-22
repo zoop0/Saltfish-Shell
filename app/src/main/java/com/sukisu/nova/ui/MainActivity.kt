@@ -24,6 +24,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.ui.component.AppUpdateGate
+import com.sukisu.nova.ui.component.AppAnnouncementGate
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
@@ -535,6 +536,7 @@ class MainActivity : ComponentActivity() {
 
                     var appContentReady by remember { mutableStateOf(false) }
                     var splashDismissed by remember { mutableStateOf(false) }
+                    var announcementGateFinished by remember { mutableStateOf(false) }
 
                     SideEffect {
                         if (!appContentReady) appContentReady = true
@@ -617,7 +619,11 @@ class MainActivity : ComponentActivity() {
                                 onDismissed = { splashDismissed = true }
                             )
                         } else {
-                            AppUpdateGate(enabled = true)
+                            AppAnnouncementGate(
+                                enabled = true,
+                                onFinished = { announcementGateFinished = true },
+                            )
+                            if (announcementGateFinished) AppUpdateGate(enabled = true)
                         }
                     }
                 }

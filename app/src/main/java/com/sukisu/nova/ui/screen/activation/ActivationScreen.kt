@@ -45,7 +45,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,17 +61,12 @@ import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
-import com.sukisu.nova.ui.util.getRootShell
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
     TERMINAL(R.string.activation_terminal, R.string.activation_terminal_desc),
     PC_CODE(R.string.activation_pc_code, R.string.activation_pc_code_desc),
     PC_TOOL(R.string.activation_pc_tool, R.string.activation_pc_tool_desc),
-    ROOT(R.string.activation_root, R.string.activation_root_desc),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,7 +75,6 @@ fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val prefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
-    val activationScope = rememberCoroutineScope()
     val wirelessAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
     val initialMethod = remember {
         runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }
@@ -98,7 +91,6 @@ fun ActivationScreen(onBack: () -> Unit) {
             Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
         }.getOrDefault(-1)
         val backendAlive = when (prefs.getString("backend", null)) {
-            "root" -> true
             "adb_shell" -> AdbSessionManager.isConnected()
             else -> false
         }
@@ -171,40 +163,6 @@ fun ActivationScreen(onBack: () -> Unit) {
             if (pairingState == "failed") {
                 pairingError = pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
             }
-        }
-    }
-
-    fun activateWithRoot(terminalFallback: Boolean) {
-        isConnecting = true
-        status = context.getString(R.string.activation_wait_auth)
-        activationScope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    val shell = getRootShell()
-                    val identity = shell.newJob().add("id -u").exec()
-                    check(identity.isSuccess && identity.out.lastOrNull()?.trim() == "0") {
-                        "Root authorization was not granted"
-                    }
-                    0
-                }
-            }
-            if (result.isSuccess) {
-                prefs.edit()
-                    .putBoolean("activated", true)
-                    .putString("backend", "root")
-                    .putInt("shell_uid", 0)
-                    .putInt("activation_boot_count", runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
-                    .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
-                    .apply()
-                status = context.getString(R.string.activation_connected)
-            } else {
-                status = if (terminalFallback) {
-                    context.getString(R.string.activation_terminal_requires_root)
-                } else {
-                    context.getString(R.string.activation_root_failed, result.exceptionOrNull()?.message.orEmpty())
-                }
-            }
-            isConnecting = false
         }
     }
 
@@ -368,7 +326,6 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         ) localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                                         else beginWirelessPairing()
                                     }
-                                    ActivationMethod.ROOT -> activateWithRoot(terminalFallback = false)
                                     ActivationMethod.TERMINAL -> {
                                         // Android 10 and earlier use the non-interactive activation preflight.
                                         navigator.push(Route.TerminalDebug)
@@ -432,7 +389,6 @@ fun ActivationScreen(onBack: () -> Unit) {
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp))
                         MethodRow(ActivationMethod.PC_CODE, selected) { selectMethod(it) }
                         MethodRow(ActivationMethod.PC_TOOL, selected) { selectMethod(it) }
-                        MethodRow(ActivationMethod.ROOT, selected) { selectMethod(it) }
                     }
                 }
             }

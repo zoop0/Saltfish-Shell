@@ -67,10 +67,18 @@
       <section class="panel">
         <div class="between"><div><h2>上传最新 APK</h2><div class="muted small">上传后先创建草稿候选版本，自动验证；不会直接推送给普通用户。</div></div><span class="badge warn">需人工推送</span></div>
         <label for="apkFile">APK 文件</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive">
-        <label for="changelog">更新公告</label><textarea id="changelog" placeholder="填写本次更新内容、修复说明…"></textarea>
+        <label for="changelog">更新公告（绑定本次 APK 版本）</label><textarea id="changelog" placeholder="填写本次版本新增功能、修复内容和注意事项…"></textarea><p class="muted small">此内容只会随本次 APK 正式版本展示在更新提示中，不会作为普通公告单独推送。</p>
         <details style="margin:10px 0"><summary class="muted small">高级设置：源码 Commit（默认自动读取 master）</summary><label for="sourceCommit">源码 Commit SHA</label><input id="sourceCommit" placeholder="留空则自动读取 master 最新提交"></details>
         <div class="row"><button id="upload" disabled>上传并开始验证</button><span id="uploadState" class="muted small">请先连接管理员 Token</span></div>
         <p class="muted small">验证会读取 APK 包名、版本名/版本代码、签名证书、SHA-256，并从指定源码 Commit 重新构建后比对 APK 内容。签名密钥未配置或校验不通过时会拒绝正式推送。</p>
+      </section>
+
+      <section class="panel" id="announcement">
+        <div class="between"><div><h2>普通公告（独立栏目）</h2><div class="muted small">普通公告用于通知、维护提醒等，不是更新公告；发布不会上传 APK、改变版本号或触发版本更新。</div></div><span id="announcementState" class="badge warn">未读取</span></div>
+        <label for="announcementTitle">公告标题</label><input id="announcementTitle" maxlength="80" placeholder="例如：Saltfish Shell 功能测试公告">
+        <label for="announcementBody">公告内容</label><textarea id="announcementBody" maxlength="3000" placeholder="填写要通知所有用户的内容…"></textarea>
+        <div class="row" style="margin-top:12px"><button id="previewAnnouncement" class="secondary" type="button">预览普通公告</button><button id="publishAnnouncement" disabled>发布普通公告</button><button id="disableAnnouncement" class="secondary" disabled>停止当前公告</button></div>
+        <p class="muted small">普通公告使用独立的 docs/app-announcement.json 文件分发，不修改 APK 或更新清单。预览只在当前后台显示，不会发布；正式发布后用户可跳过。</p>
       </section>
 
       <section class="panel" id="versions">
@@ -89,6 +97,7 @@
   const REPO = "Saltfish-Shell";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
   const RAW_MANIFEST = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-update.json`;
+  const RAW_ANNOUNCEMENT = `https://raw.githubusercontent.com/${OWNER}/${REPO}/master/docs/app-announcement.json`;
   let token = "";
   let releases = [];
   let validationRuns = [];
@@ -112,6 +121,8 @@
     $("upload").disabled = !connected;
     $("pauseUpdates").disabled = !connected;
     $("resumeUpdates").disabled = !connected;
+    $("publishAnnouncement").disabled = !connected;
+    $("disableAnnouncement").disabled = !connected;
   }
   async function api(path, options={}) {
     const headers = {"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})};
@@ -123,6 +134,7 @@
     const response = await fetch(API + path, {...options,headers});
     if(!response.ok) {
       const detail = await response.text();
+      if(response.status === 403 && path.includes("/dispatches")) throw new Error("GitHub 拒绝启动 Actions 工作流（403）。请检查 Fine-grained PAT 是否选择了 Saltfish-Shell 仓库，并授予 Actions：Read and write；保存权限后重新生成 Token，再断开并重新连接。公告发布本身只需要 Contents：Read and write，不需要 Actions。原始错误：" + detail.slice(0,260));
       throw new Error(`GitHub API ${response.status}: ${detail.slice(0,500)}`);
     }
     if(response.status === 204) return null;
@@ -147,15 +159,17 @@
   async function refresh() {
     $("releaseList").textContent = "正在读取版本…";
     try {
-      const [raw, list] = await Promise.all([
+      const [raw, list, notice] = await Promise.all([
         fetch(RAW_MANIFEST + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetchAllReleases()
+        fetchAllReleases(),
+        fetch(RAW_ANNOUNCEMENT + "?t=" + Date.now()).then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       manifest = raw;
       releases = list;
       validationRuns = await fetchValidationRuns();
       renderManifest();
       renderReleases();
+      renderAnnouncement(notice);
     } catch(e) {
       $("releaseList").textContent = e.message;
       message("读取失败：" + e.message, true);
@@ -172,6 +186,18 @@
       : '<span class="badge good">普通更新 · 可跳过</span>';
     el.innerHTML = `<span class="badge good">正式版</span> ${updatePolicy}<strong style="display:block;font-size:22px;margin:8px 0">v${esc(manifest.versionName)}</strong><div class="muted small">versionCode：${esc(manifest.versionCode)}<br>发布时间：${esc(date(manifest.publishedAt))}</div><p class="small">${esc(manifest.changelog)}</p><a href="${esc(manifest.apk?.downloadUrl)}" target="_blank" rel="noopener">下载当前 APK</a>`;
   }
+  function renderAnnouncement(notice) {
+    const state = $("announcementState");
+    if(notice && notice.status === "published" && notice.id) {
+      state.textContent = "正在向用户展示";
+      state.className = "badge good";
+      $("announcementTitle").value = notice.title || "";
+      $("announcementBody").value = notice.body || "";
+    } else {
+      state.textContent = "当前无公告";
+      state.className = "badge warn";
+    }
+  }
   function runForTag(tag) {
     return validationRuns.find(r => (r.display_title || r.name || "").includes(tag));
   }
@@ -184,7 +210,7 @@
       const state = r.draft ? ["草稿","warn"] : r.prerelease ? ["候选版","warn"] : ["正式版","good"];
       const run = runForTag(r.tag_name);
       const validated = run && run.status === "completed" && run.conclusion === "success";
-      const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "验证通过" : "验证未通过";
+      const validationText = !run ? "尚未验证" : run.status !== "completed" ? "验证中" : run.conclusion === "success" ? "官方产物验证通过" : "官方产物验证未通过";
       const assets = (r.assets || []).map(a => `<div class="asset between"><span>${esc(a.name)} · ${bytes(a.size)}</span><span><a href="${esc(a.browser_download_url)}" target="_blank" rel="noopener">下载</a> ${token ? `<button class="danger" data-delete-asset="${a.id}">删除文件</button>` : ""}</span></div>`).join("");
       const forceControl = r.draft && validated
         ? `<label class="force-option"><input type="checkbox" data-force-update="${esc(r.tag_name)}">强制更新（用户不能跳过）</label>`
@@ -300,6 +326,45 @@
       setTimeout(refresh,5000);
     } catch(e) { message(e.message,true); }
   }
+  function encodeBase64Utf8(value) {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for(let i=0;i<bytes.length;i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  async function publishAnnouncement(status) {
+    if(!token) return message("请先连接管理员 Token。", true);
+    const title = $("announcementTitle").value.trim();
+    const body = $("announcementBody").value.trim();
+    if(status === "published" && (!title || !body)) return message("请填写公告标题和内容。", true);
+    const actionLabel = status === "published" ? "推送公告给所有用户" : "停止当前公告";
+    if(!confirm("确认" + actionLabel + "？用户可以跳过公告。")) return;
+    try {
+      const current = await api("/contents/docs/app-announcement.json?ref=master");
+      const payload = {
+        schema: 1,
+        status,
+        id: status === "published" ? "notice-" + Date.now() : (current.content ? "notice-disabled-" + Date.now() : ""),
+        title: status === "published" ? title : "",
+        body: status === "published" ? body : "",
+        publishedAt: status === "published" ? new Date().toISOString() : null
+      };
+      const content = JSON.stringify(payload, null, 2) + "\n";
+      await api("/contents/docs/app-announcement.json", {
+        method: "PUT",
+        body: {
+          message: status === "published" ? "Publish Saltfish Shell announcement" : "Disable Saltfish Shell announcement",
+          content: encodeBase64Utf8(content),
+          sha: current.sha,
+          branch: "master"
+        }
+      });
+      message(status === "published" ? "公告已发布，所有用户下次打开应用时会收到。" : "当前公告已停止。");
+      await refresh();
+    } catch(e) {
+      message("公告发布失败：" + e.message, true);
+    }
+  }
   async function setChannel(action) {
     const label = action === "pause" ? "暂停正式更新" : "恢复正式更新";
     if(!confirm("确定" + label + "？")) return;
@@ -317,6 +382,9 @@
   $("refresh").onclick = refresh;
   $("pauseUpdates").onclick = () => setChannel("pause");
   $("resumeUpdates").onclick = () => setChannel("resume");
+  $("previewAnnouncement").onclick = () => { const title = $("announcementTitle").value.trim(); const body = $("announcementBody").value.trim(); if(!title || !body) return message("请先填写普通公告标题和内容，再预览。", true); window.alert(title + "\n\n" + body + "\n\n（这是后台预览，不会发布给用户）"); };
+  $("publishAnnouncement").onclick = () => publishAnnouncement("published");
+  $("disableAnnouncement").onclick = () => publishAnnouncement("disabled");
   window.addEventListener("pagehide", () => { token = ""; $("token").value = ""; });
   setAuth(false);
   refresh();
