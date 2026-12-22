@@ -292,6 +292,14 @@
             tools:targetApi="UPSIDE_DOWN_CAKE" />
 
         <service
+            android:name=".adb.ShellPermissionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sukisu.nova.SHELL_COMMAND_SERVICE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".adb.PairingCodeAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
