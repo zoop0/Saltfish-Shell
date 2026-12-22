@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellMonitorEventBus
 import com.sukisu.nova.adb.ShellRuntimeTracker
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.LocalMainPagerState
@@ -462,6 +463,10 @@ fun ShellPermissionsPager(
                             val updated = grantedPackages.toMutableSet().apply { if (checked) add(app.packageName) else remove(app.packageName) }
                             grantedPackages = updated
                             preferences.edit().putStringSet("allowed_packages", updated).apply()
+                            ShellMonitorEventBus.publish(
+                                "应用授权",
+                                "${app.label}（${app.packageName}）${if (checked) "已设为始终允许" else "已设为拒绝"}",
+                            )
                         })
                     }
                 }
