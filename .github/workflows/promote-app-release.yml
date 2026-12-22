@@ -94,9 +94,11 @@ jobs:
           [[ "$release_json" != "null" ]] || { echo "::error::Draft release not found."; exit 1; }
           release_draft="$(jq -r '.draft' <<< "$release_json")"
           release_prerelease="$(jq -r '.prerelease' <<< "$release_json")"
+          expected_prerelease="false"
+          if [[ "$RELEASE_CHANNEL" == "beta" ]]; then expected_prerelease="true"; fi
           if [[ "$release_draft" != "true" || "$release_prerelease" != "true" ]]; then
-            if [[ "$release_draft" != "false" || "$release_prerelease" != "false" ]]; then
-              echo "::error::Release is neither a draft candidate nor an already-published production release."
+            if [[ "$release_draft" != "false" || "$release_prerelease" != "$expected_prerelease" ]]; then
+              echo "::error::Release is neither a draft candidate nor an already-published release for the selected channel."
               exit 1
             fi
             echo "Release was already published; continuing to support safe manifest recovery."
@@ -138,7 +140,7 @@ jobs:
           changelog="$(jq -r '.body // empty' <<< "$release_json")"
           if [[ "$release_draft" == "true" && "$release_prerelease" == "true" ]]; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
-              -F draft=false -F prerelease=false \
+              -F draft=false -F "prerelease=$expected_prerelease" \
               -f "name=Saltfish Shell v$version_name" \
               -f "body=$changelog"
           fi
