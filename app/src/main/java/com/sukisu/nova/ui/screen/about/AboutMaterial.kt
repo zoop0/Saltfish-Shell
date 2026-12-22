@@ -279,34 +279,6 @@ fun AboutScreenMaterial(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        actions.onOpenLink("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003")
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_qq_penguin),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(30.dp),
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        stringResource(R.string.about_join_qq),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        stringResource(R.string.about_qq_group_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
                         }
                     }
                 }
