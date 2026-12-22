@@ -173,7 +173,7 @@ fun HomePager(
     }
     val activationValid = activationEnabled &&
         activationBackend == "adb_shell" &&
-        AdbSessionManager.isConnected()
+        shellSessionConnected
     var runtimeElapsedMs by remember { mutableLongStateOf(ShellRuntimeTracker.elapsedMillis(context)) }
     LaunchedEffect(activationValid) {
         while (true) {
@@ -395,6 +395,10 @@ fun ShellPermissionsPager(
             shellConnected = AdbSessionManager.isConnected()
             loadApps()
             grantedPackages = preferences.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()
+            while (isCurrentPage) {
+                shellConnected = AdbSessionManager.isConnected()
+                delay(1_000)
+            }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
