@@ -67,6 +67,7 @@
       <section class="panel">
         <div class="between"><div><h2>上传最新 APK</h2><div class="muted small">上传后先创建草稿候选版本，自动验证；不会直接推送给普通用户。</div></div><span class="badge warn">需人工推送</span></div>
         <label for="apkFile">APK 文件</label><input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive">
+        <label for="releaseChannel">发布通道</label><select id="releaseChannel" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit"><option value="production">正式版（所有用户）</option><option value="beta">测试版（仅主动加入测试的用户）</option></select>
         <label for="changelog">更新公告（绑定本次 APK 版本）</label><textarea id="changelog" placeholder="填写本次版本新增功能、修复内容和注意事项…"></textarea><p class="muted small">此内容只会随本次 APK 正式版本展示在更新提示中，不会作为普通公告单独推送。</p>
         <details style="margin:10px 0"><summary class="muted small">高级设置：源码 Commit（默认自动读取 master）</summary><label for="sourceCommit">源码 Commit SHA</label><input id="sourceCommit" placeholder="留空则自动读取 master 最新提交"></details>
         <div class="row"><button id="upload" disabled>上传并开始验证</button><span id="uploadState" class="muted small">请先连接管理员 Token</span></div>
@@ -318,11 +319,13 @@
     } catch(e) { message(e.message,true); }
   }
   async function publishRelease(tag, runId, forceUpdate) {
+    const channel = $("releaseChannel").value;
+    const channelLabel = channel === "beta" ? "测试版（仅测试通道）" : "正式版（所有用户）";
     const policy = forceUpdate ? "强制更新（用户不能跳过）" : "普通更新（用户可以暂时跳过）";
-    if(!confirm("确认推送为正式版？\n\n更新策略：" + policy + "\n\n普通用户将收到此版本更新。")) return;
+    if(!confirm("确认推送到" + channelLabel + "？\n\n更新策略：" + policy + "\n\n普通用户将收到此版本更新。")) return;
     try {
       await api("/actions/workflows/promote-app-release.yml/dispatches",{method:"POST",body:{
-        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),force_update:forceUpdate ? "true" : "false",confirm_publish:"true"}
+        ref:"master",inputs:{tag_name:tag,validation_run_id:String(runId),channel,force_update:forceUpdate ? "true" : "false",confirm_publish:"true"}
       }});
       message("正式推送流程已启动，更新策略：" + policy + "。");
       setTimeout(refresh,5000);
