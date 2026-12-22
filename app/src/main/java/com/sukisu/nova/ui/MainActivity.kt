@@ -790,7 +790,7 @@ fun MainScreen(
                     when (page) {
                         0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
                         1 -> if (contentReady || isCurrentPage) ShellPermissionsPager(navController, bottomInnerPadding, isCurrentPage)
-                        2 -> if (contentReady || isCurrentPage) StatusPager(navigator, bottomInnerPadding, isCurrentPage)
+                        2 -> if (contentReady || isCurrentPage) StatusPager(navController, bottomInnerPadding, isCurrentPage)
                         3 -> if (contentReady || isCurrentPage) {
                             if (uiMode == UiMode.Miuix) {
                                 SettingPagerMiuix(settingsUiState, settingsActions, bottomInnerPadding)
