@@ -114,8 +114,22 @@ class AdbPairingService : Service() {
                         }
                     }
                     "working", "connecting" -> {
-                        // The in-flight TLS coroutine cannot be reconstructed after process death.
-                        finishWithMessage(getString(R.string.pairing_connect_failed))
+                        // Pairing-code submission may have completed before Android reclaimed
+                        // the process. Resume the connect-service discovery using the saved
+                        // paired ADB key instead of leaving the UI stuck in a dead state.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
+                    }
+                    "connected" -> {
+                        // A foreground service can be recreated with a null intent. The
+                        // previous in-memory TLS socket no longer exists, so reconnect to
+                        // the already-paired adbd endpoint and re-verify UID 2000.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
                     }
                     else -> return START_NOT_STICKY
                 }
