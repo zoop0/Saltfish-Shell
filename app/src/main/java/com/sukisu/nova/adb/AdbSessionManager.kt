@@ -1,6 +1,8 @@
 package com.sukisu.nova.adb
 
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -191,6 +193,14 @@ object AdbSessionManager {
             }
             context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE).edit {
                 putString("state", "idle")
+            }
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, AdbPairingService::class.java).setAction(AdbPairingService.ACTION_RECONNECT),
+                )
+            }.onFailure {
+                ShellMonitorEventBus.publish("自动重连", it.message ?: "无法启动自动重连", isError = true)
             }
         }
         ShellMonitorEventBus.publish(
