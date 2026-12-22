@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 class ShellPermissionService : Service() {
     private val binder = object : IShellCommandService.Stub() {
         override fun hasShellPermission(): Boolean =
-            isCallingUidAllowed(Binder.getCallingUid())
+            AdbSessionManager.isConnected() && isCallingUidAllowed(Binder.getCallingUid())
 
         override fun execute(command: String): String {
             val callingUid = Binder.getCallingUid()
@@ -42,9 +42,23 @@ class ShellPermissionService : Service() {
     override fun onBind(intent: Intent?): IBinder = binder
 
     private fun enforceCallingUidAllowed(uid: Int) {
+        if (!AdbSessionManager.isConnected()) {
+            ShellMonitorEventBus.publish(
+                "权限请求",
+                "UID $uid 请求 Shell 能力失败：ADB Shell 会话未连接",
+                isError = true,
+            )
+            throw IllegalStateException("ADB Shell session is not connected")
+        }
         if (!isCallingUidAllowed(uid)) {
+            ShellMonitorEventBus.publish(
+                "权限请求",
+                "UID $uid 请求 Shell 能力被拒绝：未加入授权名单",
+                isError = true,
+            )
             throw SecurityException("This application has not been granted Saltfish Shell access")
         }
+        ShellMonitorEventBus.publish("权限请求", "UID $uid 的 Shell 请求已通过授权校验")
     }
 
     private fun isCallingUidAllowed(uid: Int): Boolean {
