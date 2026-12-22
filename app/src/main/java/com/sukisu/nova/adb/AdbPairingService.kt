@@ -287,6 +287,7 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
+            ShellRuntimeTracker.start(this)
             getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
@@ -404,6 +405,7 @@ class AdbPairingService : Service() {
         connectMdns?.stop()
         mdns = null
         connectMdns = null
+        ShellRuntimeTracker.stop(this)
         AdbSessionManager.close()
         val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
         if (activationPrefs.getString("backend", null) == "adb_shell") {
