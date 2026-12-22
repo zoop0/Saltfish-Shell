@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
+import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
@@ -64,7 +65,7 @@ fun MoreSettingsScreen(
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var betaChannel by remember {
-        mutableStateOf(context.getSharedPreferences("saltfish_update_channel", Context.MODE_PRIVATE).getBoolean("beta_enabled", false))
+        mutableStateOf(AppUpdateChannelPreference.load(context))
     }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
@@ -153,8 +154,7 @@ fun MoreSettingsScreen(
                 icon = { Text(if (betaChannel) "β" else "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
                 onClick = {
                     betaChannel = !betaChannel
-                    context.getSharedPreferences("saltfish_update_channel", Context.MODE_PRIVATE)
-                        .edit().putBoolean("beta_enabled", betaChannel).apply()
+                    AppUpdateChannelPreference.setBetaEnabled(context, betaChannel)
                     Toast.makeText(context, if (betaChannel) "已加入测试版通道" else "已退出测试版通道", Toast.LENGTH_SHORT).show()
                 },
             )
