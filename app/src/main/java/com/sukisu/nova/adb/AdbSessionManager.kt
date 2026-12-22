@@ -43,6 +43,30 @@ object AdbSessionManager {
 
     fun isConnected(): Boolean = synchronized(stateLock) { client != null }
 
+    /**
+     * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
+     * It does not add user-visible terminal output or alter the persistent interactive session.
+     */
+    fun ping(): Boolean = synchronized(commandLock) {
+        val active = synchronized(stateLock) { client } ?: return@synchronized false
+        if (synchronized(stateLock) { client !== active }) return@synchronized false
+        val marker = "__SALTFISH_ADB_HEALTH__"
+        val output = StringBuilder()
+        try {
+            active.shellCommand(
+                "echo $marker",
+                listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
+                readTimeoutMs = 5_000,
+            )
+            check(output.contains(marker)) { "ADB health check returned no marker" }
+            true
+        } catch (error: Throwable) {
+            invalidateTransport(active, error)
+            false
+        }
+    }
+
+
     fun openInteractiveShellV2(): AdbInteractiveShellSession = synchronized(commandLock) {
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
@@ -176,28 +200,31 @@ object AdbSessionManager {
     }
 
     private fun invalidateTransport(active: AdbClient, error: Throwable) {
+        val context = appContext
+        // Stop the timer while the last connection is still marked active so elapsed
+        // time is checkpointed up to the moment the heartbeat detects the disconnect.
+        context?.let { ShellRuntimeTracker.stop(it) }
         val sessions = synchronized(stateLock) {
             if (client === active) client = null
             interactiveSessions.toList().also { interactiveSessions.clear() }
         }
         active.close()
         sessions.forEach { runCatching { it.close() } }
-        appContext?.let { context ->
-            ShellRuntimeTracker.stop(context)
-            context.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE).edit {
+        context?.let {
+            it.getSharedPreferences("saltfish_activation", Context.MODE_PRIVATE).edit {
                 putBoolean("activated", false)
                 remove("backend")
                 remove("shell_uid")
                 remove("activation_boot_count")
                 remove("activated_elapsed_realtime")
             }
-            context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE).edit {
+            it.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE).edit {
                 putString("state", "idle")
             }
             runCatching {
                 ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, AdbPairingService::class.java).setAction(AdbPairingService.ACTION_RECONNECT),
+                    it,
+                    Intent(it, AdbPairingService::class.java).setAction(AdbPairingService.ACTION_RECONNECT),
                 )
             }.onFailure {
                 ShellMonitorEventBus.publish("自动重连", it.message ?: "无法启动自动重连", isError = true)
