@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import android.os.Build
 import android.os.SystemClock
+import java.net.SocketTimeoutException
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
@@ -217,7 +218,13 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     append(header)
                     append(liveOutput)
                     if (liveOutput.isNotEmpty()) append("\n")
-                    append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
+                    val failure = result.exceptionOrNull()
+                    val failureMessage = if (failure is SocketTimeoutException) {
+                        "命令执行超时（30 秒内没有收到 ADB 数据包）"
+                    } else {
+                        failure?.message.orEmpty()
+                    }
+                    append(context.getString(R.string.terminal_failed, failureMessage))
                 }
             }
             shellConnected = AdbSessionManager.isConnected()
