@@ -12,6 +12,14 @@ on:
         description: Successful Validate app release candidate workflow run ID
         required: true
         type: string
+      channel:
+        description: Target update channel
+        required: true
+        default: production
+        type: choice
+        options:
+          - production
+          - beta
       force_update:
         description: Force all clients to update; users cannot skip this release
         required: true
@@ -40,6 +48,8 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag_name }}
       VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
       FORCE_UPDATE: ${{ inputs.force_update }}
+      UPDATE_CHANNEL: ${{ inputs.channel }}
+      MANIFEST_PATH: ${{ inputs.channel == 'beta' && 'docs/app-update-beta.json' || 'docs/app-update.json' }}
     steps:
       - name: Check out production branch
         uses: actions/checkout@v4
@@ -92,13 +102,13 @@ jobs:
           asset_name="$(jq -r '.apk.fileName' <<< "$report")"
           expected_sha="$(jq -r '.apk.sha256' <<< "$report")"
           version_code="$(jq -r '.versionCode' <<< "$report")"
-          current_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
+          current_version_code="$(jq -r '.versionCode // 0' "$MANIFEST_PATH")"
           if (( version_code < current_version_code )); then
             echo "::error::versionCode is older than the currently published version."
             exit 1
           fi
           if (( version_code == current_version_code )); then
-            current_sha="$(jq -r '.apk.sha256 // empty' docs/app-update.json)"
+            current_sha="$(jq -r '.apk.sha256 // empty' "$MANIFEST_PATH")"
             if [[ "$current_sha" == "$expected_sha" ]]; then
               echo "The exact version and APK are already in the production manifest; nothing to do."
               exit 0
@@ -125,7 +135,7 @@ jobs:
           changelog="$(jq -r '.body // empty' <<< "$release_json")"
           if [[ "$release_draft" == "true" && "$release_prerelease" == "true" ]]; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
-              -F draft=false -F prerelease=false \
+              -F draft=false -F prerelease="$([[ "$UPDATE_CHANNEL" == "beta" ]] && echo true || echo false)" \
               -f "name=Saltfish Shell v$version_name" \
               -f "body=$changelog"
           fi
@@ -145,18 +155,19 @@ jobs:
             --arg changelog "$changelog" \
             --arg publishedAt "$published_at" \
             --arg forceUpdate "$FORCE_UPDATE" \
+            --arg channel "$UPDATE_CHANNEL" \
             --arg sourceCommit "$source_commit" \
             --arg signer "$signer" \
             --arg fileName "$asset_name" \
             --arg downloadUrl "$download_url" \
             --arg sha256 "$actual_sha" \
             --argjson sizeBytes "$size_bytes" \
-            '{schema:1,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,forceUpdate:($forceUpdate == "true"),sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
-            > docs/app-update.json
+            '{schema:1,channel:$channel,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,forceUpdate:($forceUpdate == "true"),sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
+            > "$MANIFEST_PATH"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/app-update.json
+          git add "$MANIFEST_PATH"
           git commit -m "Publish Saltfish Shell v$version_name update metadata"
           git fetch origin master
           git rebase origin/master
@@ -166,4 +177,4 @@ jobs:
         if: success()
         run: |
           echo "## Saltfish Shell update published" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' docs/app-update.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' "$MANIFEST_PATH" >> "$GITHUB_STEP_SUMMARY"
