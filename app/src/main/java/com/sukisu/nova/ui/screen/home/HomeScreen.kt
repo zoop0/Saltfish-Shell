@@ -1,6 +1,23 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.ui.text.style.TextOverflow
+import com.sukisu.nova.ui.component.AppIconImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -314,44 +331,128 @@ fun HomePager(
     }
 }
 
+private data class ShellPermissionApp(
+    val applicationInfo: ApplicationInfo,
+    val label: String,
+    val packageName: String,
+    val firstInstallTime: Long,
+    val isSystem: Boolean,
+)
+
 @Composable
 fun ShellPermissionsPager(
     navigator: Navigator,
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
+    val context = LocalContext.current
+    val packageManager = context.packageManager
+    val preferences = remember { context.getSharedPreferences("saltfish_shell_app_permissions", 0) }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+    var apps by remember { mutableStateOf<List<ShellPermissionApp>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var showSystemApps by remember { mutableStateOf(false) }
+    var sortByInstallTime by remember { mutableStateOf(true) }
+    var showSortMenu by remember { mutableStateOf(false) }
+    var grantedPackages by remember { mutableStateOf(preferences.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()) }
+
+    suspend fun loadApps() {
+        apps = withContext(Dispatchers.IO) {
+            runCatching {
+                packageManager.getInstalledApplications(PackageManager.GET_META_DATA).map { app ->
+                    ShellPermissionApp(
+                        applicationInfo = app,
+                        label = packageManager.getApplicationLabel(app).toString(),
+                        packageName = app.packageName,
+                        firstInstallTime = runCatching { packageManager.getPackageInfo(app.packageName, 0).firstInstallTime }.getOrDefault(0L),
+                        isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }
+    }
 
     LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) shellConnected = AdbSessionManager.isConnected()
+        if (isCurrentPage) {
+            shellConnected = AdbSessionManager.isConnected()
+            loadApps()
+            grantedPackages = preferences.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()
+        }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    LifecycleResumeEffect(Unit) {
         shellConnected = AdbSessionManager.isConnected()
+        onPauseOrDispose {}
+    }
+
+    val visibleApps = remember(apps, search, selectedTab, showSystemApps, sortByInstallTime, grantedPackages) {
+        apps.asSequence()
+            .filter { showSystemApps || !it.isSystem }
+            .filter { search.isBlank() || it.label.contains(search, true) || it.packageName.contains(search, true) }
+            .filter { selectedTab == 0 || it.packageName in grantedPackages }
+            .let { sequence -> if (sortByInstallTime) sequence.sortedByDescending { it.firstInstallTime } else sequence.sortedBy { it.label.lowercase() } }
+            .toList()
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+            .padding(top = 10.dp, bottom = bottomInnerPadding + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(if (shellConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(if (shellConnected) R.string.home_shell_permission_verified else R.string.home_shell_permission_rule),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (!shellConnected) {
-                    OutlinedButton(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.home_grant_shell_permission))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = { navigator.push(Route.Sulog) }) {
+                Icon(Icons.AutoMirrored.Rounded.Article, contentDescription = "Shell监听日志")
+            }
+            Text("Shell权限", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showSystemApps = !showSystemApps }) {
+                    Icon(Icons.Rounded.Apps, contentDescription = "显示系统应用", tint = if (showSystemApps) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box {
+                    IconButton(onClick = { showSortMenu = true }) { Icon(Icons.Rounded.Sort, contentDescription = "排序") }
+                    DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                        DropdownMenuItem(text = { Text("安装时间") }, onClick = { sortByInstallTime = true; showSortMenu = false }, trailingIcon = { if (sortByInstallTime) Text("✓") })
+                        DropdownMenuItem(text = { Text("名称") }, onClick = { sortByInstallTime = false; showSortMenu = false }, trailingIcon = { if (!sortByInstallTime) Text("✓") })
                     }
                 }
+            }
+        }
+        OutlinedTextField(
+            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, shape = RoundedCornerShape(18.dp),
+            placeholder = { Text("搜索应用名称或包名") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = selectedTab == 0, onClick = { selectedTab = 0 }, label = { Text("全部 (${apps.size})") })
+            FilterChip(selected = selectedTab == 1, onClick = { selectedTab = 1 }, label = { Text("已授权 Shell 权限 (${grantedPackages.size})") })
+        }
+        if (!shellConnected) {
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text("尚未建立 ADB Shell 连接。请先完成激活；当前开关仅保存应用授权名单，连接成功后由 Shell 服务校验。", Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(visibleApps, key = { it.packageName }) { app ->
+                val allowed = app.packageName in grantedPackages
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AppIconImage(Modifier.size(46.dp), app.applicationInfo, app.label)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(app.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (allowed) "始终允许" else "拒绝", style = MaterialTheme.typography.labelSmall, color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = allowed, enabled = shellConnected, onCheckedChange = { checked ->
+                            val updated = grantedPackages.toMutableSet().apply { if (checked) add(app.packageName) else remove(app.packageName) }
+                            grantedPackages = updated
+                            preferences.edit().putStringSet("allowed_packages", updated).apply()
+                        })
+                    }
+                }
+            }
+            if (visibleApps.isEmpty()) item {
+                Text(if (selectedTab == 1) "暂无已授权应用" else "没有找到匹配的应用", Modifier.fillMaxWidth().padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
