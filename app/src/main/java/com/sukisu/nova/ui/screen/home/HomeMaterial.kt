@@ -1,7 +1,6 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
-import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -78,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.sukisu.nova.KernelVersion
+import com.sukisu.nova.adb.ShellRuntimeTracker
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
 import com.sukisu.nova.ai.api.AiFeatureBridge
@@ -557,20 +557,24 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val runtimeNow by produceState(SystemClock.elapsedRealtime(), state.shellActivatedElapsedRealtime) {
-        while (true) {
-            value = SystemClock.elapsedRealtime()
+    val context = LocalContext.current
+    val runtimeNow by produceState(ShellRuntimeTracker.elapsedMillis(context), state.isShellActive) {
+        while (state.isShellActive) {
+            value = ShellRuntimeTracker.elapsedMillis(context)
             delay(1000)
         }
     }
-    val runtimeMs = (runtimeNow - state.shellActivatedElapsedRealtime).coerceAtLeast(0L)
-    val runtimeText = if (state.shellActivatedElapsedRealtime > 0L) {
-        val totalSeconds = runtimeMs / 1000L
+    val totalSeconds = runtimeNow / 1000L
+    val runtimeText = if (state.isShellActive) {
         "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60, totalSeconds % 60)
-    } else "—"
+    } else "未启动"
+    val authorizedCount = remember(context) {
+        context.getSharedPreferences("saltfish_shell_app_permissions", 0)
+            .getStringSet("allowed_packages", emptySet()).orEmpty().size
+    }
     val tiles: List<Triple<String, String, (() -> Unit)?>> = if (state.isShellActive) {
         listOf(
-            Triple("1", "已授权应用", null),
+            Triple(authorizedCount.toString(), "已授权应用", null),
             Triple(runtimeText, "运行时长", null),
         )
     } else {
