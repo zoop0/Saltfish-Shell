@@ -404,7 +404,7 @@ fun ShellPermissionsPager(
         apps = loadedApps
         val installedPackages = loadedApps.mapTo(mutableSetOf()) { it.packageName }
         val savedPackages = preferences.getStringSet("allowed_packages", emptySet()).orEmpty()
-        val validPackages = savedPackages.intersect(installedPackages)
+        val validPackages = savedPackages.intersect(installedPackages).toMutableSet()
         if (validPackages != savedPackages) {
             preferences.edit().putStringSet("allowed_packages", validPackages).apply()
         }
