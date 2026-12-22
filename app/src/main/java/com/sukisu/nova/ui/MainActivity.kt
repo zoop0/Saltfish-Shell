@@ -402,6 +402,7 @@ class MainActivity : ComponentActivity() {
                                     onJoinGroup = {
                                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003"))) }
                                     },
+                                    onOpenAbout = { navigator.push(Route.About) },
                                 )
                             }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
