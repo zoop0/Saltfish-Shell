@@ -2175,7 +2175,7 @@ private fun MiuixCategoryGrid(
         insideMargin = PaddingValues(8.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("主题", "外观").forEachIndexed { index, label ->
+            listOf(stringResource(R.string.theme_settings_tab_theme), stringResource(R.string.theme_settings_tab_appearance)).forEachIndexed { index, label ->
                 val isAppearance = index == 1
                 val active = isAppearance && selected == ThemeSettingsCategory.COLORS
                 val tileBackground by animateColorAsState(
