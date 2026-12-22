@@ -47,9 +47,9 @@ object AdbSessionManager {
      * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
      * It does not add user-visible terminal output or alter the persistent interactive session.
      */
-    fun ping(): Boolean = synchronized(commandLock) {
-        val active = synchronized(stateLock) { client } ?: return@synchronized false
-        if (synchronized(stateLock) { client !== active }) return@synchronized false
+    fun ping(): Boolean = synchronized(commandLock) healthCheck@{
+        val active = synchronized(stateLock) { client } ?: return@healthCheck false
+        if (synchronized(stateLock) { client !== active }) return@healthCheck false
         val marker = "__SALTFISH_ADB_HEALTH__"
         val output = StringBuilder()
         try {
