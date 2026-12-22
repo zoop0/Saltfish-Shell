@@ -86,14 +86,14 @@ fun AboutScreenMaterial(
             Contributor(
                 login = "ashell_you",
                 profileUrl = "https://github.com/DP-Hridayan/aShellYou",
-                avatarResource = R.drawable.ic_project_ashell_you,
+                avatarResource = R.drawable.about_ashell_you,
                 displayName = "aShell You · DP-Hridayan",
             ),
             Contributor(
                 login = "sukisu_ultra",
                 profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
                 displayName = "SukiSU Ultra · 杂鱼面具",
-                avatarResource = R.drawable.ic_project_sukisu,
+                avatarResource = R.drawable.about_sukisu_ultra,
             ),
         )
     }
@@ -153,10 +153,18 @@ fun AboutScreenMaterial(
                                 fontWeight = FontWeight.Black,
                             )
                             Text(
-                                text = state.versionName,
+                                text = "${state.versionName} (${state.versionCode})",
+                                modifier = Modifier.clickable(onClick = actions.onCheckUpdate),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = FontFamily.Monospace,
                             )
+                            if (state.updateCheckStatus.isNotBlank()) {
+                                Text(
+                                    text = state.updateCheckStatus,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
