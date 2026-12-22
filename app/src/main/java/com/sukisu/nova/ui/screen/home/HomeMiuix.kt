@@ -330,36 +330,49 @@ private fun ShellActiveStatusCardMiuix(
 ) {
     val container = backgroundAwareColor(colorScheme.secondaryContainer)
     val content = colorScheme.onSecondaryContainer
+    val cardImagePainter = state.homeCardImagePath.takeIf { it.isNotEmpty() }?.let { path ->
+        rememberAsyncImagePainter(
+            model = ImageRequest.Builder(LocalContext.current).data(File(path)).crossfade(true).build(),
+            contentScale = ContentScale.Crop,
+        )
+    }
     AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.defaultColors(color = container),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(CardDefaults.CornerRadius)).then(
+            if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+        ),
+        colors = CardDefaults.defaultColors(color = if (cardImagePainter != null) Color.Transparent else container),
         onClick = onClick,
     ) {
         BoxWithConstraints {
-            Icon(
-                imageVector = Icons.Rounded.CheckCircleOutline,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(24.dp, 26.dp).size(112.dp),
-                tint = colorScheme.primary.copy(alpha = 0.72f),
-                contentDescription = null,
-            )
+            if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardDecoration)) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircleOutline,
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(27.dp, 31.dp).size(150.dp),
+                    tint = colorScheme.primary.copy(alpha = 0.72f),
+                    contentDescription = null,
+                )
+            }
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(18.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 188.dp).padding(22.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusTag(label = "SHELL", contentColor = colorScheme.onPrimary, backgroundColor = colorScheme.primary)
                     StatusTag(label = "ADB", contentColor = colorScheme.onTertiaryContainer, backgroundColor = colorScheme.tertiaryContainer)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("已激活", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = content)
-                    Text(
-                        text = "ADB Shell UID ${state.shellUid ?: 2000}",
-                        fontSize = 14.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = content.copy(alpha = 0.82f),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardStatusText)) {
+                        Text("已激活", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = content)
+                        Text(
+                            text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = content.copy(alpha = 0.82f),
+                        )
+                    }
                 }
             }
+            HomeCardStickerOverlays(stickers = state.homeCardStickers, cardWidth = maxWidth)
         }
     }
 }
