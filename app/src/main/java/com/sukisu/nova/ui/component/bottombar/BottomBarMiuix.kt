@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -224,7 +225,7 @@ enum class BottomBarDestination(
     val key: String,
 ) {
     Home(CustomTextKey.PAGE_HOME, Icons.Rounded.Cottage, "home"),
-    ShellPermissions(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Terminal, "shell"),
+    ShellPermissions(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Shield, "shell"),
     Status(CustomTextKey.PAGE_MODULES, Icons.Rounded.Info, "status"),
     Setting(CustomTextKey.PAGE_SETTINGS, Icons.Rounded.Settings, "setting")
 }
