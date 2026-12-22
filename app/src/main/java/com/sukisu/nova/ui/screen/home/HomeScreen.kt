@@ -177,6 +177,7 @@ fun HomePager(
     LaunchedEffect(activationValid) {
         while (true) {
             shellSessionConnected = AdbSessionManager.isConnected()
+            if (!shellSessionConnected) ShellRuntimeTracker.stop(context)
             runtimeElapsedMs = ShellRuntimeTracker.elapsedMillis(context)
             delay(1_000)
         }
