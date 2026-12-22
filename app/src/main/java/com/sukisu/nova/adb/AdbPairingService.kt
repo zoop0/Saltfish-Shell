@@ -70,7 +70,7 @@ class AdbPairingService : Service() {
         if (heartbeatJob?.isActive == true) return
         heartbeatJob = serviceScope.launch {
             while (isActive) {
-                delay(10_000)
+                delay(5_000)
                 if (AdbSessionManager.isConnected()) {
                     AdbSessionManager.ping()
                 }
