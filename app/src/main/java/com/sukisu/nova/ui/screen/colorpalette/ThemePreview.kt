@@ -940,7 +940,7 @@ private fun MiuixPreviewSpecCard() {
 @Composable
 private fun MiuixPreviewStatsRow() {
     val colors = MiuixTheme.colorScheme
-    val tiles = listOf("1" to "Shell 会话", "2000" to "Shell UID", "正常" to "连接状态")
+    val tiles = listOf("1" to "已授权应用", "00:12:36" to "运行时长")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
