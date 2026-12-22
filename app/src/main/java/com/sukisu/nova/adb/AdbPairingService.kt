@@ -268,7 +268,10 @@ class AdbPairingService : Service() {
             else -> return START_NOT_STICKY
         }
         val currentState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-        return if (currentState in setOf("searching", "found", "working", "connecting")) {
+        return if (currentState in setOf("searching", "found", "working", "connecting", "connected")) {
+            // Keep the authenticated Shell foreground service restartable. On process
+            // reclamation the null-intent branch rebuilds the TLS connection from
+            // the persisted ADB key and verifies UID 2000 again.
             START_STICKY
         } else {
             START_NOT_STICKY
