@@ -59,6 +59,7 @@
         <div class="row" style="margin-top:12px">
           <button id="pauseUpdates" class="secondary" disabled>暂停更新</button>
           <button id="resumeUpdates" class="secondary" disabled>恢复更新</button>
+          <button id="pauseBetaUpdates" class="secondary" disabled>暂停测试版</button><button id="resumeBetaUpdates" class="secondary" disabled>恢复测试版</button>
         </div>
       </section>
     </aside>
@@ -124,6 +125,8 @@
     $("upload").disabled = !connected;
     $("pauseUpdates").disabled = !connected;
     $("resumeUpdates").disabled = !connected;
+    $("pauseBetaUpdates").disabled = !connected;
+    $("resumeBetaUpdates").disabled = !connected;
     $("publishAnnouncement").disabled = !connected;
     $("disableAnnouncement").disabled = !connected;
   }
@@ -375,11 +378,11 @@
       message("公告发布失败：" + e.message, true);
     }
   }
-  async function setChannel(action) {
-    const label = action === "pause" ? "暂停正式更新" : "恢复正式更新";
+  async function setChannel(action, channel="stable") {
+    const label = (channel === "beta" ? "测试版" : "正式版") + (action === "pause" ? "暂停更新" : "恢复更新");
     if(!confirm("确定" + label + "？")) return;
     try {
-      await api("/actions/workflows/set-update-channel.yml/dispatches",{method:"POST",body:{ref:"master",inputs:{action}}});
+      await api("/actions/workflows/set-update-channel.yml/dispatches",{method:"POST",body:{ref:"master",inputs:{action,channel}}});
       message(label + "流程已启动。");
       setTimeout(refresh,4000);
     } catch(e) { message(e.message,true); }
@@ -390,8 +393,10 @@
   $("disconnect").onclick = disconnect;
   $("upload").onclick = uploadCandidate;
   $("refresh").onclick = refresh;
-  $("pauseUpdates").onclick = () => setChannel("pause");
-  $("resumeUpdates").onclick = () => setChannel("resume");
+  $("pauseUpdates").onclick = () => setChannel("pause","stable");
+  $("resumeUpdates").onclick = () => setChannel("resume","stable");
+  $("pauseBetaUpdates").onclick = () => setChannel("pause","beta");
+  $("resumeBetaUpdates").onclick = () => setChannel("resume","beta");
   $("previewAnnouncement").onclick = () => { const title = $("announcementTitle").value.trim(); const body = $("announcementBody").value.trim(); if(!title || !body) return message("请先填写普通公告标题和内容，再预览。", true); window.alert(title + "\n\n" + body + "\n\n（这是后台预览，不会发布给用户）"); };
   $("publishAnnouncement").onclick = () => publishAnnouncement("published");
   $("disableAnnouncement").onclick = () => publishAnnouncement("disabled");
