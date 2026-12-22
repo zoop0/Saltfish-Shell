@@ -27,6 +27,7 @@ import com.sukisu.nova.ui.component.AppUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
 import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
 import com.sukisu.nova.ui.theme.MaterialExpressivePalette
@@ -202,6 +203,33 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ensureDynamicIslandService()
+        ensureAdbShellSessionService()
+    }
+
+    /**
+     * If Android reclaimed the pairing service process, restore the authenticated TLS
+     * shell session when the user returns to the app. This reuses the saved ADB key and
+     * does not ask for a second wireless-debugging pairing code.
+     */
+    private fun ensureAdbShellSessionService() {
+        if (AdbSessionManager.isConnected()) return
+        val pairingState = getSharedPreferences(AdbPairingService.PREFS, MODE_PRIVATE)
+            .getString("state", "idle") ?: "idle"
+        val activationBackend = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+            .getString("backend", null)
+        if (pairingState !in setOf("connected", "connecting") && activationBackend != "adb_shell") return
+
+        runCatching {
+            val serviceIntent = Intent(this, AdbPairingService::class.java)
+                .setAction(AdbPairingService.ACTION_RECONNECT)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+        }.onFailure {
+            android.util.Log.w("SaltfishAdbPairing", "Unable to restore Shell session on resume", it)
+        }
     }
 
     private fun ensureDynamicIslandService() {
