@@ -92,13 +92,16 @@ object AdbSessionManager {
         }
         val stdout = StringBuilder()
         val stderr = StringBuilder()
+        ShellMonitorEventBus.publish("命令", "$ $command")
         val stdoutDecoder = Utf8StreamDecoder { text ->
             stdout.append(text)
             onOutput(false, text)
+            ShellMonitorEventBus.publish("stdout", text)
         }
         val stderrDecoder = Utf8StreamDecoder { text ->
             stderr.append(text)
             onOutput(true, text)
+            ShellMonitorEventBus.publish("stderr", text, isError = true)
         }
 
         // Always send one shell command to adbd; let /system/bin/sh parse
@@ -111,6 +114,7 @@ object AdbSessionManager {
                 onStderr = stderrDecoder::append,
             )
         } catch (_: AdbShellV2UnsupportedException) {
+            ShellMonitorEventBus.publish("协议", "设备不支持 shell v2，已降级到兼容模式", isError = true)
             active.shellCommand(wrappedCommand, stdoutDecoder::append)
             stdoutDecoder.finish()
             return@synchronized AdbShellExecutionResult(
@@ -121,6 +125,7 @@ object AdbSessionManager {
         }
         stdoutDecoder.finish()
         stderrDecoder.finish()
+        ShellMonitorEventBus.publish("完成", "命令执行结束，退出码：$exitCode", isError = exitCode != 0)
         AdbShellExecutionResult(stdout.toString(), stderr.toString(), exitCode)
     }
 
