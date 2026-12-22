@@ -674,7 +674,7 @@ private fun SupportLinks(
                 headlineContent = { Text("了解 Saltfish Shell") },
                 supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
                 leadingContent = {
-                    IconTile(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
+                    IconTile(Icons.AutoMirrored.Filled.MenuBook, "了解 Saltfish Shell")
                 },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
