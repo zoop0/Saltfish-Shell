@@ -439,6 +439,7 @@ fun ColorPaletteScreenMiuix(
                     MiuixCategoryGrid(
                         selected = selectedCategory,
                         onSelect = { selectedCategoryKey = it.name },
+                        onOpenThemeStore = actions.onOpenThemeStore,
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
                             .padding(top = 8.dp),
@@ -466,6 +467,7 @@ fun ColorPaletteScreenMiuix(
                             MiuixCategoryGrid(
                                 selected = selectedCategory,
                                 onSelect = { selectedCategoryKey = it.name },
+                                onOpenThemeStore = actions.onOpenThemeStore,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
                             )
                         }
@@ -1868,19 +1870,6 @@ fun ColorPaletteScreenMiuix(
                             Column {
                                 HorizontalDivider()
                                 BasicComponent(
-                                    title = customText(CustomTextKey.PAGE_THEME_STORE),
-                                    summary = stringResource(id = R.string.theme_store_summary),
-                                    startAction = {
-                                        Icon(
-                                            Icons.Rounded.Storefront,
-                                            modifier = Modifier.padding(end = 6.dp),
-                                            contentDescription = customText(CustomTextKey.PAGE_THEME_STORE),
-                                            tint = colorScheme.onBackground
-                                        )
-                                    },
-                                    onClick = actions.onOpenThemeStore,
-                                )
-                                BasicComponent(
                                     title = stringResource(id = R.string.theme_import),
                                     summary = stringResource(id = R.string.theme_import_summary),
                                     startAction = {
@@ -2178,26 +2167,46 @@ private fun MiuixCompactPreviewCard(
 private fun MiuixCategoryGrid(
     selected: ThemeSettingsCategory,
     onSelect: (ThemeSettingsCategory) -> Unit,
+    onOpenThemeStore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AppCard(
         modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(8.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(ThemeSettingsCategory.COLORS).chunked(4).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf("主题", "外观").forEachIndexed { index, label ->
+                val isAppearance = index == 1
+                val active = isAppearance && selected == ThemeSettingsCategory.COLORS
+                val tileBackground by animateColorAsState(
+                    targetValue = backgroundAwareColor(
+                        if (active) colorScheme.primary else colorScheme.surfaceContainerHighest
+                    ),
+                    label = "ThemeAppearanceTab",
+                )
+                val tileContent = if (active) colorScheme.onPrimary else colorScheme.onSurface
+                Column(
+                    modifier = Modifier.weight(1f).height(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(tileBackground)
+                        .clickable {
+                            if (isAppearance) onSelect(ThemeSettingsCategory.COLORS) else onOpenThemeStore()
+                        }
+                        .padding(horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    row.forEach { category ->
-                        MiuixCategoryTile(
-                            category = category,
-                            selected = category == selected,
-                            onClick = { onSelect(category) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (isAppearance) Icons.Rounded.Colorize else Icons.Rounded.Palette,
+                        contentDescription = null,
+                        tint = tileContent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(label, fontSize = 11.sp, color = tileContent, maxLines = 1)
                 }
             }
         }
