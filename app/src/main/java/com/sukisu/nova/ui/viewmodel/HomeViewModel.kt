@@ -1,5 +1,7 @@
 package com.sukisu.nova.ui.viewmodel
 
+import com.sukisu.nova.adb.AdbSessionManager
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -255,7 +257,9 @@ class HomeViewModel(
         val isRootAvailable = rootAvailable()
         // Shell access is granted only by Saltfish's own ADB transport.
         // Until that transport reports an authenticated session, show no active UID.
-        val shellUid: Int? = null
+        val shellUid: Int? = if (AdbSessionManager.isConnected()) 2000 else null
+        val shellActivationPrefs = ksuApp.getSharedPreferences("saltfish_activation", 0)
+        val shellActivatedElapsedRealtime = shellActivationPrefs.getLong("activated_elapsed_realtime", 0L)
         val managerVersion = getManagerVersion(ksuApp)
         val kernelFullVersion = if (isManager) Natives.getFullVersion() else null
         val isPreviewMode = !isManager && isRootAvailable
@@ -303,6 +307,7 @@ class HomeViewModel(
             isRootAvailable = isRootAvailable,
             isShellActive = shellUid != null,
             shellUid = shellUid,
+            shellActivatedElapsedRealtime = shellActivatedElapsedRealtime,
             isPreviewMode = isPreviewMode,
             superuserCount = counts.first,
             moduleCount = counts.second,
