@@ -134,7 +134,9 @@
     const response = await fetch(API + path, {...options,headers});
     if(!response.ok) {
       const detail = await response.text();
+      if(response.status === 403 && path.includes("/contents/")) throw new Error("公告文件写入被 GitHub 拒绝（403：Resource not accessible by personal access token）。请在 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens 中编辑或重新创建 Token：Resource owner 选择 zoop0；Repository access 选择 Only select repositories，并勾选 Saltfish-Shell；Repository permissions 将 Contents 设为 Read and write。保存后必须生成/使用更新后的 Token，在后台先点“断开”，再粘贴新 Token 重新连接。仅公开仓库、能读取仓库或显示“已连接”都不代表有写入权限。公告发布不需要 Actions 权限。不要把 Token 发给任何人。原始错误：" + detail.slice(0,260));
       if(response.status === 403 && path.includes("/dispatches")) throw new Error("GitHub 拒绝启动 Actions 工作流（403）。请检查 Fine-grained PAT 是否选择了 Saltfish-Shell 仓库，并授予 Actions：Read and write；保存权限后重新生成 Token，再断开并重新连接。公告发布本身只需要 Contents：Read and write，不需要 Actions。原始错误：" + detail.slice(0,260));
+      if(response.status === 409 || response.status === 422) throw new Error("GitHub 拒绝更新文件（" + response.status + "）。公告文件可能刚被其他操作修改，请刷新后台后重试；若仍失败，请检查仓库 master 分支保护规则是否禁止直接提交。原始错误：" + detail.slice(0,300));
       throw new Error(`GitHub API ${response.status}: ${detail.slice(0,500)}`);
     }
     if(response.status === 204) return null;
