@@ -2109,4 +2109,6 @@
     <string name="app_update_install_failed">更新失敗：%1$s</string>
     <string name="app_update_allow_installs">允許安裝此應用程式</string>
     <string name="app_update_unknown_error">未知錯誤</string>
+    <string name="about_ashell_you">aShell You</string>
+    <string name="about_sukisu_ultra">SukiSU Ultra</string>
 </resources>
