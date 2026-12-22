@@ -63,6 +63,9 @@ fun MoreSettingsScreen(
 ) {
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var betaChannel by remember {
+        mutableStateOf(context.getSharedPreferences("saltfish_update_channel", Context.MODE_PRIVATE).getBoolean("beta_enabled", false))
+    }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
     var captchaDialogVisible by remember { mutableStateOf(false) }
@@ -144,6 +147,17 @@ fun MoreSettingsScreen(
                 }
             }
 
+            MoreSettingsAction(
+                title = "测试版抢先体验",
+                summary = if (betaChannel) "已加入测试版更新通道，可能收到尚未正式发布的版本。点击退出测试版。" else "当前使用正式版更新。点击加入测试版后才会收到测试版本。",
+                icon = { Text(if (betaChannel) "β" else "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
+                onClick = {
+                    betaChannel = !betaChannel
+                    context.getSharedPreferences("saltfish_update_channel", Context.MODE_PRIVATE)
+                        .edit().putBoolean("beta_enabled", betaChannel).apply()
+                    Toast.makeText(context, if (betaChannel) "已加入测试版通道" else "已退出测试版通道", Toast.LENGTH_SHORT).show()
+                },
+            )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_open_source),
                 summary = stringResource(R.string.settings_open_source_desc),
