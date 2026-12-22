@@ -3,6 +3,8 @@
 #include <dirent.h>
 #include <cstring>
 #include <cstdlib>
+#include <algorithm>
+#include <vector>
 #include <cinttypes>
 #include <sys/system_properties.h>
 #include <openssl/curve25519.h>
@@ -146,15 +148,19 @@ static jbyteArray PairingContext_Encrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     auto in_size = env->GetArrayLength(jIn);
 
     auto out_size = (size_t) in_size + EVP_AEAD_max_overhead(EVP_AEAD_CTX_aead(ctx->aes_ctx));
-    uint8_t out[out_size];
+    std::vector<uint8_t> out(out_size);
 
     auto nonce_size = EVP_AEAD_nonce_length(EVP_AEAD_CTX_aead(aes_ctx));
-    uint8_t nonce[nonce_size];
-    memset(nonce, 0, nonce_size);
-    memcpy(nonce, &ctx->enc_sequence, sizeof(ctx->enc_sequence));
+    if (nonce_size < sizeof(ctx->enc_sequence)) {
+        env->ReleaseByteArrayElements(jIn, in, JNI_ABORT);
+        LOGE("AEAD nonce is too short for the sequence number.");
+        return nullptr;
+    }
+    std::vector<uint8_t> nonce(nonce_size, 0);
+    memcpy(nonce.data(), &ctx->enc_sequence, sizeof(ctx->enc_sequence));
 
     size_t written_sz;
-    int status = EVP_AEAD_CTX_seal(aes_ctx, out, &written_sz, out_size, nonce, nonce_size, (uint8_t *) in, in_size, nullptr, 0);
+    int status = EVP_AEAD_CTX_seal(aes_ctx, out, &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
 
     env->ReleaseByteArrayElements(jIn, in, 0);
 
@@ -164,8 +170,8 @@ static jbyteArray PairingContext_Encrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     }
     ++ctx->enc_sequence;
 
-    jbyteArray jOut = env->NewByteArray(written_sz);
-    env->SetByteArrayRegion(jOut, 0, written_sz, (jbyte *) out);
+    jbyteArray jOut = env->NewByteArray(static_cast<jsize>(written_sz));
+    env->SetByteArrayRegion(jOut, 0, static_cast<jsize>(written_sz), reinterpret_cast<jbyte *>(out.data()));
     return jOut;
 }
 
@@ -177,15 +183,19 @@ static jbyteArray PairingContext_Decrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     auto in_size = env->GetArrayLength(jIn);
 
     auto out_size = (size_t) in_size;
-    uint8_t out[out_size];
+    std::vector<uint8_t> out(std::max<size_t>(out_size, 1));
 
     auto nonce_size = EVP_AEAD_nonce_length(EVP_AEAD_CTX_aead(aes_ctx));
-    uint8_t nonce[nonce_size];
-    memset(nonce, 0, nonce_size);
-    memcpy(nonce, &ctx->dec_sequence, sizeof(ctx->dec_sequence));
+    if (nonce_size < sizeof(ctx->dec_sequence)) {
+        env->ReleaseByteArrayElements(jIn, in, JNI_ABORT);
+        LOGE("AEAD nonce is too short for the sequence number.");
+        return nullptr;
+    }
+    std::vector<uint8_t> nonce(nonce_size, 0);
+    memcpy(nonce.data(), &ctx->dec_sequence, sizeof(ctx->dec_sequence));
 
     size_t written_sz;
-    int status = EVP_AEAD_CTX_open(aes_ctx, out, &written_sz, out_size, nonce, nonce_size, (uint8_t *) in, in_size, nullptr, 0);
+    int status = EVP_AEAD_CTX_open(aes_ctx, out, &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
 
     env->ReleaseByteArrayElements(jIn, in, 0);
 
@@ -195,8 +205,8 @@ static jbyteArray PairingContext_Decrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     }
     ++ctx->dec_sequence;
 
-    jbyteArray jOut = env->NewByteArray(written_sz);
-    env->SetByteArrayRegion(jOut, 0, written_sz, (jbyte *) out);
+    jbyteArray jOut = env->NewByteArray(static_cast<jsize>(written_sz));
+    env->SetByteArrayRegion(jOut, 0, static_cast<jsize>(written_sz), reinterpret_cast<jbyte *>(out.data()));
     return jOut;
 }
 
