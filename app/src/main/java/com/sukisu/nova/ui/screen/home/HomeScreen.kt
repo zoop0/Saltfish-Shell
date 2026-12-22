@@ -92,13 +92,21 @@ fun HomePager(
     }
     val localizedThemeAppName = themeCustomTexts[localizedAppNameKey.key]?.trim().orEmpty()
     val genericThemeHomeTitle = themeCustomTexts[CustomTextKey.HOME_TITLE.key]?.trim().orEmpty()
-    val themeAppName = localizedThemeAppName.ifBlank {
+    val defaultAppName = stringResource(R.string.app_name)
+    // Some imported themes still carry the upstream SukiSU Nova / 杂鱼面具 branding.
+    // Do not let those names replace Saltfish Shell; unrelated creator-defined names remain intact.
+    fun isUpstreamManagerName(value: String): Boolean {
+        val normalized = value.lowercase().replace(Regex("[\\s_-]+"), "")
+        return "杂鱼面具" in value || "sukisunova" in normalized
+    }
+    val requestedThemeName = localizedThemeAppName.ifBlank {
         if (languageTag.startsWith("zh", ignoreCase = true)) {
-            stringResource(R.string.app_name)
+            defaultAppName
         } else {
-            genericThemeHomeTitle.ifBlank { stringResource(R.string.app_name) }
+            genericThemeHomeTitle.ifBlank { defaultAppName }
         }
     }
+    val themeAppName = if (isUpstreamManagerName(requestedThemeName)) defaultAppName else requestedThemeName
     val homeViewModel = viewModel<HomeViewModel>()
     var shellSessionConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
