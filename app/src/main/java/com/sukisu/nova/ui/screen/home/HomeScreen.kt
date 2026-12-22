@@ -480,9 +480,17 @@ fun ShellPermissionsPager(
 
 @Composable
 fun StatusPager(
+    navigator: Navigator,
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
+    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+    LaunchedEffect(isCurrentPage) {
+        while (isCurrentPage) {
+            shellConnected = AdbSessionManager.isConnected()
+            delay(1_000)
+        }
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
@@ -492,7 +500,10 @@ fun StatusPager(
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.home_debug_connection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.home_disconnected), color = MaterialTheme.colorScheme.error)
+                Text(
+                    if (shellConnected) "已连接 · ADB Shell（UID 2000）" else stringResource(R.string.home_disconnected),
+                    color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
                 Text(
                     stringResource(R.string.home_status_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -500,15 +511,30 @@ fun StatusPager(
                 )
             }
         }
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Card(
+            onClick = { navigator.push(Route.InteractiveTerminal) },
+            enabled = shellConnected,
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.home_terminal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.home_activate_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    stringResource(R.string.home_terminal_hint),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text("安卓调试终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (shellConnected) "持久 Shell 会话 · 保留目录与环境变量" else "需要先完成 Shell 激活",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("支持手动命令、实时输出和历史命令。", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(
+            onClick = { navigator.push(Route.Terminal) },
+            enabled = shellConnected,
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ADB 指令终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (shellConnected) "单条或批量执行指令，完成后返回退出码。" else "需要先完成 Shell 激活",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
