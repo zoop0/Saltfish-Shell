@@ -31,6 +31,7 @@ data class HomeUiState(
     val isRootAvailable: Boolean,
     val isShellActive: Boolean = false,
     val shellUid: Int? = null,
+    val shellActivatedElapsedRealtime: Long = 0L,
     val isSafeMode: Boolean,
     val isLateLoadMode: Boolean,
     val checkUpdateEnabled: Boolean,
