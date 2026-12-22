@@ -12,6 +12,14 @@ on:
         description: Exact source commit used to build the APK
         required: true
         type: string
+      channel:
+        description: Update channel for this release candidate
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
 
 permissions:
   contents: read
@@ -34,6 +42,7 @@ jobs:
       ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
       RELEASE_TAG: ${{ inputs.tag_name }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
+      RELEASE_CHANNEL: ${{ inputs.channel }}
     steps:
       - name: Check out the exact source commit
         uses: actions/checkout@v4
@@ -136,7 +145,8 @@ jobs:
             echo "::error::The declared source commit is not part of the official master history."
             exit 1
           fi
-          current_manifest="$(git show origin/master:docs/app-update.json)"
+          if [[ "$RELEASE_CHANNEL" == "beta" ]]; then manifest_path="docs/app-update-beta.json"; else manifest_path="docs/app-update.json"; fi
+          current_manifest="$(git show "origin/master:$manifest_path")"
           current_version_code="$(jq -r '.versionCode // 0' <<< "$current_manifest")"
 
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
@@ -204,6 +214,7 @@ jobs:
 
           jq -n \
             --arg status "passed" \
+            --arg channel "$RELEASE_CHANNEL" \
             --arg tag "$RELEASE_TAG" \
             --arg sourceCommit "$source_commit" \
             --arg packageName "$package_name" \
@@ -216,7 +227,7 @@ jobs:
             --argjson sizeBytes "$actual_size" \
             --arg warnings "$warnings" \
             --arg dynamicScan "$dynamic_scan" \
-            '{status:$status,releaseTag:$tag,sourceCommit:$sourceCommit,packageName:$packageName,versionName:$versionName,versionCode:$versionCode,apk:{fileName:$apkName,downloadUrl:$apkUrl,sha256:$sha256,signerCertificateSha256:$signer,sizeBytes:$sizeBytes},securityWarnings:($warnings|split("\n")|map(select(length>0))),dynamicLoadingScan:($dynamicScan|split("\n")|map(select(length>0)))}' \
+            '{status:$status,channel:$channel,releaseTag:$tag,sourceCommit:$sourceCommit,packageName:$packageName,versionName:$versionName,versionCode:$versionCode,apk:{fileName:$apkName,downloadUrl:$apkUrl,sha256:$sha256,signerCertificateSha256:$signer,sizeBytes:$sizeBytes},securityWarnings:($warnings|split("\n")|map(select(length>0))),dynamicLoadingScan:($dynamicScan|split("\n")|map(select(length>0)))}' \
             > candidate/release-validation.json
           cat candidate/release-validation.json
 
