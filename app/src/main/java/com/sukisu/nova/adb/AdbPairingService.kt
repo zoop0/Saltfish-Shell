@@ -133,6 +133,7 @@ class AdbPairingService : Service() {
                     getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("paired", false)
                 if (savedState !in setOf("connected", "connecting") && !hasSavedAdbIdentity) return START_NOT_STICKY
                 verifyingConnection = false
+                ShellRuntimeTracker.stop(this)
                 mdns?.stop()
                 connectMdns?.stop()
                 mdns = null
@@ -144,6 +145,7 @@ class AdbPairingService : Service() {
             }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
+                ShellRuntimeTracker.stop(this)
                 AdbSessionManager.close()
                 mdns?.stop()
                 connectMdns?.stop()
@@ -161,6 +163,7 @@ class AdbPairingService : Service() {
             ACTION_START -> {
                 try {
                     verifyingConnection = false
+                    ShellRuntimeTracker.stop(this)
                     AdbSessionManager.close()
                     mdns?.stop()
                     mdns = null
