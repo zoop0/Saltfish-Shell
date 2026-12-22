@@ -34,6 +34,8 @@ data class Contributor(
     val profileUrl: String,
     val avatarAsset: String? = null,
     val displayName: String? = null,
+    val avatarResource: Int? = null,
+    val badgeText: String? = null,
 )
 
 private fun loadContributors(context: Context): List<Contributor> = runCatching {
