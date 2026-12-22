@@ -325,38 +325,37 @@ private fun ShellActiveStatusCardMiuix(
     state: HomeUiState,
     onClick: () -> Unit,
 ) {
-    val container = backgroundAwareColor(colorScheme.primaryContainer)
-    val content = colorScheme.onPrimaryContainer
+    val container = backgroundAwareColor(colorScheme.secondaryContainer)
+    val content = colorScheme.onSecondaryContainer
     AppCard(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.defaultColors(color = container),
         onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 188.dp)
-                .padding(22.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StatusTag(
-                label = "SHELL",
-                contentColor = content,
-                backgroundColor = colorScheme.primary,
+        BoxWithConstraints {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircleOutline,
+                modifier = Modifier.align(Alignment.BottomEnd).offset(24.dp, 26.dp).size(112.dp),
+                tint = colorScheme.primary.copy(alpha = 0.72f),
+                contentDescription = null,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Shell 已启动",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = content,
-                )
-                Text(
-                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = content,
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(18.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusTag(label = "SHELL", contentColor = colorScheme.onPrimary, backgroundColor = colorScheme.primary)
+                    StatusTag(label = "ADB", contentColor = colorScheme.onTertiaryContainer, backgroundColor = colorScheme.tertiaryContainer)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("已激活", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = content)
+                    Text(
+                        text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                        fontSize = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = content.copy(alpha = 0.82f),
+                    )
+                }
             }
         }
     }
@@ -571,10 +570,14 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles = buildList {
-        state.superuserCount?.let { add(Triple(it, R.string.superuser, actions.onSuperuserClick)) }
-        state.moduleCount?.let { add(Triple(it, R.string.module, actions.onModuleClick)) }
-        state.kpmCount?.let { add(Triple(it, R.string.kpm_title, null)) }
+    val tiles: List<Triple<Int, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(Triple(1, "Shell 会话", null), Triple(state.shellUid ?: 2000, "Shell UID", null), Triple(1, "已授权", null))
+    } else {
+        buildList {
+            state.superuserCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it, customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it, stringResource(R.string.kpm_title), null)) }
+        }
     }
     if (tiles.isEmpty()) return
 
@@ -602,13 +605,8 @@ private fun StatsRow(
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
                     )
-                    val labelText = when (label) {
-                        R.string.superuser -> customText(CustomTextKey.HOME_STATS_SUPERUSER)
-                        R.string.module -> customText(CustomTextKey.HOME_STATS_MODULE)
-                        else -> stringResource(label)
-                    }
                     Text(
-                        text = labelText,
+                        text = label,
                         fontSize = MiuixTheme.textStyles.body2.fontSize,
                         color = colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
