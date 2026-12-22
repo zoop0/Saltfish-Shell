@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
@@ -47,6 +49,8 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +100,7 @@ import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.util.drawPainterCover
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import java.io.File
+import kotlinx.coroutines.delay
 
 private val HeroShape = RoundedCornerShape(28.dp)
 private val TileShape = RoundedCornerShape(22.dp)
@@ -300,39 +305,50 @@ private fun ShellActiveStatusCard(
     state: HomeUiState,
     onClick: () -> Unit,
 ) {
-    val container = backgroundAwareColor(MaterialTheme.colorScheme.primaryContainer)
-    val content = MaterialTheme.colorScheme.onPrimaryContainer
+    val colors = MaterialTheme.colorScheme
+    val content = colors.onPrimary
+    val cardImagePainter = state.homeCardImagePath.takeIf { it.isNotEmpty() }?.let { path ->
+        rememberAsyncImagePainter(
+            model = ImageRequest.Builder(LocalContext.current).data(File(path)).crossfade(true).build(),
+            contentScale = ContentScale.Crop,
+        )
+    }
+    val hideDecoration = state.homeCardImagePath.isNotEmpty() && state.hideHomeCardDecoration
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = container,
+        modifier = Modifier.fillMaxWidth().clip(HeroShape).then(
+            if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+        ),
+        color = if (cardImagePainter != null) Color.Transparent else backgroundAwareColor(colors.primary),
         contentColor = content,
         shape = HeroShape,
         onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 188.dp)
-                .padding(22.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StatusTag(
-                label = "SHELL",
-                contentColor = content,
-                backgroundColor = MaterialTheme.colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Shell 已启动",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Black,
-                )
-                Text(
-                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Monospace,
-                )
+        BoxWithConstraints(
+            modifier = if (hideDecoration) Modifier else Modifier.drawBehind {
+                drawStatusRings(content.copy(alpha = 0.18f))
             }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 188.dp).padding(22.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusTag(label = "SHELL", contentColor = colors.primary, backgroundColor = content)
+                    StatusTag(label = "ADB", contentColor = colors.onTertiaryContainer, backgroundColor = colors.tertiaryContainer)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardStatusText)) {
+                        Text("已激活", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                        Text(
+                            text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            color = content.copy(alpha = 0.82f),
+                        )
+                    }
+                }
+            }
+            HomeCardStickerOverlays(stickers = state.homeCardStickers, cardWidth = maxWidth)
         }
     }
 }
@@ -541,10 +557,28 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles = buildList {
-        state.superuserCount?.let { add(Triple(it, R.string.superuser, actions.onSuperuserClick)) }
-        state.moduleCount?.let { add(Triple(it, R.string.module, actions.onModuleClick)) }
-        state.kpmCount?.let { add(Triple(it, R.string.kpm_title, null)) }
+    val runtimeNow by produceState(SystemClock.elapsedRealtime(), state.shellActivatedElapsedRealtime) {
+        while (true) {
+            value = SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    val runtimeMs = (runtimeNow - state.shellActivatedElapsedRealtime).coerceAtLeast(0L)
+    val runtimeText = if (state.shellActivatedElapsedRealtime > 0L) {
+        val totalSeconds = runtimeMs / 1000L
+        "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60, totalSeconds % 60)
+    } else "—"
+    val tiles: List<Triple<String, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(
+            Triple("1", "已授权应用", null),
+            Triple(runtimeText, "运行时长", null),
+        )
+    } else {
+        buildList {
+            state.superuserCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it.toString(), stringResource(R.string.kpm_title), null)) }
+        }
     }
     if (tiles.isEmpty()) return
 
@@ -552,15 +586,10 @@ private fun StatsRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        tiles.forEach { (count, label, onClick) ->
-            val labelText = when (label) {
-                R.string.superuser -> customText(CustomTextKey.HOME_STATS_SUPERUSER)
-                R.string.module -> customText(CustomTextKey.HOME_STATS_MODULE)
-                else -> stringResource(label)
-            }
+        tiles.forEach { (value, label, onClick) ->
             StatTile(
-                count = count,
-                label = labelText,
+                count = value,
+                label = label,
                 onClick = onClick,
                 modifier = Modifier.weight(1f),
             )
@@ -570,7 +599,7 @@ private fun StatsRow(
 
 @Composable
 private fun StatTile(
-    count: Int,
+    count: String,
     label: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -583,7 +612,7 @@ private fun StatTile(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = count.toString(),
+                text = count,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -648,7 +677,7 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val learnMoreUrl = "https://github.com/zoop0/Saltfish-Shell"
 
     SegmentedColumn(modifier = modifier.fillMaxWidth()) {
         item {
@@ -665,10 +694,10 @@ private fun SupportLinks(
         item {
             SegmentedListItem(
                 onClick = { onOpenUrl(learnMoreUrl) },
-                headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
+                headlineContent = { Text("了解 Saltfish Shell") },
                 supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
                 leadingContent = {
-                    IconTile(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
+                    IconTile(Icons.AutoMirrored.Filled.MenuBook, "了解 Saltfish Shell")
                 },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
