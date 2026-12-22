@@ -20,6 +20,7 @@ object AdbSessionManager {
     private val stateLock = Any()
     private val commandLock = Any()
     private var client: AdbClient? = null
+    private val interactiveSessions = mutableSetOf<AdbInteractiveShellSession>()
 
     fun install(newClient: AdbClient) {
         synchronized(commandLock) {
@@ -31,6 +32,33 @@ object AdbSessionManager {
     }
 
     fun isConnected(): Boolean = synchronized(stateLock) { client != null }
+
+    fun openInteractiveShellV2(): AdbInteractiveShellSession = synchronized(commandLock) {
+        val active = synchronized(stateLock) {
+            checkNotNull(client) { "ADB shell is not connected" }
+        }
+        val dedicatedClient = active.newConnection()
+        try {
+            dedicatedClient.connect()
+            val session = dedicatedClient.openInteractiveShellV2()
+            synchronized(stateLock) {
+                if (client !== active) {
+                    session.close()
+                    error("ADB shell disconnected while opening the interactive terminal")
+                }
+                interactiveSessions.add(session)
+            }
+            session
+        } catch (error: Throwable) {
+            dedicatedClient.close()
+            throw error
+        }
+    }
+
+    fun releaseInteractiveShellV2(session: AdbInteractiveShellSession) {
+        synchronized(stateLock) { interactiveSessions.remove(session) }
+        session.close()
+    }
 
     fun execute(command: String): String = synchronized(commandLock) {
         val active = synchronized(stateLock) {
@@ -138,10 +166,12 @@ object AdbSessionManager {
     }
 
     private fun invalidateTransport(active: AdbClient, error: Throwable) {
-        synchronized(stateLock) {
+        val sessions = synchronized(stateLock) {
             if (client === active) client = null
+            interactiveSessions.toList().also { interactiveSessions.clear() }
         }
         active.close()
+        sessions.forEach { runCatching { it.close() } }
         ShellMonitorEventBus.publish(
             "连接异常",
             error.message?.takeIf { it.isNotBlank() } ?: "ADB 连接断开",
@@ -154,10 +184,14 @@ object AdbSessionManager {
      * running shell command is blocked waiting for its next output packet.
      */
     fun close() {
-        val active = synchronized(stateLock) {
-            client.also { client = null }
+        val closing = synchronized(stateLock) {
+            val active = client.also { client = null }
+            val sessions = interactiveSessions.toList()
+            interactiveSessions.clear()
+            active to sessions
         }
-        active?.close()
+        closing.first?.close()
+        closing.second.forEach { runCatching { it.close() } }
     }
 
     private class Utf8StreamDecoder(private val onText: (String) -> Unit) {
