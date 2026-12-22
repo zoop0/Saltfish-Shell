@@ -145,6 +145,7 @@ class AdbPairingService : Service() {
             }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
+                ShellMonitorEventBus.publish("连接", "ADB Shell 已断开")
                 ShellRuntimeTracker.stop(this)
                 AdbSessionManager.close()
                 mdns?.stop()
@@ -161,6 +162,7 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                ShellMonitorEventBus.publish("连接", "开始无线调试配对")
                 try {
                     verifyingConnection = false
                     ShellRuntimeTracker.stop(this)
@@ -310,6 +312,7 @@ class AdbPairingService : Service() {
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
             ShellRuntimeTracker.start(this)
+            ShellMonitorEventBus.publish("连接", "ADB Shell 已连接，身份验证通过（UID 2000）")
             getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
@@ -319,7 +322,10 @@ class AdbPairingService : Service() {
                 .apply()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
-            result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
+            result.exceptionOrNull()?.let {
+                Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it)
+                ShellMonitorEventBus.publish("连接失败", it.message ?: "ADB Shell 身份验证失败", isError = true)
+            }
             finishWithMessage(
                 if (uid != null) getString(R.string.pairing_unexpected_uid, uid)
                 else getString(R.string.pairing_connect_failed),
