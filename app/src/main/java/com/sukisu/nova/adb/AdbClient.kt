@@ -105,10 +105,13 @@ class AdbClient(
         Log.i(TAG, "ADB TLS connection established to $host:$port")
     }
 
+    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) =
+        shellCommand(command, readTimeoutMs = 0, listener = listener)
+
     fun shellCommand(
         command: String,
+        readTimeoutMs: Int,
         listener: ((ByteArray) -> Unit)? = null,
-        readTimeoutMs: Int = 0,
     ) {
         require(command.isNotBlank()) { "Command must not be blank" }
         runCatching { socket?.soTimeout = readTimeoutMs }
