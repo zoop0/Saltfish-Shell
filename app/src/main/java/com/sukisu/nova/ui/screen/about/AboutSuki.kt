@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
 import android.util.LruCache
+import android.util.Base64
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,8 @@ private var contributorsCache: List<Contributor>? = null
 data class Contributor(
     val login: String,
     val profileUrl: String,
+    val avatarAsset: String? = null,
+    val displayName: String? = null,
 )
 
 private fun loadContributors(context: Context): List<Contributor> = runCatching {
@@ -39,10 +42,15 @@ private fun loadContributors(context: Context): List<Contributor> = runCatching 
     .getOrDefault(emptyList())
     .also { contributorsCache = it }
 
-private fun loadAvatar(context: Context, login: String): ImageBitmap? = runCatching {
-    context.assets.open("$AVATAR_DIR/$login.jpg").use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-}.onFailure { Log.w(TAG, "load avatar failed: $login", it) }
-    .getOrNull()?.also { avatarCache.put(login, it) }
+private fun loadAvatar(context: Context, contributor: Contributor): ImageBitmap? = runCatching {
+    val bitmap = contributor.avatarAsset?.let { asset ->
+        val encoded = context.assets.open(asset).bufferedReader().use { it.readText() }
+        val bytes = Base64.decode(encoded, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    } ?: context.assets.open("$AVATAR_DIR/\${contributor.login}.jpg").use { BitmapFactory.decodeStream(it) }
+    bitmap?.asImageBitmap()
+}.onFailure { Log.w(TAG, "load avatar failed: \${contributor.login}", it) }
+    .getOrNull()?.also { avatarCache.put(contributor.login, it) }
 
 
 @Composable
@@ -55,10 +63,10 @@ fun rememberContributors(): List<Contributor> {
 }
 
 @Composable
-fun rememberContributorAvatar(login: String): ImageBitmap? {
+fun rememberContributorAvatar(contributor: Contributor): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState(avatarCache.get(login), login) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadAvatar(context, login) }
+    val bitmap by produceState(avatarCache.get(contributor.login), contributor.login) {
+        if (value == null) value = withContext(Dispatchers.IO) { loadAvatar(context, contributor) }
     }
     return bitmap
 }
