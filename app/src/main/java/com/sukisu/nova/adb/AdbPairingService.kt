@@ -298,7 +298,7 @@ class AdbPairingService : Service() {
                 val uid = output.toString().trim().toIntOrNull()
                     ?: error("ADB Shell did not return a valid UID")
                 check(uid == 2000) { getString(R.string.pairing_unexpected_uid, uid) }
-                AdbSessionManager.install(client)
+                AdbSessionManager.install(client, this)
                 uid
             } catch (error: Throwable) {
                 client.close()
