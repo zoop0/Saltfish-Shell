@@ -107,6 +107,7 @@ import com.sukisu.nova.ui.screen.settings.ChargingLimitScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
+import com.sukisu.nova.ui.screen.scripts.ShellMonitorScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
@@ -390,6 +391,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.ShellMonitor>(swipeDismiss = swipeDismiss) { ShellMonitorScreen(onBack = { navigator.pop() }) }
                             entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, runStartupCheck = true) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
