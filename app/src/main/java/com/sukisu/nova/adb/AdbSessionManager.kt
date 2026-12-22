@@ -115,18 +115,38 @@ object AdbSessionManager {
             )
         } catch (_: AdbShellV2UnsupportedException) {
             ShellMonitorEventBus.publish("协议", "设备不支持 shell v2，已降级到兼容模式", isError = true)
-            active.shellCommand(wrappedCommand, stdoutDecoder::append)
-            stdoutDecoder.finish()
+            try {
+                active.shellCommand(wrappedCommand, stdoutDecoder::append)
+                stdoutDecoder.finish()
+            } catch (error: Throwable) {
+                invalidateTransport(active, error)
+                throw error
+            }
             return@synchronized AdbShellExecutionResult(
                 stdout = stdout.toString(),
                 stderr = "",
                 exitCode = null,
             )
+        } catch (error: Throwable) {
+            invalidateTransport(active, error)
+            throw error
         }
         stdoutDecoder.finish()
         stderrDecoder.finish()
         ShellMonitorEventBus.publish("完成", "命令执行结束，退出码：$exitCode", isError = exitCode != 0)
         AdbShellExecutionResult(stdout.toString(), stderr.toString(), exitCode)
+    }
+
+    private fun invalidateTransport(active: AdbClient, error: Throwable) {
+        synchronized(stateLock) {
+            if (client === active) client = null
+        }
+        active.close()
+        ShellMonitorEventBus.publish(
+            "连接异常",
+            error.message?.takeIf { it.isNotBlank() } ?: "ADB 连接断开",
+            isError = true,
+        )
     }
 
     /**
