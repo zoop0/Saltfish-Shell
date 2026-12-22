@@ -92,8 +92,8 @@ fun AboutScreenMaterial(
             Contributor(
                 login = "sukisu_ultra",
                 profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
-                avatarAsset = "about/projects/sukisu_ultra.b64",
                 displayName = "SukiSU Ultra · 杂鱼面具",
+                avatarResource = R.drawable.ic_project_sukisu,
             ),
         )
     }
