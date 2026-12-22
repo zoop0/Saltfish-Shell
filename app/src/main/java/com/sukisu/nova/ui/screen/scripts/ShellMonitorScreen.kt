@@ -33,6 +33,7 @@ import com.sukisu.nova.adb.ShellMonitorEvent
 import com.sukisu.nova.adb.ShellMonitorEventBus
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,6 +45,14 @@ fun ShellMonitorScreen(onBack: () -> Unit) {
     val events = remember { mutableStateListOf<ShellMonitorEvent>() }
     val listState = rememberLazyListState()
     var paused by remember { mutableStateOf(false) }
+    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            shellConnected = AdbSessionManager.isConnected()
+            delay(1_000)
+        }
+    }
 
     LaunchedEffect(Unit) {
         ShellMonitorEventBus.events.collect { event ->
@@ -72,8 +81,8 @@ fun ShellMonitorScreen(onBack: () -> Unit) {
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        if (AdbSessionManager.isConnected()) "ADB Shell · UID 2000 · 已连接" else "ADB Shell · 未连接",
-                        color = if (AdbSessionManager.isConnected()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        if (shellConnected) "ADB Shell · UID 2000 · 已连接" else "ADB Shell · 未连接",
+                        color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text("这里只接收连接状态、指令执行和 Shell 输出日志，不提供命令输入。", style = MaterialTheme.typography.bodySmall,
