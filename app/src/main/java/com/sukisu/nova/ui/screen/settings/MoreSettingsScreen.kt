@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +62,7 @@ fun MoreSettingsScreen(
     onBack: () -> Unit,
     onOpenRepository: () -> Unit,
     onJoinGroup: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -148,6 +150,12 @@ fun MoreSettingsScreen(
                 }
             }
 
+            MoreSettingsAction(
+                title = "关于",
+                summary = "查看版本信息与更新设置",
+                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                onClick = onOpenAbout,
+            )
             MoreSettingsAction(
                 title = "测试版抢先体验",
                 summary = if (betaChannel) "已加入测试版更新通道，可能收到尚未正式发布的版本。点击退出测试版。" else "当前使用正式版更新。点击加入测试版后才会收到测试版本。",
