@@ -111,7 +111,7 @@ fun AppUpdateGate(enabled: Boolean) {
             }
             if (manualCheck) {
                 AppUpdateRequest.reportResult(
-                    if (candidate == null) "当前已是最新版本"
+                    if (candidate == null) "当前暂无可用更新"
                     else "发现新版本 ${candidate.versionName}，请查看更新提示",
                 )
             }
