@@ -105,35 +105,42 @@ class AdbClient(
         Log.i(TAG, "ADB TLS connection established to $host:$port")
     }
 
-    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) {
+    fun shellCommand(
+        command: String,
+        listener: ((ByteArray) -> Unit)? = null,
+        readTimeoutMs: Int = 0,
+    ) {
         require(command.isNotBlank()) { "Command must not be blank" }
-        // Shell commands may legitimately run longer than the connection
-        // handshake timeout. The session manager can close this socket to cancel.
-        runCatching { socket?.soTimeout = 0 }
-        runCatching { tlsSocket?.soTimeout = 0 }
-        val localId = 1
-        write(A_OPEN, localId, 0, "shell:$command")
-        var message = read()
-        when (message.command) {
-            A_OKAY -> {
-                val remoteId = message.arg0
-                while (true) {
-                    message = read()
-                    when (message.command) {
-                        A_WRTE -> {
-                            if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
-                            write(A_OKAY, localId, remoteId)
+        runCatching { socket?.soTimeout = readTimeoutMs }
+        runCatching { tlsSocket?.soTimeout = readTimeoutMs }
+        try {
+            val localId = 1
+            write(A_OPEN, localId, 0, "shell:$command")
+            var message = read()
+            when (message.command) {
+                A_OKAY -> {
+                    val remoteId = message.arg0
+                    while (true) {
+                        message = read()
+                        when (message.command) {
+                            A_WRTE -> {
+                                if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
+                                write(A_OKAY, localId, remoteId)
+                            }
+                            A_CLSE -> {
+                                write(A_CLSE, localId, remoteId)
+                                break
+                            }
+                            else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
                         }
-                        A_CLSE -> {
-                            write(A_CLSE, localId, remoteId)
-                            break
-                        }
-                        else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
                     }
                 }
+                A_CLSE -> write(A_CLSE, localId, message.arg0)
+                else -> error("ADB shell channel was not opened")
             }
-            A_CLSE -> write(A_CLSE, localId, message.arg0)
-            else -> error("ADB shell channel was not opened")
+        } finally {
+            runCatching { socket?.soTimeout = 0 }
+            runCatching { tlsSocket?.soTimeout = 0 }
         }
     }
 
