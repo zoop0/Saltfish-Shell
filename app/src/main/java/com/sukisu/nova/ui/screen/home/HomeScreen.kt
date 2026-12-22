@@ -375,7 +375,7 @@ fun ShellPermissionsPager(
     var grantedPackages by remember { mutableStateOf(preferences.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()) }
 
     suspend fun loadApps() {
-        apps = withContext(Dispatchers.IO) {
+        val loadedApps = withContext(Dispatchers.IO) {
             runCatching {
                 packageManager.getInstalledApplications(PackageManager.GET_META_DATA).map { app ->
                     ShellPermissionApp(
@@ -388,6 +388,14 @@ fun ShellPermissionsPager(
                 }
             }.getOrDefault(emptyList())
         }
+        apps = loadedApps
+        val installedPackages = loadedApps.mapTo(mutableSetOf()) { it.packageName }
+        val savedPackages = preferences.getStringSet("allowed_packages", emptySet()).orEmpty()
+        val validPackages = savedPackages.intersect(installedPackages)
+        if (validPackages != savedPackages) {
+            preferences.edit().putStringSet("allowed_packages", validPackages).apply()
+        }
+        grantedPackages = validPackages
     }
 
     LaunchedEffect(isCurrentPage) {
