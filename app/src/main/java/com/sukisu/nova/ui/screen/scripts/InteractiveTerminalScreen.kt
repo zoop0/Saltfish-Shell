@@ -118,7 +118,7 @@ fun InteractiveTerminalScreen(onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(session, updates) {
+    DisposableEffect(Unit) {
         onDispose {
             session?.let { AdbSessionManager.releaseInteractiveShellV2(it) }
             updates.close()
