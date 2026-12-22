@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,6 +64,8 @@ fun MoreSettingsScreen(
 ) {
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    val updatePrefs = remember { context.getSharedPreferences("saltfish_update_channel", Context.MODE_PRIVATE) }
+    var betaChannelEnabled by remember { mutableStateOf(updatePrefs.getBoolean("beta_enabled", false)) }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
     var captchaDialogVisible by remember { mutableStateOf(false) }
@@ -140,6 +143,35 @@ fun MoreSettingsScreen(
                         stringResource(R.string.settings_language_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("测试版抢先体验", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (betaChannelEnabled) "已加入测试通道，将检查测试版更新；关闭后恢复正式版通道。"
+                            else "加入后可提前接收测试版更新，测试版与正式版公告和版本清单分离。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = betaChannelEnabled,
+                        onCheckedChange = { enabled ->
+                            betaChannelEnabled = enabled
+                            updatePrefs.edit().putBoolean("beta_enabled", enabled).apply()
+                        },
                     )
                 }
             }
