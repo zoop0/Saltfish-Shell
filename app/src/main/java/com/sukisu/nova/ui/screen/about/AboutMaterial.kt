@@ -183,7 +183,7 @@ fun AboutScreenMaterial(
                     )
                 }
             }
-            if (contributors.isNotEmpty()) {
+            if (wallEntries.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
