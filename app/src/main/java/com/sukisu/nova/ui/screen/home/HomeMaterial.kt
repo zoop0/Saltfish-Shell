@@ -654,7 +654,7 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val learnMoreUrl = "https://github.com/zoop0/Saltfish-Shell"
 
     SegmentedColumn(modifier = modifier.fillMaxWidth()) {
         item {
@@ -671,7 +671,7 @@ private fun SupportLinks(
         item {
             SegmentedListItem(
                 onClick = { onOpenUrl(learnMoreUrl) },
-                headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
+                headlineContent = { Text("了解 Saltfish Shell") },
                 supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
                 leadingContent = {
                     IconTile(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
