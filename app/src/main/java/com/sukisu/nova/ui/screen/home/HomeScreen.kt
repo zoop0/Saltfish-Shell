@@ -428,7 +428,10 @@ fun ShellPermissionsPager(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = { navigator.push(Route.ShellMonitor) }) {
+            IconButton(
+                onClick = { navigator.push(Route.ShellMonitor) },
+                enabled = shellConnected,
+            ) {
                 Icon(Icons.AutoMirrored.Outlined.Article, contentDescription = "Shell监听日志")
             }
             Text("Shell权限", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
