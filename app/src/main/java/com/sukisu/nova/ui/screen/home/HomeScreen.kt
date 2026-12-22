@@ -512,6 +512,20 @@ fun StatusPager(
             }
         }
         Card(
+            onClick = { navigator.push(Route.ShellMonitor) },
+            enabled = shellConnected,
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("实时监控终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (shellConnected) "只读实时日志 · 权限变化与脚本输出" else "需要先完成 Shell 激活",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("仅接收日志，不提供命令输入。", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(
             onClick = { navigator.push(Route.InteractiveTerminal) },
             enabled = shellConnected,
             shape = RoundedCornerShape(22.dp),
