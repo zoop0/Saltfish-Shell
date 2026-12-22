@@ -308,6 +308,12 @@ class AdbClient(
         runCatching { socket?.close() }
     }
 
+
+    companion object {
+        private const val TAG = "SaltfishAdbClient"
+    }
+}
+
 class AdbInteractiveShellSession internal constructor(
     private val sendBytes: (ByteArray) -> Unit,
     private val readOutput: (((Boolean, ByteArray) -> Unit)) -> Int,
@@ -328,9 +334,4 @@ class AdbInteractiveShellSession internal constructor(
         }
 
     override fun close() = closeSession()
-}
-
-    companion object {
-        private const val TAG = "SaltfishAdbClient"
-    }
 }
