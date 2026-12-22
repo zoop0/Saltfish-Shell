@@ -25,9 +25,13 @@ object AdbSessionManager {
     fun install(newClient: AdbClient) {
         synchronized(commandLock) {
             val previous = synchronized(stateLock) {
-                client.also { client = newClient }
+                val oldClient = client.also { client = newClient }
+                val oldSessions = interactiveSessions.toList()
+                interactiveSessions.clear()
+                oldClient to oldSessions
             }
-            previous?.close()
+            previous.first?.close()
+            previous.second.forEach { runCatching { it.close() } }
         }
     }
 
