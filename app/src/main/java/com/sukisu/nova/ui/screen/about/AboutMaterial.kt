@@ -64,11 +64,37 @@ fun AboutScreenMaterial(
     val contributors = rememberContributors()
     val wallEntries = remember(contributors) {
         contributors + listOf(
-            Contributor("author_xiaohan", "", "about/projects/author_xiaohan.b64", "小涵（Side 小涵）· 作者"),
-            Contributor("shizuku", "https://github.com/RikkaApps/Shizuku", "about/projects/shizuku.b64", "Shizuku · Rikka / Xingchen"),
-            Contributor("shizuku_plus", "https://github.com/thejaustin/ShizukuPlus", "about/projects/shizuku_plus.b64", "Shizuku+ · thejaustin", badgeText = "+"),
-            Contributor("ashell_you", "https://github.com/DP-Hridayan/aShellYou", "about/projects/ashell_you.b64", "aShell You · DP-Hridayan"),
-            Contributor("sukisu_ultra", "https://github.com/SukiSU-Nova/SukiSU-Nova", displayName = "SukiSU Ultra · 杂鱼面具", avatarResource = R.drawable.ic_project_sukisu),
+            Contributor(
+                login = "author_xiaohan",
+                profileUrl = "",
+                avatarAsset = "about/projects/author_xiaohan.b64",
+                displayName = "小涵（Side 小涵）· 作者",
+            ),
+            Contributor(
+                login = "shizuku",
+                profileUrl = "https://github.com/RikkaApps/Shizuku",
+                avatarAsset = "about/projects/shizuku.b64",
+                displayName = "Shizuku · Rikka / Xingchen",
+            ),
+            Contributor(
+                login = "shizuku_plus",
+                profileUrl = "https://github.com/thejaustin/ShizukuPlus",
+                avatarAsset = "about/projects/shizuku_plus.b64",
+                displayName = "Shizuku+ · thejaustin",
+                badgeText = "+",
+            ),
+            Contributor(
+                login = "ashell_you",
+                profileUrl = "https://github.com/DP-Hridayan/aShellYou",
+                avatarAsset = "about/projects/ashell_you.b64",
+                displayName = "aShell You · DP-Hridayan",
+            ),
+            Contributor(
+                login = "sukisu_ultra",
+                profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
+                avatarAsset = "about/projects/sukisu_ultra.b64",
+                displayName = "SukiSU Ultra · 杂鱼面具",
+            ),
         )
     }
     val isKsuValid = remember { Natives.isManager }
