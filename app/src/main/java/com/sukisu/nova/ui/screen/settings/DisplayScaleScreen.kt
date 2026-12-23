@@ -33,7 +33,7 @@ import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.ShellCommandExecutor
 import kotlinx.coroutines.launch
 
-private data class DisplayState(
+internal data class DisplayState(
     val physicalWidth: Int,
     val physicalHeight: Int,
     val physicalDensity: Int,
@@ -156,7 +156,7 @@ fun DisplayScaleScreen(onBack: () -> Unit) {
     }
 }
 
-private object DisplayScaleManager {
+internal object DisplayScaleManager {
     private val REFUSED = listOf("Error", "Exception", "Permission Denial", "Unknown command")
 
     suspend fun read(): DisplayState {
