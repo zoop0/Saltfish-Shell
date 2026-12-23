@@ -101,24 +101,12 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Terminal) })
-                SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
+                SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
-                SettingsAction(stringResource(R.string.bypass_charging_title), stringResource(R.string.bypass_charging_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.BypassCharging) })
-                SettingsAction(stringResource(R.string.charging_limit_title), stringResource(R.string.charging_limit_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.ChargingLimit) })
-                SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
-                    onClick = { navigator.push(Route.LiveFps) })
-                SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.BatteryMagic) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
-                SettingsAction("动画加速", "关闭/调快系统动画，提升流畅度", Icons.Rounded.Speed,
-                    onClick = { navigator.push(Route.AnimationSpeed) })
-                SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
-                    onClick = { navigator.push(Route.MemoryCleanup) })
-                SettingsAction("显示缩放", "降低逻辑分辨率与 DPI，减轻 GPU 负担", Icons.Rounded.DisplaySettings,
-                    onClick = { navigator.push(Route.DisplayScale) })
+                SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
+                    onClick = { navigator.push(Route.LiveFps) })
             }
 
             SettingsSection("Root 功能") {
