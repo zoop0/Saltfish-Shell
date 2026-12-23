@@ -11,7 +11,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.Observer
@@ -129,9 +128,7 @@ class AdbPairingService : Service() {
                 connectMdns?.stop()
                 mdns = null
                 connectMdns = null
-                getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-                    .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                    .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+                deactivateShellSession()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString("state", "idle").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -149,9 +146,7 @@ class AdbPairingService : Service() {
                         AdbSessionManager.close()
                         mdns?.stop(); mdns = null
                         connectMdns?.stop(); connectMdns = null
-                        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-                            .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+                        deactivateShellSession()
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString("state", "connecting").putString("result", "")
                             .putBoolean("auto_capture_submitted", false)
@@ -247,9 +242,7 @@ class AdbPairingService : Service() {
         AdbSessionManager.close()
         mdns?.stop(); mdns = null
         connectMdns?.stop(); connectMdns = null
-        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-            .putBoolean("activated", false).remove("backend").remove("shell_uid")
-            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+        deactivateShellSession()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", "searching").putString("result", "")
             .putBoolean("auto_capture_submitted", false)
@@ -312,13 +305,15 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
-            getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+            val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+            val bootCount = currentBootCount()
+            activationPrefs.edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", uid)
-                .putInt("activation_boot_count", runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
-                .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                 .apply()
+            // Reconnecting continues the counter instead of restarting it.
+            ShellUptime.start(activationPrefs, bootCount)
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
             result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
@@ -327,6 +322,24 @@ class AdbPairingService : Service() {
                 else getString(R.string.pairing_connect_failed),
             )
         }
+    }
+
+    private fun currentBootCount(): Int = runCatching {
+        Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }.getOrDefault(-1)
+
+    /**
+     * Drops the "activated" marker and folds the finished run into the uptime
+     * total, so the counter pauses instead of restarting from zero.
+     */
+    private fun deactivateShellSession() {
+        val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+        ShellUptime.stop(activationPrefs)
+        activationPrefs.edit()
+            .putBoolean("activated", false)
+            .remove("backend")
+            .remove("shell_uid")
+            .apply()
     }
 
     private fun startAsForeground(notification: Notification) {
@@ -430,14 +443,15 @@ class AdbPairingService : Service() {
         mdns = null
         connectMdns = null
         AdbSessionManager.close()
-        val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+        // Folding the run into the total here keeps the counter correct when the
+        // service is destroyed by the system instead of the disconnect action.
+        val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
         if (activationPrefs.getString("backend", null) == "adb_shell") {
+            ShellUptime.stop(activationPrefs)
             activationPrefs.edit()
                 .putBoolean("activated", false)
                 .remove("backend")
                 .remove("shell_uid")
-                .remove("activation_boot_count")
-                .remove("activated_elapsed_realtime")
                 .apply()
         }
         serviceScope.cancel()
