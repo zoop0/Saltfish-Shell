@@ -253,7 +253,7 @@ fun HomePager(
                     }
                 }
                 Text(
-                    if (activationValid) "运行中" else "未启动",
+                    stringResource(if (activationValid) R.string.home_shell_activated else R.string.home_shell_not_activated),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (activationValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -279,7 +279,7 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("授权应用", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.home_authorized_apps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         authorizedAppCount,
                         style = MaterialTheme.typography.headlineSmall,
