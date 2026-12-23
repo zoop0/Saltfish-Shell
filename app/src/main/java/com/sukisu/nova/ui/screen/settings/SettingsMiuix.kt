@@ -317,6 +317,12 @@ fun SettingPagerMiuix(
                             onClick = { navigator.push(Route.PerformanceBoost) },
                         )
                         ArrowPreference(
+                            title = "内存清理",
+                            summary = "清理后台进程与缓存，实时对比可用内存",
+                            startAction = { Icon(Icons.Rounded.Memory, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.MemoryCleanup) },
+                        )
+                        ArrowPreference(
                             title = stringResource(R.string.game_performance_title),
                             summary = stringResource(R.string.game_performance_desc),
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
