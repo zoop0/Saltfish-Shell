@@ -239,7 +239,6 @@ fun HomePager(
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
                         if (activationValid) {
                             Text(
                                 when (activationBackend) {
@@ -279,7 +278,7 @@ fun HomePager(
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(132.dp),
                 shape = RoundedCornerShape(20.dp),
                 onClick = { scope.launch { mainPagerState.animateToPage(1) } },
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -303,7 +302,7 @@ fun HomePager(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(stringResource(R.string.home_runtime), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(runtimeText, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(runtimeText, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 2)
                 }
             }
         }
