@@ -215,7 +215,7 @@ fun AboutScreenMaterial(
                         }
                         TonalCard(shape = MaterialTheme.shapes.extraLarge) {
                             ContributorNameWordmark(
-                                names = contributors.map { it.login },
+                                names = contributors.filterNot { it.isProject }.map { it.login },
                                 modifier = Modifier.padding(18.dp),
                             )
                         }
