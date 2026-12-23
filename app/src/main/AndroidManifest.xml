@@ -304,15 +304,6 @@
         </service>
 
         <receiver
-            android:name=".adb.DynamicIslandBootReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".adb.ShellBootReceiver"
             android:enabled="true"
             android:exported="false">
@@ -320,16 +311,6 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
-
-        <service
-            android:name=".adb.DynamicIslandOverlayService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            tools:targetApi="UPSIDE_DOWN_CAKE">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled persistent Dynamic Island overlay and pairing status display" />
-        </service>
 
         <service
             android:name=".ui.util.DownloadService"
