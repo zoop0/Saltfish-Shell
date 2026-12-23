@@ -1,5 +1,6 @@
 package com.sukisu.nova.ui.screen.settings
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
@@ -22,6 +25,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +35,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.Navigator
@@ -49,6 +55,10 @@ fun SettingPager(
     isCurrentPage: Boolean = true,
 ) {
     val settings = viewModel<SettingsViewModel>()
+    val settingsUiState by settings.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val autostartPrefs = remember { context.getSharedPreferences("saltfish_shell_boot_autostart", Context.MODE_PRIVATE) }
+    var shellBootAutostart by remember { mutableStateOf(autostartPrefs.getBoolean("enabled", false)) }
     var showUiStyleDialog by remember { mutableStateOf(false) }
     if (showUiStyleDialog) {
         AlertDialog(
@@ -91,20 +101,39 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Terminal) })
-                SettingsAction(stringResource(R.string.settings_performance), stringResource(R.string.settings_performance_desc), Icons.Rounded.Speed,
+                SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
-                SettingsAction(stringResource(R.string.bypass_charging_title), stringResource(R.string.bypass_charging_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.BypassCharging) })
-                SettingsAction(stringResource(R.string.charging_limit_title), stringResource(R.string.charging_limit_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.ChargingLimit) })
-                SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
-                    onClick = { navigator.push(Route.LiveFps) })
-                SettingsAction(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_desc), Icons.Rounded.BatteryChargingFull,
-                    onClick = { navigator.push(Route.BatteryMagic) })
+                SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
+                    onClick = { navigator.push(Route.MemoryCleanup) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
-                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.DynamicIslandSettings) })
+                SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
+                    onClick = { navigator.push(Route.LiveFps) })
+            }
+
+            SettingsSection("Root 功能") {
+                SettingsSwitch(
+                    title = "降权（SU 仅走 ADB/Shell）",
+                    description = when (settingsUiState.shellSuAdbOnlyStatus) {
+                        "unsupported" -> "当前内核不支持该功能"
+                        "managed" -> "由模块/策略管控，不可手动修改"
+                        "forced" -> "已被内核强制设置"
+                        else -> "让 SU 请求只通过 Shell（UID 2000）执行，不直接提权"
+                    },
+                    checked = settingsUiState.isShellSuAdbOnlyEnabled,
+                    enabled = settingsUiState.shellSuAdbOnlyStatus == "supported",
+                    onCheckedChange = settings::setShellSuAdbOnlyEnabled,
+                )
+                SettingsSwitch(
+                    title = "开机自启",
+                    description = "开机后自动恢复 Shell 激活（需已配对；无 root 时无线调试重启后关闭，可能需手动打开）",
+                    checked = shellBootAutostart,
+                    enabled = true,
+                    onCheckedChange = {
+                        shellBootAutostart = it
+                        autostartPrefs.edit().putBoolean("enabled", it).apply()
+                    },
+                )
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {
@@ -166,5 +195,28 @@ private fun SettingsAction(
         } else {
             Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+private fun SettingsSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(vertical = 10.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
