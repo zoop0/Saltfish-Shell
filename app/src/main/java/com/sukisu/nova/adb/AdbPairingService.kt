@@ -18,6 +18,9 @@ import androidx.lifecycle.Observer
 import com.sukisu.nova.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -25,6 +28,7 @@ import kotlinx.coroutines.launch
 class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
+        const val ACTION_RECONNECT = "com.sukisu.nova.adb.RECONNECT"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
@@ -41,6 +45,7 @@ class AdbPairingService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var heartbeatJob: Job? = null
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
     private var verifyingConnection = false
@@ -59,6 +64,23 @@ class AdbPairingService : Service() {
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, searchingNotification())
             }
         }
+    }
+
+    private fun startConnectionHeartbeat() {
+        if (heartbeatJob?.isActive == true) return
+        heartbeatJob = serviceScope.launch {
+            while (isActive) {
+                delay(5_000)
+                if (AdbSessionManager.isConnected()) {
+                    AdbSessionManager.ping()
+                }
+            }
+        }
+    }
+
+    private fun stopConnectionHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
     }
 
     private val connectObserver = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
@@ -113,15 +135,42 @@ class AdbPairingService : Service() {
                             finishWithMessage(getString(R.string.pairing_discovery_failed))
                         }
                     }
-                    "working", "connecting" -> {
-                        // The in-flight TLS coroutine cannot be reconstructed after process death.
-                        finishWithMessage(getString(R.string.pairing_connect_failed))
+                    "working", "connecting", "connected" -> {
+                        // A process restart means the old socket is gone. Discard any
+                        // uncheckpointed runtime before reconnecting the saved ADB identity.
+                        ShellRuntimeTracker.stop(this)
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
                     }
                     else -> return START_NOT_STICKY
                 }
             }
-            ACTION_DISCONNECT -> {
+            ACTION_RECONNECT -> {
+                // Reuse the saved wireless-debugging pairing identity; no pairing code is needed again.
+                if (AdbSessionManager.isConnected()) return START_STICKY
+                val savedState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                val hasSavedAdbIdentity = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+                    .getString("backend", null) == "adb_shell" ||
+                    getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("paired", false)
+                if (savedState !in setOf("connected", "connecting") && !hasSavedAdbIdentity) return START_NOT_STICKY
                 verifyingConnection = false
+                ShellRuntimeTracker.stop(this)
+                mdns?.stop()
+                connectMdns?.stop()
+                mdns = null
+                connectMdns = null
+                startAsForeground(workingNotification())
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("state", "connecting").apply()
+                startAdbConnectDiscovery()
+                return START_STICKY
+            }
+            ACTION_DISCONNECT -> {
+                stopConnectionHeartbeat()
+                verifyingConnection = false
+                ShellMonitorEventBus.publish("连接", "ADB Shell 已断开")
+                ShellRuntimeTracker.stop(this)
                 AdbSessionManager.close()
                 mdns?.stop()
                 connectMdns?.stop()
@@ -137,8 +186,11 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
+                stopConnectionHeartbeat()
+                ShellMonitorEventBus.publish("连接", "开始无线调试配对")
                 try {
                     verifyingConnection = false
+                    ShellRuntimeTracker.stop(this)
                     AdbSessionManager.close()
                     mdns?.stop()
                     mdns = null
@@ -152,28 +204,24 @@ class AdbPairingService : Service() {
                         .putBoolean("auto_capture_submitted", false)
                         .remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
-                    // Wake the island for the active pairing session even when the
-                    // user has not enabled permanent display.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
-                        runCatching {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(Intent(this, DynamicIslandOverlayService::class.java))
-                            } else {
-                                startService(Intent(this, DynamicIslandOverlayService::class.java))
-                            }
-                        }.onFailure {
-                            Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
+                    val pairingPrefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    if (pairingPrefs.getBoolean("paired", false)) {
+                        // The ADB key was paired previously. Discover the connect
+                        // endpoint and reconnect directly without asking for a code again.
+                        pairingPrefs.edit().putString("state", "connecting").apply()
+                        startAsForeground(workingNotification())
+                        startAdbConnectDiscovery()
+                    } else {
+                        if (mdns == null) {
+                            mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
                         }
-                    }
-                    if (mdns == null) {
-                        mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
-                    }
-                    serviceScope.launch {
-                        kotlinx.coroutines.delay(120_000)
-                        val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-                        if (state == "searching") {
-                            mdns?.stop()
-                            finishWithMessage(getString(R.string.pairing_search_timeout))
+                        serviceScope.launch {
+                            kotlinx.coroutines.delay(120_000)
+                            val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+                            if (state == "searching") {
+                                mdns?.stop()
+                                finishWithMessage(getString(R.string.pairing_search_timeout))
+                            }
                         }
                     }
                 } catch (error: Throwable) {
@@ -215,6 +263,7 @@ class AdbPairingService : Service() {
                             if (it is kotlinx.coroutines.CancellationException) throw it
                         }
                         if (result.isSuccess && result.getOrDefault(false)) {
+                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("paired", true).apply()
                             mdns?.stop()
                             mdns = null
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -242,7 +291,10 @@ class AdbPairingService : Service() {
             else -> return START_NOT_STICKY
         }
         val currentState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-        return if (currentState in setOf("searching", "found", "working", "connecting")) {
+        return if (currentState in setOf("searching", "found", "working", "connecting", "connected")) {
+            // Keep the authenticated Shell foreground service restartable. On process
+            // reclamation the null-intent branch rebuilds the TLS connection from
+            // the persisted ADB key and verifies UID 2000 again.
             START_STICKY
         } else {
             START_NOT_STICKY
@@ -274,7 +326,7 @@ class AdbPairingService : Service() {
                 val uid = output.toString().trim().toIntOrNull()
                     ?: error("ADB Shell did not return a valid UID")
                 check(uid == 2000) { getString(R.string.pairing_unexpected_uid, uid) }
-                AdbSessionManager.install(client)
+                AdbSessionManager.install(client, this)
                 uid
             } catch (error: Throwable) {
                 client.close()
@@ -287,6 +339,9 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
+            ShellRuntimeTracker.start(this)
+            startConnectionHeartbeat()
+            ShellMonitorEventBus.publish("连接", "ADB Shell 已连接，身份验证通过（UID 2000）")
             getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
@@ -296,7 +351,10 @@ class AdbPairingService : Service() {
                 .apply()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
-            result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
+            result.exceptionOrNull()?.let {
+                Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it)
+                ShellMonitorEventBus.publish("连接失败", it.message ?: "ADB Shell 身份验证失败", isError = true)
+            }
             finishWithMessage(
                 if (uid != null) getString(R.string.pairing_unexpected_uid, uid)
                 else getString(R.string.pairing_connect_failed),
@@ -400,10 +458,12 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
+        stopConnectionHeartbeat()
         mdns?.stop()
         connectMdns?.stop()
         mdns = null
         connectMdns = null
+        ShellRuntimeTracker.stop(this)
         AdbSessionManager.close()
         val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
         if (activationPrefs.getString("backend", null) == "adb_shell") {

@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import android.os.Build
 import android.os.SystemClock
+import java.net.SocketTimeoutException
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
@@ -46,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +83,27 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         }
     }
     var historyMenuExpanded by remember { mutableStateOf(false) }
+    val outputErrorColor = MaterialTheme.colorScheme.error
+    val annotatedOutput = remember(output, outputErrorColor) {
+        buildAnnotatedString {
+            var index = 0
+            var stderr = false
+            while (index < output.length) {
+                when (output[index]) {
+                    '\u0001' -> { stderr = true; index++ }
+                    '\u0002' -> { stderr = false; index++ }
+                    else -> {
+                        val nextStart = output.indexOf('\u0001', index).takeIf { it >= 0 } ?: output.length
+                        val nextEnd = output.indexOf('\u0002', index).takeIf { it >= 0 } ?: output.length
+                        val next = minOf(nextStart, nextEnd, output.length)
+                        val segment = output.substring(index, next)
+                        if (stderr) withStyle(SpanStyle(color = outputErrorColor)) { append(segment) } else append(segment)
+                        index = if (next == index) index + 1 else next
+                    }
+                }
+            }
+        }
+    }
 
     fun recordCommandHistory(value: String) {
         val updated = TerminalCommandHistory.add(commandHistory.toList(), value)
@@ -162,7 +187,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     AdbSessionManager.executeStreamingWithExit(input) { isStderr, chunk ->
-                        val rendered = if (isStderr) context.getString(R.string.terminal_stderr_prefix) + chunk else chunk
+                        val rendered = if (isStderr) "\u0001$chunk\u0002" else chunk
                         updates.trySend(rendered)
                     }
                 }
@@ -185,6 +210,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     if (execution.exitCode != null) {
                         append(context.getString(R.string.terminal_exit_code, execution.exitCode))
                     } else {
+                        append("已降级兼容模式，退出码不可靠\n")
                         append(context.getString(R.string.terminal_exit_code_unavailable))
                     }
                 }
@@ -193,7 +219,13 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     append(header)
                     append(liveOutput)
                     if (liveOutput.isNotEmpty()) append("\n")
-                    append(context.getString(R.string.terminal_failed, result.exceptionOrNull()?.message.orEmpty()))
+                    val failure = result.exceptionOrNull()
+                    val failureMessage = if (failure is SocketTimeoutException) {
+                        "命令执行超时（30 秒内没有收到 ADB 数据包）"
+                    } else {
+                        failure?.message.orEmpty()
+                    }
+                    append(context.getString(R.string.terminal_failed, failureMessage))
                 }
             }
             shellConnected = AdbSessionManager.isConnected()
@@ -362,11 +394,19 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
                 ) {
-                    Text(
-                        output.ifBlank { stringResource(R.string.terminal_no_output) },
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                    if (output.isBlank()) {
+                        Text(
+                            stringResource(R.string.terminal_no_output),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    } else {
+                        Text(
+                            annotatedOutput,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(4.dp))

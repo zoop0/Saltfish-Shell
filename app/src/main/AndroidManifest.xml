@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required to enumerate installed applications for the Shell permission manager UI. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Android 17 blocks LAN access for targetSdk 37+ until the user grants
          the Nearby devices runtime permission; the assistant also talks to
          local inference servers, including loopback servers in other apps. -->
@@ -13,9 +15,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- AndroidX needs this permission below API 33; newer versions use the
@@ -292,6 +292,14 @@
             tools:targetApi="UPSIDE_DOWN_CAKE" />
 
         <service
+            android:name=".adb.ShellPermissionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sukisu.nova.SHELL_COMMAND_SERVICE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".adb.PairingCodeAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
@@ -301,24 +309,6 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/pairing_accessibility_service" />
-        </service>
-
-        <receiver
-            android:name=".adb.DynamicIslandBootReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-        <service
-            android:name=".adb.DynamicIslandOverlayService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            tools:targetApi="UPSIDE_DOWN_CAKE">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled persistent Dynamic Island overlay and pairing status display" />
         </service>
 
         <service

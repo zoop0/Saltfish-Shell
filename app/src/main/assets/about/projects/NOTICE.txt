@@ -1,0 +1,28 @@
+Upstream artwork attribution and licenses
+
+Author portrait
+  Artwork: app/src/main/res/drawable-nodpi/author_xiaohan.webp
+  Source: supplied by the Saltfish Shell project author.
+
+Shizuku
+  Artwork: manager/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+  Source: https://github.com/RikkaApps/Shizuku
+  License: Apache-2.0
+
+Shizuku+
+  Artwork: compat/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+  Source: https://github.com/thejaustin/ShizukuPlus
+  License: see the upstream repository license.
+
+aShell You
+  Artwork: vector mark copied from core/resources/src/main/res/drawable/ic_launcher_foreground.xml
+  Source: https://github.com/DP-Hridayan/aShellYou
+  License: GPL-3.0.
+
+SukiSU Ultra
+  Artwork: manager/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp
+  Source: https://github.com/SukiSU-Nova/SukiSU-Nova
+  License: GPL-3.0-or-later.
+
+These artwork files are used only as attribution icons in the About screen.
+Please consult each upstream repository for complete license terms and notices.

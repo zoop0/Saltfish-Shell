@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - "docs/admin/**"
+      - "docs/app-update*.json"
       - ".github/workflows/validate-app-release.yml"
       - ".github/workflows/promote-app-release.yml"
       - ".github/workflows/set-update-channel.yml"
@@ -37,7 +38,10 @@ jobs:
           node --check /tmp/admin-panel.js
 
       - name: Validate update manifest JSON
-        run: python3 -m json.tool docs/app-update.json > /dev/null
+        shell: bash
+        run: |
+          python3 -m json.tool docs/app-update.json > /dev/null
+          python3 -m json.tool docs/app-update-beta.json > /dev/null
 
       - name: Parse release workflow YAML
         shell: bash

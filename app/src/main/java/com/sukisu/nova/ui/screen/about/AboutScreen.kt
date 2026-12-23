@@ -17,6 +17,7 @@ import com.sukisu.nova.R
 import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.LocalNavigator
+import com.sukisu.nova.ui.component.AppUpdateRequest
 import com.sukisu.nova.ui.theme.Shapes
 import com.sukisu.nova.ui.theme.ThemeController
 import com.sukisu.nova.ui.theme.Typography
@@ -40,6 +41,8 @@ fun AboutScreen() {
         title = customText(CustomTextKey.PAGE_ABOUT),
         appName = stringResource(R.string.app_name),
         versionName = BuildConfig.VERSION_NAME,
+        versionCode = BuildConfig.VERSION_CODE,
+        updateCheckStatus = AppUpdateRequest.status,
         icon = BuiltinAppIcons.find(settingsState.appIconId),
         links = emptyList(),
         checkUpdate = settingsState.checkUpdate,
@@ -49,6 +52,7 @@ fun AboutScreen() {
     val actions = AboutScreenActions(
         onBack = dropUnlessResumed { navigator.pop() },
         onOpenLink = uriHandler::openUri,
+        onCheckUpdate = AppUpdateRequest::requestCheck,
         onSetCheckUpdate = viewModel::setCheckUpdate,
         onSetCheckCiUpdate = viewModel::setCheckCiUpdate,
         onSetCheckModuleUpdate = viewModel::setCheckModuleUpdate,

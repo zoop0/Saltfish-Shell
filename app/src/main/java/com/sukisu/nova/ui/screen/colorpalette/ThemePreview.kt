@@ -197,7 +197,7 @@ private data class MiuixPreviewDestination(
 
 private val MiuixPreviewDestinations = listOf(
     MiuixPreviewDestination(R.string.home, Icons.Rounded.Cottage),
-    MiuixPreviewDestination(R.string.superuser, Icons.Rounded.Security),
+    MiuixPreviewDestination(R.string.home_shell_permissions, Icons.Rounded.Security),
     MiuixPreviewDestination(R.string.module, Icons.Rounded.Extension),
     MiuixPreviewDestination(R.string.settings, Icons.Rounded.Settings),
 )
@@ -210,7 +210,7 @@ private data class MaterialPreviewDestination(
 
 private val MaterialPreviewDestinations = listOf(
     MaterialPreviewDestination(R.string.home, Icons.Filled.Home, Icons.Outlined.Home),
-    MaterialPreviewDestination(R.string.superuser, Icons.Filled.Shield, Icons.Outlined.Shield),
+    MaterialPreviewDestination(R.string.home_shell_permissions, Icons.Filled.Shield, Icons.Outlined.Shield),
     MaterialPreviewDestination(R.string.module, Icons.Filled.Extension, Icons.Outlined.Extension),
     MaterialPreviewDestination(R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 )
@@ -715,12 +715,12 @@ private fun MiuixPreviewHeroCard(spec: ThemePreviewSpec) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     StatusTagMiuix(
-                        label = "LKM",
+                        label = "SHELL",
                         backgroundColor = accentColor,
                         contentColor = accentContentColor,
                     )
                     StatusTagMiuix(
-                        label = stringResource(R.string.home_lkm_custom),
+                        label = "ADB",
                         backgroundColor = tagBackground,
                         contentColor = tagContent,
                     )
@@ -728,13 +728,13 @@ private fun MiuixPreviewHeroCard(spec: ThemePreviewSpec) {
                 Column {
                     if (!(spec.homeCardImagePath.isNotEmpty() && spec.hideHomeCardText)) {
                         MiuixText(
-                            text = stringResource(R.string.home_working),
+                            text = "已激活",
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.onSurface,
                         )
                         MiuixText(
-                            text = BuildConfig.VERSION_NAME,
+                            text = "ADB Shell UID 2000",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
                             color = colors.onSurfaceVariantSummary,
@@ -828,7 +828,7 @@ private fun MiuixPreviewImmersiveStatus(spec: ThemePreviewSpec) {
                             .background(colors.onSurface.copy(alpha = 0.18f))
                     )
                     MiuixText(
-                        text = "LKM · ${BuildConfig.VERSION_NAME}",
+                        text = "Shell · ${BuildConfig.VERSION_NAME}",
                         fontSize = HomeStatusStyle.pillSp(HomeStatusStyle.META_SIZE_SP, pillScale),
                         fontFamily = FontFamily.Monospace,
                         color = colors.onSurfaceVariantSummary,
@@ -883,7 +883,7 @@ private fun MiuixPreviewNoticeCard() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MiuixText(
-                text = stringResource(R.string.home_lkm_update_available),
+                text = "Shell 服务已连接，可以使用已授权的 Shell 权限。",
                 fontSize = 11.sp,
                 color = colors.onTertiaryContainer,
                 maxLines = 2,
@@ -896,10 +896,10 @@ private fun MiuixPreviewNoticeCard() {
 private fun MiuixPreviewSpecCard() {
     val colors = MiuixTheme.colorScheme
     val rows = listOf(
-        stringResource(R.string.home_manager_version) to BuildConfig.VERSION_NAME,
-        stringResource(R.string.home_kernel) to PreviewKernelVersion,
-        stringResource(R.string.home_selinux_status) to stringResource(R.string.selinux_status_enforcing),
-        stringResource(R.string.home_seccomp_status) to stringResource(R.string.seccomp_status_filter),
+        "应用版本" to BuildConfig.VERSION_NAME,
+        "Shell 类型" to "ADB Shell",
+        "Shell UID" to "2000",
+        "连接状态" to "已授权",
     )
     AppCard(
         modifier = Modifier.fillMaxWidth(),
@@ -940,39 +940,19 @@ private fun MiuixPreviewSpecCard() {
 @Composable
 private fun MiuixPreviewStatsRow() {
     val colors = MiuixTheme.colorScheme
-    val tiles = listOf(
-        3 to R.string.superuser,
-        2 to R.string.module,
-        1 to R.string.kpm_title,
-    )
+    val tiles = listOf("1" to "已授权应用", "00:12:36" to "运行时长")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        tiles.forEach { (count, label) ->
-            AppCard(
-                modifier = Modifier.weight(1f),
-                colors = backgroundAwareCardColors(),
-            ) {
+        tiles.forEach { (value, label) ->
+            AppCard(modifier = Modifier.weight(1f), colors = backgroundAwareCardColors()) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(72.dp)
-                        .padding(11.dp),
+                    modifier = Modifier.fillMaxWidth().height(72.dp).padding(11.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    MiuixText(
-                        text = count.toString(),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
-                    )
-                    MiuixText(
-                        text = stringResource(label),
-                        fontSize = 9.sp,
-                        color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
+                    MiuixText(text = value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+                    MiuixText(text = label, fontSize = 9.sp, color = colors.onSurfaceVariantSummary, maxLines = 1)
                 }
             }
         }
@@ -999,7 +979,7 @@ private fun MiuixPreviewLinksCard() {
         )
         HorizontalDivider()
         ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
+            title = "了解 Saltfish Shell",
             startAction = {
                 MiuixIcon(
                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
@@ -1196,7 +1176,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
     MaterialSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .height(168.dp)
             .clip(heroShape)
             .then(
                 if (cardImagePainter != null) {
@@ -1225,7 +1205,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusTagMaterial(
-                        label = "LKM",
+                        label = "SHELL",
                         backgroundColor = colors.onPrimary,
                         contentColor = colors.primary,
                     )
@@ -1243,7 +1223,7 @@ private fun MaterialPreviewHeroCard(spec: ThemePreviewSpec) {
                             fontWeight = FontWeight.Black,
                         )
                         MaterialText(
-                            text = BuildConfig.VERSION_NAME,
+                            text = "ADB Shell UID 2000",
                             style = MaterialTheme.typography.labelMedium,
                             fontFamily = FontFamily.Monospace,
                         )
@@ -1327,7 +1307,7 @@ private fun MaterialPreviewImmersiveStatus(spec: ThemePreviewSpec) {
                             .background(colors.onSurface.copy(alpha = 0.18f))
                     )
                     MaterialText(
-                        text = "LKM · ${BuildConfig.VERSION_NAME}",
+                        text = "Shell · ${BuildConfig.VERSION_NAME}",
                         fontSize = HomeStatusStyle.pillSp(HomeStatusStyle.META_SIZE_SP, pillScale),
                         fontFamily = FontFamily.Monospace,
                         color = colors.onSurfaceVariant,
@@ -1385,40 +1365,17 @@ private fun DrawScope.drawHeroRings(color: Color) {
 @Composable
 private fun MaterialPreviewStatsRow() {
     val colors = MaterialTheme.colorScheme
-    val tiles = listOf(
-        3 to R.string.superuser,
-        2 to R.string.module,
-        1 to R.string.kpm_title,
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        tiles.forEach { (count, label) ->
+    val tiles = listOf("1" to "Shell 会话", "2000" to "Shell UID", "正常" to "连接状态")
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.forEach { (value, label) ->
             MaterialSurface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(72.dp),
+                modifier = Modifier.weight(1f).height(72.dp),
                 shape = RoundedCornerShape(20.dp),
                 color = backgroundAwareColor(colors.surfaceBright),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(11.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    MaterialText(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    MaterialText(
-                        text = stringResource(label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                Column(modifier = Modifier.fillMaxSize().padding(11.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    MaterialText(text = value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                    MaterialText(text = label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
                 }
             }
         }
@@ -1441,7 +1398,7 @@ private fun MaterialPreviewNoticeCard() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MaterialText(
-                text = stringResource(R.string.home_lkm_update_available),
+                text = "Shell 服务已连接，可以使用已授权的 Shell 权限。",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
             )
@@ -1453,10 +1410,10 @@ private fun MaterialPreviewNoticeCard() {
 private fun MaterialPreviewSpecCard() {
     val colors = MaterialTheme.colorScheme
     val rows = listOf(
-        stringResource(R.string.home_manager_version) to BuildConfig.VERSION_NAME,
-        stringResource(R.string.home_kernel) to PreviewKernelVersion,
-        stringResource(R.string.home_selinux_status) to stringResource(R.string.selinux_status_enforcing),
-        stringResource(R.string.home_seccomp_status) to stringResource(R.string.seccomp_status_filter),
+        "应用版本" to BuildConfig.VERSION_NAME,
+        "Shell 类型" to "ADB Shell",
+        "Shell UID" to "2000",
+        "连接状态" to "已授权",
     )
     MaterialSurface(
         modifier = Modifier.fillMaxWidth(),
@@ -1513,7 +1470,7 @@ private fun MaterialPreviewLinksCard() {
         }
         item {
             SegmentedListItem(
-                headlineContent = { MaterialText(stringResource(R.string.home_learn_kernelsu)) },
+                headlineContent = { MaterialText("了解 Saltfish Shell") },
                 leadingContent = {
                     IconTile(Icons.AutoMirrored.Filled.MenuBook, null)
                 },

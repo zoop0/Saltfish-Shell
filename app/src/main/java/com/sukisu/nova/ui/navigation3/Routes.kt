@@ -35,10 +35,6 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object DynamicIslandSettings : Route
-
-    @Parcelize
-    @Serializable
     data object MoreSettings : Route
 
     @Parcelize
@@ -206,6 +202,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object ShellMonitor : Route
+
+    @Parcelize
+    @Serializable
     data object TerminalDebug : Route
 
     @Parcelize
@@ -215,6 +215,10 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object PcToolGuide : Route
+
+    @Parcelize
+    @Serializable
+    data object InteractiveTerminal : Route
 
     @Parcelize
     @Serializable

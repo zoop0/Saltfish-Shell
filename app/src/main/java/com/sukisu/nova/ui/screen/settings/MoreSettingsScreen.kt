@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
+import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
@@ -60,9 +62,13 @@ fun MoreSettingsScreen(
     onBack: () -> Unit,
     onOpenRepository: () -> Unit,
     onJoinGroup: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var betaChannel by remember {
+        mutableStateOf(AppUpdateChannelPreference.load(context))
+    }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
     var captchaDialogVisible by remember { mutableStateOf(false) }
@@ -144,6 +150,22 @@ fun MoreSettingsScreen(
                 }
             }
 
+            MoreSettingsAction(
+                title = "关于",
+                summary = "查看版本信息与更新设置",
+                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                onClick = onOpenAbout,
+            )
+            MoreSettingsAction(
+                title = "测试版抢先体验",
+                summary = if (betaChannel) "已加入测试版更新通道，可能收到尚未正式发布的版本。点击退出测试版。" else "当前使用正式版更新。点击加入测试版后才会收到测试版本。",
+                icon = { Text(if (betaChannel) "β" else "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
+                onClick = {
+                    betaChannel = !betaChannel
+                    AppUpdateChannelPreference.setBetaEnabled(context, betaChannel)
+                    Toast.makeText(context, if (betaChannel) "已加入测试版通道" else "已退出测试版通道", Toast.LENGTH_SHORT).show()
+                },
+            )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_open_source),
                 summary = stringResource(R.string.settings_open_source_desc),

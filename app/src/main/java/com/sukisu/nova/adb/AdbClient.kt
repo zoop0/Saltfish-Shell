@@ -22,6 +22,10 @@ import java.io.IOException
 import java.io.DataOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
@@ -61,6 +65,7 @@ class AdbClient(
     private var tlsInput: DataInputStream? = null
     private var tlsOutput: DataOutputStream? = null
     private var useTls = false
+    private val writeLock = Any()
 
     private val input get() = if (useTls) requireNotNull(tlsInput) else requireNotNull(plainInput)
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
@@ -100,36 +105,121 @@ class AdbClient(
         Log.i(TAG, "ADB TLS connection established to $host:$port")
     }
 
-    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) {
+    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) =
+        shellCommand(command, readTimeoutMs = 0, listener = listener)
+
+    fun shellCommand(
+        command: String,
+        readTimeoutMs: Int,
+        listener: ((ByteArray) -> Unit)? = null,
+    ) {
         require(command.isNotBlank()) { "Command must not be blank" }
-        // Shell commands may legitimately run longer than the connection
-        // handshake timeout. The session manager can close this socket to cancel.
-        runCatching { socket?.soTimeout = 0 }
-        runCatching { tlsSocket?.soTimeout = 0 }
-        val localId = 1
-        write(A_OPEN, localId, 0, "shell:$command")
-        var message = read()
-        when (message.command) {
-            A_OKAY -> {
-                val remoteId = message.arg0
-                while (true) {
-                    message = read()
-                    when (message.command) {
-                        A_WRTE -> {
-                            if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
-                            write(A_OKAY, localId, remoteId)
+        runCatching { socket?.soTimeout = readTimeoutMs }
+        runCatching { tlsSocket?.soTimeout = readTimeoutMs }
+        try {
+            val localId = 1
+            write(A_OPEN, localId, 0, "shell:$command")
+            var message = read()
+            when (message.command) {
+                A_OKAY -> {
+                    val remoteId = message.arg0
+                    while (true) {
+                        message = read()
+                        when (message.command) {
+                            A_WRTE -> {
+                                if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
+                                write(A_OKAY, localId, remoteId)
+                            }
+                            A_CLSE -> {
+                                write(A_CLSE, localId, remoteId)
+                                break
+                            }
+                            else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
                         }
-                        A_CLSE -> {
-                            write(A_CLSE, localId, remoteId)
-                            break
-                        }
-                        else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
                     }
                 }
+                A_CLSE -> write(A_CLSE, localId, message.arg0)
+                else -> error("ADB shell channel was not opened")
             }
-            A_CLSE -> write(A_CLSE, localId, message.arg0)
-            else -> error("ADB shell channel was not opened")
+        } finally {
+            runCatching { socket?.soTimeout = 0 }
+            runCatching { tlsSocket?.soTimeout = 0 }
         }
+    }
+
+    fun newConnection(): AdbClient = AdbClient(host, port, key)
+
+    /**
+     * Opens a dedicated long-lived shell,v2,raw stream. Unlike executeStreamingWithExit,
+     * this keeps one /system/bin/sh process alive so cwd and environment survive commands.
+     */
+    fun openInteractiveShellV2(): AdbInteractiveShellSession {
+        val localId = 1
+        write(A_OPEN, localId, 0, "shell,v2,raw:/system/bin/sh")
+        val opened = read()
+        if (opened.command == A_CLSE) {
+            write(A_CLSE, localId, opened.arg0)
+            throw AdbShellV2UnsupportedException("ADB daemon does not support interactive shell v2")
+        }
+        check(opened.command == A_OKAY) { "Interactive ADB shell channel was not opened" }
+        val remoteId = opened.arg0
+        runCatching { socket?.soTimeout = 0 }
+        runCatching { tlsSocket?.soTimeout = 0 }
+        val pendingAck = AtomicReference<CountDownLatch?>(null)
+
+        return AdbInteractiveShellSession(
+            sendBytes = { bytes ->
+                var offset = 0
+                while (offset < bytes.size) {
+                    val size = minOf(1024, bytes.size - offset)
+                    val ack = CountDownLatch(1)
+                    check(pendingAck.compareAndSet(null, ack)) { "ADB shell input is already being acknowledged" }
+                    val packet = ByteArray(size + 1)
+                    packet[0] = 0 // SHELL_V2_STDIN
+                    bytes.copyInto(packet, destinationOffset = 1, startIndex = offset, endIndex = offset + size)
+                    try {
+                        write(A_WRTE, localId, remoteId, packet)
+                        if (!ack.await(10, TimeUnit.SECONDS)) {
+                            throw SocketTimeoutException("Timed out waiting for ADB shell stdin acknowledgement")
+                        }
+                    } finally {
+                        pendingAck.compareAndSet(ack, null)
+                    }
+                    offset += size
+                }
+            },
+            readOutput = { onOutput ->
+                var exitCode: Int? = null
+                var closed = false
+                while (!closed) {
+                    val message = read()
+                    when (message.command) {
+                        A_WRTE -> {
+                            val packet = message.data
+                            if (packet != null && packet.isNotEmpty()) {
+                                when (val frame = parseAdbShellV2Packet(packet)) {
+                                    is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
+                                        onOutput(frame.isStderr, frame.bytes)
+                                    }
+                                    is AdbShellV2Packet.Exit -> exitCode = frame.code
+                                    is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring interactive shell v2 stream ${frame.streamId}")
+                                }
+                            }
+                            write(A_OKAY, localId, remoteId)
+                        }
+                        A_OKAY -> pendingAck.getAndSet(null)?.countDown()
+                        A_CLSE -> {
+                            pendingAck.getAndSet(null)?.countDown()
+                            write(A_CLSE, localId, remoteId)
+                            closed = true
+                        }
+                        else -> error("Unexpected interactive ADB shell packet 0x${message.command.toString(16)}")
+                    }
+                }
+                exitCode ?: error("ADB shell v2 closed without an exit status")
+            },
+            closeSession = { close() },
+        )
     }
 
     /**
@@ -153,7 +243,13 @@ class AdbClient(
         }
         check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
         val remoteId = opened.arg0
+        // Treat 30 seconds without any ADB packet as an execution timeout.
+        // Do not disable socket timeouts here: a silent/hung command must not
+        // leave the terminal waiting forever.
+        socket?.soTimeout = 30_000
+        tlsSocket?.soTimeout = 30_000
         var exitCode: Int? = null
+        try {
         while (true) {
             val message = read()
             when (message.command) {
@@ -177,6 +273,11 @@ class AdbClient(
                 else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
             }
         }
+        } finally {
+            // Restore the persistent transport's idle timeout after this command.
+            socket?.soTimeout = 0
+            tlsSocket?.soTimeout = 0
+        }
     }
 
     private fun write(command: Int, arg0: Int, arg1: Int, data: ByteArray? = null) =
@@ -186,8 +287,10 @@ class AdbClient(
         write(AdbMessage(command, arg0, arg1, data))
 
     private fun write(message: AdbMessage) {
-        output.write(message.toByteArray())
-        output.flush()
+        synchronized(writeLock) {
+            output.write(message.toByteArray())
+            output.flush()
+        }
     }
 
     private fun read(): AdbMessage {
@@ -214,7 +317,32 @@ class AdbClient(
         runCatching { socket?.close() }
     }
 
+
     companion object {
         private const val TAG = "SaltfishAdbClient"
     }
+}
+
+class AdbInteractiveShellSession internal constructor(
+    private val sendBytes: (ByteArray) -> Unit,
+    private val readOutput: ((Boolean, ByteArray) -> Unit) -> Int,
+    private val closeSession: () -> Unit,
+) : Closeable {
+    private val sendLock = Any()
+
+    fun sendInput(text: String) {
+        if (text.isNotEmpty()) synchronized(sendLock) {
+            ShellMonitorEventBus.publish("交互终端", text.trimEnd())
+            sendBytes(text.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    fun readLoop(onOutput: (isStderr: Boolean, text: String) -> Unit): Int =
+        readOutput { isStderr, bytes ->
+            val text = String(bytes, Charsets.UTF_8)
+            ShellMonitorEventBus.publish(if (isStderr) "stderr" else "stdout", text, isError = isStderr)
+            onOutput(isStderr, text)
+        }
+
+    override fun close() = closeSession()
 }

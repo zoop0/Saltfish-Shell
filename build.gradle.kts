@@ -43,10 +43,9 @@ fun getGitDescribe(): String {
 }
 
 fun getVersionCode(): Int {
-    val commitCount = getGitCommitCount()
-    val major = 3
-    val end = 996
-    return major * 10000 + commitCount + end
+    // Theme packages require manager versionCode 35000 or newer.
+    // Keep the build number increasing from this compatibility baseline.
+    return 35000 + getGitCommitCount()
 }
 
 fun getVersionName(): String {

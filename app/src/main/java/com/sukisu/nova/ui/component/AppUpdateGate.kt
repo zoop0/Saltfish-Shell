@@ -29,6 +29,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.data.model.AppUpdateManifestParser
+import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.data.repository.CiManagerUpdater
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ksuApp
@@ -44,8 +45,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
-private const val APP_UPDATE_MANIFEST_URL =
+private const val STABLE_UPDATE_MANIFEST_URL =
     "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update.json"
+private const val BETA_UPDATE_MANIFEST_URL =
+    "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update-beta.json"
 
 @Composable
 fun AppUpdateGate(enabled: Boolean) {
@@ -62,19 +65,31 @@ fun AppUpdateGate(enabled: Boolean) {
     var hasCompletedInitialCheck by remember { mutableStateOf(false) }
     var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
+    var handledManualRequestId by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { AppUpdateChannelPreference.load(context) }
+    val betaChannel = AppUpdateChannelPreference.betaEnabled
+    val manualRequestId = AppUpdateRequest.requestId
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         canInstallPackages = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
         if (hasCompletedInitialCheck) refreshCounter += 1
     }
 
-    LaunchedEffect(enabled, refreshCounter) {
-        if (!enabled || BuildConfig.IS_PR_BUILD) return@LaunchedEffect
+    LaunchedEffect(enabled, refreshCounter, betaChannel, manualRequestId) {
+        val manualCheck = manualRequestId > handledManualRequestId
+        if ((!enabled && !manualCheck) || BuildConfig.IS_PR_BUILD) {
+            if (manualCheck) {
+                handledManualRequestId = manualRequestId
+                AppUpdateRequest.reportResult("当前构建暂不支持检查更新")
+            }
+            return@LaunchedEffect
+        }
+        if (manualCheck) handledManualRequestId = manualRequestId
         val settings = SettingsRepositoryImpl()
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val request = Request.Builder()
-                    .url(APP_UPDATE_MANIFEST_URL)
+                    .url(if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL)
                     .header("Cache-Control", "no-cache")
                     .build()
                 ksuApp.okhttpClient.newCall(request).execute().use { response ->
@@ -87,11 +102,21 @@ fun AppUpdateGate(enabled: Boolean) {
         // A temporary network failure must not dismiss a forced-update gate
         // that was already shown. A successfully fetched disabled/invalid manifest may clear it.
         if (result.isSuccess) {
-            update = result.getOrNull()?.takeIf {
-                it.versionCode > BuildConfig.VERSION_CODE.toLong() &&
-                    (it.forceUpdate || settings.checkUpdate) &&
-                    (it.forceUpdate || it.versionCode != skippedVersionCode)
+            val candidate = result.getOrNull()?.takeIf {
+                it.versionCode > BuildConfig.VERSION_CODE.toLong()
             }
+            update = candidate?.takeIf {
+                it.forceUpdate ||
+                    ((settings.checkUpdate || manualCheck) && (manualCheck || it.versionCode != skippedVersionCode))
+            }
+            if (manualCheck) {
+                AppUpdateRequest.reportResult(
+                    if (candidate == null) "当前暂无可用更新"
+                    else "发现新版本 ${candidate.versionName}，请查看更新提示",
+                )
+            }
+        } else if (manualCheck) {
+            AppUpdateRequest.reportResult("检查更新失败：${result.exceptionOrNull()?.message ?: "网络错误"}")
         }
         hasCompletedInitialCheck = true
     }

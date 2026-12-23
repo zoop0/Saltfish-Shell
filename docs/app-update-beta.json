@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "channel": "beta",
+  "status": "disabled",
+  "forceUpdate": false,
+  "packageName": "com.sukisu.nova",
+  "versionName": "",
+  "versionCode": 0,
+  "changelog": "",
+  "publishedAt": "",
+  "apk": {
+    "fileName": "",
+    "downloadUrl": "",
+    "sha256": "",
+    "sizeBytes": 0
+  }
+}

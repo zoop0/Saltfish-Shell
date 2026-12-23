@@ -62,6 +62,41 @@ fun AboutScreenMaterial(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val contributors = rememberContributors()
+    val wallEntries = remember(contributors) {
+        contributors + listOf(
+            Contributor(
+                login = "author_xiaohan",
+                profileUrl = "",
+                avatarResource = R.drawable.author_xiaohan,
+                displayName = "小涵（Side 小涵）· 作者",
+            ),
+            Contributor(
+                login = "shizuku",
+                profileUrl = "https://github.com/RikkaApps/Shizuku",
+                avatarResource = R.drawable.about_shizuku,
+                displayName = "Shizuku · Rikka / Xingchen",
+            ),
+            Contributor(
+                login = "shizuku_plus",
+                profileUrl = "https://github.com/thejaustin/ShizukuPlus",
+                avatarResource = R.drawable.about_shizuku_plus,
+                displayName = "Shizuku+ · thejaustin",
+                badgeText = "+",
+            ),
+            Contributor(
+                login = "ashell_you",
+                profileUrl = "https://github.com/DP-Hridayan/aShellYou",
+                avatarResource = R.drawable.about_ashell_you,
+                displayName = "aShell You · DP-Hridayan",
+            ),
+            Contributor(
+                login = "sukisu_ultra",
+                profileUrl = "https://github.com/SukiSU-Nova/SukiSU-Nova",
+                displayName = "SukiSU Ultra · 杂鱼面具",
+                avatarResource = R.drawable.about_sukisu_ultra,
+            ),
+        )
+    }
     val isKsuValid = remember { Natives.isManager }
 
     ExpressiveScaffold(
@@ -118,10 +153,18 @@ fun AboutScreenMaterial(
                                 fontWeight = FontWeight.Black,
                             )
                             Text(
-                                text = state.versionName,
+                                text = "${state.versionName} (${state.versionCode})",
+                                modifier = Modifier.clickable(onClick = actions.onCheckUpdate),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = FontFamily.Monospace,
                             )
+                            if (state.updateCheckStatus.isNotBlank()) {
+                                Text(
+                                    text = state.updateCheckStatus,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -174,7 +217,7 @@ fun AboutScreenMaterial(
                     )
                 }
             }
-            if (contributors.isNotEmpty()) {
+            if (wallEntries.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -183,12 +226,12 @@ fun AboutScreenMaterial(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.about_contributors),
+                                text = "上游贡献者及项目",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = contributors.size.toString(),
+                                text = wallEntries.size.toString(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier
@@ -203,7 +246,7 @@ fun AboutScreenMaterial(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 ContributorWall(
-                                    contributors = contributors,
+                                    contributors = wallEntries,
                                     onSelect = { actions.onOpenLink(it.profileUrl) },
                                 )
                                 Text(
@@ -211,11 +254,16 @@ fun AboutScreenMaterial(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                Text(
+                                    "本项目参考、学习以上开源项目思路与实现。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                         TonalCard(shape = MaterialTheme.shapes.extraLarge) {
                             ContributorNameWordmark(
-                                names = contributors.map { it.login },
+                                names = wallEntries.map { it.displayName ?: it.login },
                                 modifier = Modifier.padding(18.dp),
                             )
                         }
@@ -270,41 +318,13 @@ fun AboutScreenMaterial(
                                         .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text("NN", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
+                                    Text("NH", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer)
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("NN科技工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("NH 工作室", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(stringResource(R.string.about_support), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        actions.onOpenLink("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003")
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.ic_qq_penguin),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(30.dp),
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        stringResource(R.string.about_join_qq),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        stringResource(R.string.about_qq_group_summary),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                 }
                             }
                         }

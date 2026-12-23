@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -218,7 +219,7 @@ fun ContributorWall(
         ) {
             contributors.forEachIndexed { index, contributor ->
                 key(contributor.login) {
-                    val avatar = rememberContributorAvatar(contributor.login)
+                    val avatar = if (contributor.avatarResource == null) rememberContributorAvatar(contributor) else null
                     Box(
                         modifier = Modifier
                             .size(avatarSize)
@@ -233,25 +234,46 @@ fun ContributorWall(
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surface)
                             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
-                            .clickable(role = Role.Button) { onSelect(contributor) }
-                            .semantics { contentDescription = contributor.login },
+                            .then(if (contributor.profileUrl.isNotBlank()) Modifier.clickable(role = Role.Button) { onSelect(contributor) } else Modifier)
+                            .semantics { contentDescription = contributor.displayName ?: contributor.login },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (avatar != null) {
-                            Image(
+                        when {
+                            contributor.avatarResource != null -> Image(
+                                painter = painterResource(contributor.avatarResource),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(avatarSize),
+                            )
+                            avatar != null -> Image(
                                 bitmap = avatar,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(avatarSize),
                             )
-                        } else {
-                            Text(
-                                text = contributor.login.first().uppercase(),
+                            else -> Text(
+                                text = contributor.displayName?.firstOrNull()?.uppercase() ?: contributor.login.first().uppercase(),
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.clearAndSetSemantics { },
                             )
+                        }
+                        if (contributor.badgeText != null) {
+                            Box(
+                                modifier = Modifier.align(Alignment.TopEnd)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    contributor.badgeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }
