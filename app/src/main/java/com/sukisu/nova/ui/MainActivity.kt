@@ -101,6 +101,8 @@ import com.sukisu.nova.ui.navigation3.rememberNavigator
 import com.sukisu.nova.ui.screen.about.AboutScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.AnimationSpeedScreen
+import com.sukisu.nova.ui.screen.settings.DisplayScaleScreen
+import com.sukisu.nova.ui.screen.settings.MemoryCleanupScreen
 import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.settings.BypassChargingScreen
@@ -389,6 +391,8 @@ class MainActivity : ComponentActivity() {
                             entry<Route.BatteryMagic>(swipeDismiss = swipeDismiss) { BatteryMagicScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.AnimationSpeed>(swipeDismiss = swipeDismiss) { AnimationSpeedScreen(onBack = { navigator.pop() }) }
+                            entry<Route.MemoryCleanup>(swipeDismiss = swipeDismiss) { MemoryCleanupScreen(onBack = { navigator.pop() }) }
+                            entry<Route.DisplayScale>(swipeDismiss = swipeDismiss) { DisplayScaleScreen(onBack = { navigator.pop() }) }
                             entry<Route.BypassCharging>(swipeDismiss = swipeDismiss) { BypassChargingScreen(onBack = { navigator.pop() }) }
                             entry<Route.ChargingLimit>(swipeDismiss = swipeDismiss) { ChargingLimitScreen(onBack = { navigator.pop() }) }
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
