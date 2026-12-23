@@ -112,7 +112,7 @@ fun AnimationSpeedScreen(onBack: () -> Unit) {
     }
 }
 
-private object AnimationSpeedManager {
+internal object AnimationSpeedManager {
     suspend fun setScale(scale: Float) {
         listOf(
             "window_animation_scale",
