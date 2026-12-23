@@ -61,8 +61,6 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var customHzInput by remember { mutableStateOf("") }
 
-    fun apply() = applyRate(selected)
-
     fun applyRate(rate: Int) {
         if (supportedRates.none { abs(it - rate) <= 1 }) return
         scope.launch {
@@ -159,7 +157,7 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.game_performance_warning),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-            Button(onClick = ::apply, enabled = !busy && supportedRates.any { abs(it - selected) <= 1 }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { applyRate(selected) }, enabled = !busy && supportedRates.any { abs(it - selected) <= 1 }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.game_performance_apply))
             }
             OutlinedButton(
