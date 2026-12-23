@@ -272,16 +272,41 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
 
     pairingError?.let { message ->
-        AlertDialog(
-            onDismissRequest = { pairingError = null },
-            title = { Text(stringResource(R.string.pairing_result_title)) },
-            text = { Text(message) },
-            confirmButton = {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    TextButton(onClick = { pairingError = null }) { Text("OK") }
-                }
-            },
-        )
+        val pairedKey = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
+        if (pairedKey) {
+            AlertDialog(
+                onDismissRequest = { pairingError = null },
+                title = { Text(stringResource(R.string.pairing_result_title)) },
+                text = { Text(message) },
+                confirmButton = {
+                    Button(onClick = {
+                        pairingError = null
+                        openSelectedDebugSettings(context, ActivationMethod.WIRELESS)
+                    }) { Text("打开无线调试") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            context.getSharedPreferences("saltfish_adb_keys", 0).edit().putBoolean("paired", false).apply()
+                            pairingError = null
+                            beginWirelessPairing()
+                        }) { Text("重新配对") }
+                        TextButton(onClick = { pairingError = null }) { Text(stringResource(android.R.string.cancel)) }
+                    }
+                },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pairingError = null },
+                title = { Text(stringResource(R.string.pairing_result_title)) },
+                text = { Text(message) },
+                confirmButton = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                        TextButton(onClick = { pairingError = null }) { Text("OK") }
+                    }
+                },
+            )
+        }
     }
 
     Scaffold(
