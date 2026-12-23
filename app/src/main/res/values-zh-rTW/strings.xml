@@ -52,7 +52,7 @@
     <string name="about_developer">研發</string>
     <string name="about_support">支持組</string>
     <string name="about_contributors">上游作者與專案</string>
-    <string name="about_contributors_hint">拖曳瀏覽，雙指縮放，點擊頭像開啟個人頁面。</string>
+    <string name="about_contributors_hint">拖曳瀏覽，雙指縮放，點擊作者頭像或專案圖示開啟對應頁面。</string>
     <string name="about_wordmark_hint">每個字元都來自貢獻者的名字，雙指放大查看。</string>
     <string name="module_uninstall_confirm">你是否要解除安裝「%s」模組？</string>
     <string name="module_uninstall_success">「%s」已解除安裝</string>
