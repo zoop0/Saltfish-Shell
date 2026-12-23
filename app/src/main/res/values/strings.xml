@@ -157,7 +157,7 @@
     <string name="about_author">Author</string>
     <string name="about_developer">Developed by</string>
     <string name="about_support">Support team</string>
-    <string name="about_contributors">Upstream contributors</string>
+    <string name="about_contributors">Upstream authors & projects</string>
     <string name="about_contributors_hint">Drag to explore, pinch to zoom, tap an avatar to open the profile.</string>
     <string name="about_wordmark_hint">Contributor names form the SFShll wordmark. Pinch to zoom in.</string>
     <string name="about_source_code"><![CDATA[My project: %1$s<br/>Join QQ group %2$s]]></string>
