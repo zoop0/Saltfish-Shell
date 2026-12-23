@@ -137,6 +137,8 @@ fun SettingPager(
             }
 
             SettingsSection(stringResource(R.string.settings_appearance)) {
+                SettingsAction(stringResource(R.string.theme_store_title), stringResource(R.string.theme_store_summary), Icons.Rounded.Palette,
+                    onClick = { navigator.push(Route.ThemeStore()) })
                 SettingsAction(stringResource(R.string.settings_custom_store), stringResource(R.string.settings_custom_store_desc), Icons.Rounded.Palette,
                     onClick = { navigator.push(Route.ColorPalette()) })
                 SettingsAction(stringResource(R.string.settings_ui_style), stringResource(R.string.settings_ui_style_desc), Icons.Rounded.Palette,
