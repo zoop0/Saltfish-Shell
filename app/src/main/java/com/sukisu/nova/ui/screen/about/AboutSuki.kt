@@ -49,6 +49,14 @@ private fun loadContributors(context: Context): List<Contributor> = runCatching 
             drawableRes = R.drawable.ic_launcher_foreground_zako,
         )
     )
+    .plus(
+        Contributor(
+            login = "KernelSU Manager",
+            profileUrl = "https://github.com/tiann/KernelSU",
+            isProject = true,
+            drawableRes = R.drawable.upstream_ksu_manager,
+        )
+    )
     .also { contributorsCache = it }
 
 private fun loadAvatar(context: Context, login: String, avatarAsset: String?): ImageBitmap? = runCatching {
