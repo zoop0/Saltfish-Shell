@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -224,7 +225,7 @@ fun HomePager(
         Card(
             modifier = Modifier.fillMaxWidth().heightIn(min = 184.dp),
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,8 +238,8 @@ fun HomePager(
                         )
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.home_shell_service), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(if (activationValid) stringResource(R.string.home_shell_activated) else stringResource(R.string.home_shell_not_activated), color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f), style = MaterialTheme.typography.bodySmall)
                         if (activationValid) {
                             Text(
                                 when (activationBackend) {
@@ -246,11 +247,17 @@ fun HomePager(
                                     "root" -> stringResource(R.string.home_backend_root)
                                     else -> ""
                                 },
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
                     }
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(76.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 Text(
                     stringResource(if (activationValid) R.string.home_shell_activated else R.string.home_shell_not_activated),
