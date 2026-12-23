@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shell session state labels, kept in a dedicated file so translation diffs
+     stay small. -->
+<resources>
+    <string name="home_runtime_not_started">Not started</string>
+    <string name="home_connected">Connected</string>
+</resources>
