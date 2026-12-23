@@ -295,7 +295,7 @@ fun HomePager(
                 }
             }
             Card(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(132.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
