@@ -44,7 +44,7 @@ private fun loadContributors(context: Context): List<Contributor> = runCatching 
     .plus(
         Contributor(
             login = "Zako Mask",
-            profileUrl = "https://github.com/Dr-TSNG/ZygiskNext",
+            profileUrl = "https://github.com/awghdpkq/ZakoSU",
             isProject = true,
             drawableRes = R.drawable.ic_launcher_foreground_zako,
         )
