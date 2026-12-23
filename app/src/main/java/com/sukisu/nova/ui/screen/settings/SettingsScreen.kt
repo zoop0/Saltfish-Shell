@@ -103,6 +103,8 @@ fun SettingPager(
                     onClick = { navigator.push(Route.Terminal) })
                 SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
+                SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
+                    onClick = { navigator.push(Route.MemoryCleanup) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
                 SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
