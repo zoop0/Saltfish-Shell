@@ -149,7 +149,7 @@ fun MemoryCleanupScreen(onBack: () -> Unit) {
     }
 }
 
-private object MemoryInfoReader {
+internal object MemoryInfoReader {
     suspend fun read(): Pair<Long, Long> {
         val output = ShellCommandExecutor.execute("cat /proc/meminfo")
         var total = -1L
@@ -171,7 +171,7 @@ private object MemoryInfoReader {
     }
 }
 
-private object MemoryCleaner {
+internal object MemoryCleaner {
     suspend fun clean() {
         val killed = ShellCommandExecutor.execute("am kill-all")
         checkRefused(killed, "am kill-all")
