@@ -103,10 +103,19 @@ fun MiuixKernelSUTheme(
             val overlaidColors = readableColors.withAppearance(appSettings.appearance?.colorsFor(darkTheme))
             MiuixTheme(overlaidColors) {
                 MonetColorsProvider.UpdateCss()
-                CompositionLocalProvider(
-                    LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                // Material 3 pages rendered inside the Miuix shell (home, shell permissions,
+                // status, activation, terminal, performance tools...) read MaterialTheme tokens.
+                // Derive that scheme from the same theme settings + overlay so a theme applies
+                // to the whole UI, not only to the Miuix cards and the background image.
+                MaterialExpressivePalette(
+                    appSettings = appSettings,
+                    translucentSurfaces = hasCustomBackground,
                 ) {
-                    content()
+                    CompositionLocalProvider(
+                        LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                    ) {
+                        content()
+                    }
                 }
             }
         }
