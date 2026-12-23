@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.LocalMainPagerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -125,6 +126,7 @@ fun HomePager(
     var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
+    var activationAccumulated by remember { mutableLongStateOf(activationPrefs.getLong("uptime_accumulated_ms", 0L)) }
     val backendValid = when (activationBackend) {
         "root" -> true
         "adb_shell" -> AdbSessionManager.isConnected()
@@ -150,13 +152,23 @@ fun HomePager(
             if (key == null || key == "activation_boot_count") {
                 activationBootCount = activationPrefs.getInt("activation_boot_count", -1)
             }
+            if (key == null || key == "uptime_accumulated_ms") {
+                activationAccumulated = activationPrefs.getLong("uptime_accumulated_ms", 0L)
+            }
         }
         activationPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var elapsedRealtimeNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(activationValid, activationStarted) {
-        if (!activationValid) {
+    val uptime = ShellUptimeMath.resolve(
+        accumulated = activationAccumulated,
+        started = if (activationValid) activationStarted else 0L,
+        storedBoot = activationBootCount,
+        currentBoot = currentBootCount,
+        now = elapsedRealtimeNow,
+    )
+    LaunchedEffect(uptime.running) {
+        if (!uptime.running) {
             elapsedRealtimeNow = SystemClock.elapsedRealtime()
         } else {
             while (true) {
@@ -165,8 +177,10 @@ fun HomePager(
             }
         }
     }
-    val runtimeText = if (!activationValid) "—" else {
-        val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
+    val runtimeText = if (!uptime.running) {
+        stringResource(R.string.home_runtime_not_started)
+    } else {
+        val elapsedSeconds = uptime.elapsedMs.coerceAtLeast(0L) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
         val minutes = (elapsedSeconds % 3600L) / 60L
@@ -410,6 +424,15 @@ fun StatusPager(
     bottomInnerPadding: Dp,
     isCurrentPage: Boolean = true,
 ) {
+    // The page used to render a hard-coded "disconnected" label even while a
+    // verified session was live, so it now follows the real transport state.
+    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+    LaunchedEffect(isCurrentPage) {
+        if (isCurrentPage) shellConnected = AdbSessionManager.isConnected()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        shellConnected = AdbSessionManager.isConnected()
+    }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
@@ -419,7 +442,10 @@ fun StatusPager(
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.home_debug_connection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.home_disconnected), color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(if (shellConnected) R.string.home_connected else R.string.home_disconnected),
+                    color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
                 Text(
                     stringResource(R.string.home_status_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -430,7 +456,10 @@ fun StatusPager(
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.home_terminal), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.home_activate_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(if (shellConnected) R.string.terminal_backend_adb else R.string.home_activate_first),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     stringResource(R.string.home_terminal_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
