@@ -1770,6 +1770,7 @@
     <string name="home_device_model_cn">设备型号</string>
     <string name="home_android_version_cn">安卓版本</string>
     <string name="home_shell_permissions">Shell 权限</string>
+    <string name="home_authorized_apps">已授权应用</string>
     <string name="home_shell_session_missing">尚未获得 Shell 会话</string>
     <string name="home_shell_permission_rule">Shell 权限仅在 ADB 连接、密钥认证、服务启动和 UID 验证全部通过后开放。当前不会显示或授予虚假的权限状态。</string>
     <string name="home_go_activate">前往激活</string>
