@@ -26,7 +26,7 @@ fun AiAssistantMaterialTheme(
 ) {
     when (uiMode) {
         UiMode.Material -> content()
-        UiMode.Miuix -> MaterialExpressivePalette(content)
+        UiMode.Miuix -> MaterialExpressivePalette { content() }
     }
 }
 
@@ -39,9 +39,10 @@ fun AiAssistantMaterialTheme(
  */
 @Composable
 fun MaterialExpressivePalette(
+    appSettings: AppSettings = LocalAppSettings.current ?: ThemeController.getAppSettings(),
+    translucentSurfaces: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val appSettings = LocalAppSettings.current ?: ThemeController.getAppSettings()
     val systemDarkTheme = isSystemInDarkTheme()
     val darkTheme = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && systemDarkTheme)
     val colorScheme = rememberKernelSUColorScheme(
@@ -55,8 +56,28 @@ fun MaterialExpressivePalette(
     val overlaidScheme = remember(colorScheme, overlayTokens) {
         colorScheme.withAppearance(overlayTokens)
     }
+    // Pages that use Material 3 components inside the Miuix shell still have to follow the
+    // active theme (palette + overlay + theme-pack background/card opacity). Without the
+    // surface alpha their cards would be opaque slabs over a theme background; without this
+    // palette they would fall back to the untouched default M3 purple scheme.
+    val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
+    val cardAlpha = LocalCardBackgroundAlpha.current
+    val finalScheme = remember(overlaidScheme, translucentSurfaces, hasCustomBackground, cardAlpha) {
+        if (!translucentSurfaces || !hasCustomBackground) {
+            overlaidScheme
+        } else {
+            overlaidScheme.copy(
+                surfaceBright = overlaidScheme.surfaceBright.copy(alpha = cardAlpha),
+                surfaceContainerLowest = overlaidScheme.surfaceContainerLowest.copy(alpha = cardAlpha),
+                surfaceContainerLow = overlaidScheme.surfaceContainerLow.copy(alpha = cardAlpha),
+                surfaceContainer = overlaidScheme.surfaceContainer.copy(alpha = cardAlpha),
+                surfaceContainerHigh = overlaidScheme.surfaceContainerHigh.copy(alpha = cardAlpha),
+                surfaceContainerHighest = overlaidScheme.surfaceContainerHighest.copy(alpha = cardAlpha),
+            )
+        }
+    }
     MaterialExpressiveTheme(
-        colorScheme = overlaidScheme,
+        colorScheme = finalScheme,
         motionScheme = MotionScheme.expressive(),
         shapes = Shapes,
         typography = Typography,
