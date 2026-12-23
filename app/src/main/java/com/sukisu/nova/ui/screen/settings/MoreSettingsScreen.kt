@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +51,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
+import com.sukisu.nova.ui.navigation3.LocalNavigator
+import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
 import kotlin.random.Random
@@ -62,6 +65,7 @@ fun MoreSettingsScreen(
     onJoinGroup: () -> Unit,
 ) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
@@ -159,8 +163,14 @@ fun MoreSettingsScreen(
             MoreSettingsAction(
                 title = stringResource(R.string.settings_join_qq),
                 summary = stringResource(R.string.settings_qq_group_summary),
-                icon = { Icon(painterResource(R.drawable.ic_qq_penguin), contentDescription = null, modifier = Modifier.size(24.dp), tint = androidx.compose.ui.graphics.Color.Unspecified) },
+                icon = { Icon(painterResource(R.drawable.ic_qq_penguin), contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface) },
                 onClick = onJoinGroup,
+            )
+            MoreSettingsAction(
+                title = stringResource(R.string.about),
+                summary = "关于 Saltfish Shell 与作者信息",
+                icon = { Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
+                onClick = { navigator.push(Route.About) },
             )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_feedback),
