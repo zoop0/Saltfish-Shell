@@ -160,7 +160,7 @@ static jbyteArray PairingContext_Encrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     memcpy(nonce.data(), &ctx->enc_sequence, sizeof(ctx->enc_sequence));
 
     size_t written_sz;
-    int status = EVP_AEAD_CTX_seal(aes_ctx, out, &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
+    int status = EVP_AEAD_CTX_seal(aes_ctx, out.data(), &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
 
     env->ReleaseByteArrayElements(jIn, in, 0);
 
@@ -195,7 +195,7 @@ static jbyteArray PairingContext_Decrypt(JNIEnv *env, jobject obj, jlong ptr, jb
     memcpy(nonce.data(), &ctx->dec_sequence, sizeof(ctx->dec_sequence));
 
     size_t written_sz;
-    int status = EVP_AEAD_CTX_open(aes_ctx, out, &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
+    int status = EVP_AEAD_CTX_open(aes_ctx, out.data(), &written_sz, out_size, nonce.data(), nonce.size(), (uint8_t *) in, in_size, nullptr, 0);
 
     env->ReleaseByteArrayElements(jIn, in, 0);
 
