@@ -264,4 +264,12 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object AnimationSpeed : Route
+
+    @Parcelize
+    @Serializable
+    data object MemoryCleanup : Route
+
+    @Parcelize
+    @Serializable
+    data object DisplayScale : Route
 }
