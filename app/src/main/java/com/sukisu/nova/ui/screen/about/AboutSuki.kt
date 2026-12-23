@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
 import android.util.LruCache
+import com.sukisu.nova.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -31,6 +32,9 @@ private var contributorsCache: List<Contributor>? = null
 data class Contributor(
     val login: String,
     val profileUrl: String,
+    val avatarAsset: String? = null,
+    val isProject: Boolean = false,
+    val drawableRes: Int? = null,
 )
 
 private fun loadContributors(context: Context): List<Contributor> = runCatching {
@@ -39,8 +43,9 @@ private fun loadContributors(context: Context): List<Contributor> = runCatching 
     .getOrDefault(emptyList())
     .also { contributorsCache = it }
 
-private fun loadAvatar(context: Context, login: String): ImageBitmap? = runCatching {
-    context.assets.open("$AVATAR_DIR/$login.jpg").use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+private fun loadAvatar(context: Context, login: String, avatarAsset: String?): ImageBitmap? = runCatching {
+    val path = avatarAsset ?: "$AVATAR_DIR/$login.jpg"
+    context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
 }.onFailure { Log.w(TAG, "load avatar failed: $login", it) }
     .getOrNull()?.also { avatarCache.put(login, it) }
 
@@ -55,10 +60,10 @@ fun rememberContributors(): List<Contributor> {
 }
 
 @Composable
-fun rememberContributorAvatar(login: String): ImageBitmap? {
+fun rememberContributorAvatar(login: String, avatarAsset: String? = null): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState(avatarCache.get(login), login) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadAvatar(context, login) }
+    val bitmap by produceState(avatarCache.get(login), login, avatarAsset) {
+        if (value == null) value = withContext(Dispatchers.IO) { loadAvatar(context, login, avatarAsset) }
     }
     return bitmap
 }
