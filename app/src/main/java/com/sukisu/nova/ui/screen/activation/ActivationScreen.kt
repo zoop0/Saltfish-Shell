@@ -59,7 +59,6 @@ import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
@@ -172,7 +171,6 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (granted || canUseOverlayIsland(context)) {
             val reconnect = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
             if (startPairingService(context, reconnect = reconnect)) {
-                startDynamicIslandOverlay(context)
                 openSelectedDebugSettings(context, selected)
             } else {
                 isConnecting = false
@@ -202,7 +200,6 @@ fun ActivationScreen(onBack: () -> Unit) {
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
         } else if (startPairingService(context, reconnect = reconnect)) {
-            startDynamicIslandOverlay(context)
             openSelectedDebugSettings(context, selected)
         } else {
             isConnecting = false
@@ -509,24 +506,7 @@ private fun startPairingService(context: android.content.Context, reconnect: Boo
     }.getOrDefault(false)
 }
 
-private fun startDynamicIslandOverlay(context: android.content.Context) {
-    if (Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)) {
-        runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
-            .onFailure { android.util.Log.w("SaltfishPairing", "Unable to show Dynamic Island overlay", it) }
-    }
-}
-
 private fun openDeveloperOptions(context: android.content.Context) {
-    val pairingPrefs = context.getSharedPreferences(AdbPairingService.PREFS, 0)
-    val pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
-    val islandEnabled = context.getSharedPreferences("saltfish_dynamic_island", 0).let { prefs ->
-        prefs.getBoolean("enabled", false) && prefs.getBoolean("persistent", false)
-    }
-    if (Settings.canDrawOverlays(context) &&
-        (pairingState in setOf("searching", "found", "working", "connecting") || islandEnabled)
-    ) {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, DynamicIslandOverlayService::class.java)) }
-    }
     runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
 }
