@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -18,6 +19,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.ShellCommandExecutor
@@ -52,6 +55,8 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
     var memText by remember { mutableStateOf<String?>(null) }
     var animScale by remember { mutableStateOf<Float?>(null) }
     var perfModeOn by remember { mutableStateOf(false) }
+    var customAnimInput by remember { mutableStateOf("") }
+    var customScaleInput by remember { mutableStateOf("") }
 
     suspend fun refresh() {
         runCatching { DisplayScaleManager.read() }.onSuccess { displayState = it }
@@ -235,6 +240,30 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
                             modifier = Modifier.weight(1f),
                         ) { Text("关闭") }
                     }
+                    OutlinedTextField(
+                        value = customAnimInput,
+                        onValueChange = { customAnimInput = it },
+                        label = { Text("自定义动画速度（0 ~ 3，例如 0.25）") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val v = customAnimInput.trim().toFloatOrNull()
+                            if (v == null || v < 0f || v > 3f) {
+                                Toast.makeText(context, "请输入 0 到 3 之间的数值", Toast.LENGTH_SHORT).show()
+                            } else {
+                                runBlock("动画加速") {
+                                    AnimationSpeedManager.setScale(v)
+                                    animScale = v
+                                    listOf("✓ 动画速度已设为 ${v}x")
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("应用自定义动画速度") }
                 }
             }
 
@@ -298,6 +327,30 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
                         enabled = !busy && currentDisplay != null,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("还原默认") }
+                    OutlinedTextField(
+                        value = customScaleInput,
+                        onValueChange = { customScaleInput = it },
+                        label = { Text("自定义缩放比例（50 ~ 100，%）") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val p = customScaleInput.trim().toIntOrNull()
+                            if (p == null || p < 50 || p > 100) {
+                                Toast.makeText(context, "请输入 50 到 100 之间的整数", Toast.LENGTH_SHORT).show()
+                            } else {
+                                runBlock("显示缩放") {
+                                    val st = DisplayScaleManager.read()
+                                    DisplayScaleManager.apply(st, p)
+                                    listOf("✓ 显示缩放已设为 ${p}%")
+                                }
+                            }
+                        },
+                        enabled = !busy && currentDisplay != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("应用自定义缩放") }
                 }
             }
 
