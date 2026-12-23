@@ -86,7 +86,7 @@ fun AnimationSpeedScreen(onBack: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "通过 Shell（UID 2000）写入系统动画缩放值，真实生效。部分 ROM 重启后会恢复默认。",
+                        "通过 Shell（UID 2000）写入系统动画缩放值，写入后会读回校验是否真实生效。部分 ROM 重启后会恢复默认。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -119,10 +119,11 @@ private object AnimationSpeedManager {
             "transition_animation_scale",
             "animator_duration_scale",
         ).forEach { key ->
-            val output = ShellCommandExecutor.execute("settings put global $key $scale")
-            check(!output.contains("error", ignoreCase = true) &&
-                !output.contains("permission denial", ignoreCase = true)) {
-                output.ifBlank { "Settings provider rejected the animation scale change" }
+            ShellCommandExecutor.execute("settings put global $key $scale")
+            val actual = ShellCommandExecutor.execute("settings get global $key").trim()
+            val value = actual.toFloatOrNull()
+            check(value != null && kotlin.math.abs(value - scale) < 0.001f) {
+                "系统未接受动画缩放设置（$key 读回值：$actual）"
             }
         }
     }
