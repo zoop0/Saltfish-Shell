@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.material.TopBarBackButton
@@ -56,9 +59,12 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(prefs.getBoolean("saved", false)) }
     var status by remember { mutableStateOf<String?>(null) }
+    var customHzInput by remember { mutableStateOf("") }
 
-    fun apply() {
-        if (supportedRates.none { abs(it - selected) <= 1 }) return
+    fun apply() = applyRate(selected)
+
+    fun applyRate(rate: Int) {
+        if (supportedRates.none { abs(it - rate) <= 1 }) return
         scope.launch {
             busy = true
             val result = runCatching {
@@ -69,16 +75,16 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
                         .putBoolean("saved", true).apply()
                 }
                 ShellCommandExecutor.execute(
-                    "settings put system peak_refresh_rate $selected.0 && settings put system min_refresh_rate $selected.0",
+                    "settings put system peak_refresh_rate $rate.0 && settings put system min_refresh_rate $rate.0",
                 )
                 val verify = ShellCommandExecutor.execute("settings get system peak_refresh_rate").trim()
-                check(verify.toFloatOrNull()?.let { abs(it - selected) < 1f } == true) {
+                check(verify.toFloatOrNull()?.let { abs(it - rate) < 1f } == true) {
                     "The system did not accept the requested refresh rate ($verify)"
                 }
             }
             if (result.isSuccess) {
                 saved = true
-                status = context.getString(R.string.game_performance_applied, selected)
+                status = context.getString(R.string.game_performance_applied, rate)
             } else {
                 status = context.getString(R.string.power_feature_failed, result.exceptionOrNull()?.message.orEmpty())
             }
@@ -140,6 +146,14 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                    OutlinedTextField(
+                        value = customHzInput,
+                        onValueChange = { customHzInput = it },
+                        label = { Text("自定义刷新率 Hz（需屏幕支持，如 144 / 120 / 90）") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             Text(stringResource(R.string.game_performance_warning),
@@ -148,6 +162,19 @@ fun GameHighPerformanceScreen(onBack: () -> Unit) {
             Button(onClick = ::apply, enabled = !busy && supportedRates.any { abs(it - selected) <= 1 }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.game_performance_apply))
             }
+            OutlinedButton(
+                onClick = {
+                    val hz = customHzInput.trim().toIntOrNull()
+                    if (hz == null || supportedRates.none { abs(it - hz) <= 1 }) {
+                        Toast.makeText(context, "该刷新率本机屏幕不支持（支持：${supportedRates.joinToString("/")}）", Toast.LENGTH_LONG).show()
+                    } else {
+                        selected = supportedRates.first { abs(it - hz) <= 1 }
+                        applyRate(selected)
+                    }
+                },
+                enabled = !busy && customHzInput.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("应用自定义刷新率") }
             OutlinedButton(onClick = ::restore, enabled = !busy && saved, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.game_performance_restore))
             }
