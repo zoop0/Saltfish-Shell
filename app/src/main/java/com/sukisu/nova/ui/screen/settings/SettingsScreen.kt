@@ -14,7 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
@@ -115,6 +117,10 @@ fun SettingPager(
                     onClick = { navigator.push(Route.DynamicIslandSettings) })
                 SettingsAction("动画加速", "关闭/调快系统动画，提升流畅度", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.AnimationSpeed) })
+                SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
+                    onClick = { navigator.push(Route.MemoryCleanup) })
+                SettingsAction("显示缩放", "降低逻辑分辨率与 DPI，减轻 GPU 负担", Icons.Rounded.DisplaySettings,
+                    onClick = { navigator.push(Route.DisplayScale) })
             }
 
             SettingsSection("Root 功能") {
