@@ -1,5 +1,6 @@
 package com.sukisu.nova.ui.screen.settings
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -122,6 +123,10 @@ fun SettingPagerMiuix(
     val anchorRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
     fun requester(anchor: String): BringIntoViewRequester =
         anchorRequesters.getOrPut(anchor) { BringIntoViewRequester() }
+    val bootAutostartPrefs = remember {
+        context.getSharedPreferences("saltfish_shell_boot_autostart", Context.MODE_PRIVATE)
+    }
+    var shellBootAutostart by remember { mutableStateOf(bootAutostartPrefs.getBoolean("enabled", false)) }
 
     LaunchedEffect(sectionRequest?.token) {
         val request = sectionRequest ?: return@LaunchedEffect
@@ -346,6 +351,34 @@ fun SettingPagerMiuix(
                             summary = stringResource(R.string.island_enable_desc),
                             startAction = { Icon(Icons.Rounded.Notifications, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.DynamicIslandSettings) },
+                        )
+                        ArrowPreference(
+                            title = "动画加速",
+                            summary = "关闭/调快系统动画，提升流畅度",
+                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.AnimationSpeed) },
+                        )
+                        ArrowPreference(
+                            title = "内存清理",
+                            summary = "清理后台进程与缓存，实时对比可用内存",
+                            startAction = { Icon(Icons.Rounded.Memory, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.MemoryCleanup) },
+                        )
+                        ArrowPreference(
+                            title = "显示缩放",
+                            summary = "降低逻辑分辨率与 DPI，减轻 GPU 负担",
+                            startAction = { Icon(Icons.Rounded.DisplaySettings, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.DisplayScale) },
+                        )
+                        SwitchPreference(
+                            title = "开机自启",
+                            summary = "开机后自动恢复 Shell 激活（需已配对；无 root 时无线调试重启后关闭，可能需手动打开）",
+                            startAction = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colorScheme.onBackground) },
+                            checked = shellBootAutostart,
+                            onCheckedChange = {
+                                shellBootAutostart = it
+                                bootAutostartPrefs.edit().putBoolean("enabled", it).apply()
+                            },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.settings_more),
