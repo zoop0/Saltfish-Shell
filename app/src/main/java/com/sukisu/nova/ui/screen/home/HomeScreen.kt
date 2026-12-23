@@ -253,7 +253,7 @@ fun HomePager(
                         }
                     }
                     Icon(
-                        Icons.Rounded.CheckCircle,
+                        if (activationValid) Icons.Rounded.CheckCircle else Icons.Rounded.PowerSettingsNew,
                         contentDescription = null,
                         modifier = Modifier.size(76.dp),
                         tint = MaterialTheme.colorScheme.primary,
