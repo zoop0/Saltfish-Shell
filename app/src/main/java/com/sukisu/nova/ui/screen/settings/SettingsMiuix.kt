@@ -311,34 +311,10 @@ fun SettingPagerMiuix(
                             onClick = { navigator.push(Route.Terminal) },
                         )
                         ArrowPreference(
-                            title = stringResource(R.string.settings_performance),
-                            summary = stringResource(R.string.settings_performance_desc),
+                            title = "性能提升",
+                            summary = "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）",
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.PerformanceBoost) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.bypass_charging_title),
-                            summary = stringResource(R.string.bypass_charging_desc),
-                            startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.BypassCharging) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.charging_limit_title),
-                            summary = stringResource(R.string.charging_limit_desc),
-                            startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.ChargingLimit) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.live_fps_title),
-                            summary = stringResource(R.string.live_fps_desc_short),
-                            startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.LiveFps) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_battery),
-                            summary = stringResource(R.string.settings_battery_desc),
-                            startAction = { Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.BatteryMagic) },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.game_performance_title),
@@ -347,22 +323,10 @@ fun SettingPagerMiuix(
                             onClick = { navigator.push(Route.GameHighPerformance) },
                         )
                         ArrowPreference(
-                            title = "动画加速",
-                            summary = "关闭/调快系统动画，提升流畅度",
+                            title = stringResource(R.string.live_fps_title),
+                            summary = stringResource(R.string.live_fps_desc_short),
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.AnimationSpeed) },
-                        )
-                        ArrowPreference(
-                            title = "内存清理",
-                            summary = "清理后台进程与缓存，实时对比可用内存",
-                            startAction = { Icon(Icons.Rounded.Memory, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.MemoryCleanup) },
-                        )
-                        ArrowPreference(
-                            title = "显示缩放",
-                            summary = "降低逻辑分辨率与 DPI，减轻 GPU 负担",
-                            startAction = { Icon(Icons.Rounded.DisplaySettings, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.DisplayScale) },
+                            onClick = { navigator.push(Route.LiveFps) },
                         )
                         SwitchPreference(
                             title = "开机自启",
@@ -729,10 +693,125 @@ fun SettingPagerMiuix(
                                     )
                                 },
                                 checked = uiState.enableWebDebugging,
-                                onCheckedChange = actions.onSetAutoDeleteModuleZip
+                                onCheckedChange = actions.onSetEnableWebDebugging
+                            )
+                            SwitchPreference(
+                                title = customText(CustomTextKey.SETTING_AUTO_JAILBREAK),
+                                summary = stringResource(id = R.string.settings_auto_jailbreak_summary),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.FlashOn,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = customText(CustomTextKey.SETTING_AUTO_JAILBREAK),
+                                        tint = if (uiState.isLateLoadMode) colorScheme.onBackground else colorScheme.disabledOnSecondaryVariant
+                                    )
+                                },
+                                enabled = uiState.isLateLoadMode,
+                                checked = uiState.autoJailbreak,
+                                onCheckedChange = actions.onSetAutoJailbreak
+                            )
+                            SwitchPreference(
+                                title = customText(CustomTextKey.ZYGISK_SETTINGS_TITLE),
+                                summary = stringResource(id = R.string.settings_builtin_zygisk_summary),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Extension,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(id = R.string.settings_builtin_zygisk),
+                                        tint = colorScheme.onBackground
+                                    )
+                                },
+                                checked = uiState.builtinZygisk,
+                                onCheckedChange = {
+                                    actions.onSetBuiltinZygisk(it)
+                                }
+                            )
+                            if (uiState.builtinZygisk) {
+                                ArrowPreference(
+                                    title = customText(CustomTextKey.ZYGISK_DASHBOARD_TITLE),
+                                    summary = stringResource(id = R.string.settings_builtin_zygisk_dashboard_summary),
+                                    startAction = {
+                                        Icon(
+                                            Icons.Rounded.Settings,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = stringResource(id = R.string.settings_builtin_zygisk_dashboard),
+                                            tint = colorScheme.onBackground
+                                        )
+                                    },
+                                    onClick = actions.onOpenBuiltinZygisk
+                                )
+                            }
+                        }
+                    }
+
+                    if (uiState.isLkmMode) {
+                        AppCard(
+                            modifier = Modifier
+                                .bringIntoViewRequester(requester(SettingsSection.UNINSTALL))
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                            colors = backgroundAwareCardColors(),
+                        ) {
+                            val uninstall = customText(CustomTextKey.SETTING_UNINSTALL)
+                            ArrowPreference(
+                                title = uninstall,
+                                enabled = !uiState.isLateLoadMode,
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = uninstall,
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                onClick = { showUninstallDialog.value = true },
+                            )
+                            UninstallDialog(
+                                show = showUninstallDialog.value,
+                                onDismissRequest = { showUninstallDialog.value = false }
                             )
                         }
                     }
+
+                    AppCard(
+                        modifier = Modifier
+                            .bringIntoViewRequester(requester(SettingsSection.DIAGNOSTICS))
+                            .padding(vertical = 12.dp)
+                            .fillMaxWidth(),
+                        colors = backgroundAwareCardColors(),
+                    ) {
+                        ArrowPreference(
+                            title = customText(CustomTextKey.SETTING_SEND_LOG),
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.BugReport,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = customText(CustomTextKey.SETTING_SEND_LOG),
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = { showSendLogDialog.value = true },
+                        )
+                        SendLogDialog(
+                            show = showSendLogDialog.value,
+                            onDismissRequest = { showSendLogDialog.value = false },
+                            loadingDialog = loadingDialog
+                        )
+                        val about = customText(CustomTextKey.PAGE_ABOUT)
+                        ArrowPreference(
+                            title = about,
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Info,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = about,
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = actions.onOpenAbout,
+                        )
+                    }
+                    Spacer(Modifier.height(bottomInnerPadding))
                 }
             }
         }
