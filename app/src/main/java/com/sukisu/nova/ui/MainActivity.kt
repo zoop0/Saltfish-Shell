@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.ui.component.AppUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
-import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
@@ -103,10 +102,7 @@ import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.AnimationSpeedScreen
 import com.sukisu.nova.ui.screen.settings.DisplayScaleScreen
 import com.sukisu.nova.ui.screen.settings.MemoryCleanupScreen
-import com.sukisu.nova.ui.screen.settings.BatteryMagicScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
-import com.sukisu.nova.ui.screen.settings.BypassChargingScreen
-import com.sukisu.nova.ui.screen.settings.ChargingLimitScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
@@ -143,7 +139,6 @@ import com.sukisu.nova.ui.screen.scriptrun.ScriptRunScreen
 import com.sukisu.nova.ui.screen.settings.SettingPager
 import com.sukisu.nova.ui.screen.settings.SettingsScreenActions
 import com.sukisu.nova.ui.screen.settings.SettingPagerMiuix
-import com.sukisu.nova.ui.screen.settings.DynamicIslandSettingsScreen
 import com.sukisu.nova.ui.screen.settings.MoreSettingsScreen
 import com.sukisu.nova.ui.screen.settings.tools.ToolsScreen
 import com.sukisu.nova.ui.screen.sulog.SulogScreen
@@ -197,37 +192,6 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
-    /**
-     * The pairing overlay is temporary: keep it alive only while pairing is active
-     * or the user explicitly enabled its persistent mode. Re-check on resume because
-     * Android Settings can hide/stop third-party overlay windows while in the foreground.
-     */
-    override fun onResume() {
-        super.onResume()
-        ensureDynamicIslandService()
-    }
-
-    private fun ensureDynamicIslandService() {
-        val pairingState = getSharedPreferences(AdbPairingService.PREFS, MODE_PRIVATE)
-            .getString("state", "idle") ?: "idle"
-        val pairingActive = pairingState in setOf("searching", "found", "working", "connecting")
-        val islandPrefs = getSharedPreferences("saltfish_dynamic_island", MODE_PRIVATE)
-        val persistentEnabled = islandPrefs.getBoolean("enabled", false) &&
-            islandPrefs.getBoolean("persistent", false)
-        if (!Settings.canDrawOverlays(this) || (!pairingActive && !persistentEnabled)) return
-
-        runCatching {
-            val serviceIntent = Intent(this, DynamicIslandOverlayService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
-            }
-        }.onFailure {
-            android.util.Log.w("SaltfishDynamicIsland", "Unable to restore overlay on resume", it)
-        }
-    }
-
     @RequiresApi(Build.VERSION_CODES.Q)
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -239,8 +203,6 @@ class MainActivity : ComponentActivity() {
         } else {
             ThemeTrialManager.cleanupOrphan(this)
         }
-
-        ensureDynamicIslandService()
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
@@ -388,22 +350,16 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.Donation>(swipeDismiss = swipeDismiss) { DonationScreen(onBack = { navigator.pop() }) }
-                            entry<Route.BatteryMagic>(swipeDismiss = swipeDismiss) { BatteryMagicScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.AnimationSpeed>(swipeDismiss = swipeDismiss) { AnimationSpeedScreen(onBack = { navigator.pop() }) }
                             entry<Route.MemoryCleanup>(swipeDismiss = swipeDismiss) { MemoryCleanupScreen(onBack = { navigator.pop() }) }
                             entry<Route.DisplayScale>(swipeDismiss = swipeDismiss) { DisplayScaleScreen(onBack = { navigator.pop() }) }
-                            entry<Route.BypassCharging>(swipeDismiss = swipeDismiss) { BypassChargingScreen(onBack = { navigator.pop() }) }
-                            entry<Route.ChargingLimit>(swipeDismiss = swipeDismiss) { ChargingLimitScreen(onBack = { navigator.pop() }) }
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, runStartupCheck = true) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
-                            entry<Route.DynamicIslandSettings>(swipeDismiss = swipeDismiss) {
-                                DynamicIslandSettingsScreen(onBack = { navigator.pop() })
-                            }
                             entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {
                                 MoreSettingsScreen(
                                     onBack = { navigator.pop() },
