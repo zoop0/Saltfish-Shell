@@ -122,8 +122,29 @@ object AdbSessionManager {
     }
 
     /**
+     * Aborts the command that currently owns the transport.
+     *
+     * Closing the stream keeps the verified session alive; when no stream is open
+     * the whole connection has to be dropped.
+     *
+     * @return true when only the running stream was closed and the verified
+     * session survives; false when the whole transport had to be dropped.
+     */
+    fun cancelActiveCommand(): Boolean {
+        val active = synchronized(stateLock) { client } ?: return false
+        if (active.cancelOpenStream()) return true
+        // No open stream to close, so the only way to interrupt a blocked read is
+        // to drop the connection; the session is gone afterwards.
+        active.close()
+        synchronized(stateLock) { if (client === active) client = null }
+        return false
+    }
+
+    /**
      * Close outside commandLock so the socket can be interrupted while a long
      * running shell command is blocked waiting for its next output packet.
+     * The session is gone afterwards, so the UI must report a disconnect instead
+     * of pretending the command stopped while the process keeps running.
      */
     fun close() {
         val active = synchronized(stateLock) {
