@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
+        private const val ACTION_RECONNECT = "com.sukisu.nova.adb.RECONNECT_PAIRING"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
@@ -37,6 +38,7 @@ class AdbPairingService : Service() {
         private const val CHANNEL = "saltfish_adb_pairing_v2"
         private const val NOTIFICATION_ID = 721
         fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
+        fun reconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_RECONNECT)
         fun disconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_DISCONNECT)
     }
 
@@ -44,6 +46,9 @@ class AdbPairingService : Service() {
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
     private var verifyingConnection = false
+    // When true, a failed TLS-connect attempt falls back to a fresh pairing flow
+    // instead of reporting a dead-end error. Only the fast-reconnect path sets this.
+    private var reconnectFallback = false
     private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
         val port = endpoint.port
         when {
@@ -136,48 +141,33 @@ class AdbPairingService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_START -> {
+            ACTION_START, ACTION_RECONNECT -> {
+                val isReconnect = intent.action == ACTION_RECONNECT
                 try {
-                    verifyingConnection = false
-                    AdbSessionManager.close()
-                    mdns?.stop()
-                    mdns = null
-                    connectMdns?.stop()
-                    connectMdns = null
-                    getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-                        .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                        .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putString("state", "searching").putString("result", "")
-                        .putBoolean("auto_capture_submitted", false)
-                        .remove("found_host").putInt("found_port", -1).apply()
-                    startAsForeground(searchingNotification())
-                    // Wake the island for the active pairing session even when the
-                    // user has not enabled permanent display.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
-                        runCatching {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(Intent(this, DynamicIslandOverlayService::class.java))
-                            } else {
-                                startService(Intent(this, DynamicIslandOverlayService::class.java))
-                            }
-                        }.onFailure {
-                            Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
-                        }
-                    }
-                    if (mdns == null) {
-                        mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
-                    }
-                    serviceScope.launch {
-                        kotlinx.coroutines.delay(120_000)
-                        val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-                        if (state == "searching") {
-                            mdns?.stop()
-                            finishWithMessage(getString(R.string.pairing_search_timeout))
-                        }
+                    reconnectFallback = false
+                    if (isReconnect && hasPairedKey()) {
+                        // Fast reconnect: reuse the persisted, already-paired ADB key and
+                        // skip the pairing-code exchange. Discover the TLS connect port
+                        // through mDNS and connect directly.
+                        reconnectFallback = true
+                        verifyingConnection = false
+                        AdbSessionManager.close()
+                        mdns?.stop(); mdns = null
+                        connectMdns?.stop(); connectMdns = null
+                        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+                            .putBoolean("activated", false).remove("backend").remove("shell_uid")
+                            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").putString("result", "")
+                            .putBoolean("auto_capture_submitted", false)
+                            .remove("found_host").putInt("found_port", -1).apply()
+                        startAsForeground(workingNotification())
+                        startAdbConnectDiscovery()
+                    } else {
+                        beginPairingDiscovery()
                     }
                 } catch (error: Throwable) {
-                    Log.e("SaltfishAdbPairing", "Unable to start wireless pairing discovery", error)
+                    Log.e("SaltfishAdbPairing", "Unable to start wireless pairing", error)
                     finishWithMessage(getString(R.string.pairing_discovery_failed))
                 }
             }
@@ -215,6 +205,10 @@ class AdbPairingService : Service() {
                             if (it is kotlinx.coroutines.CancellationException) throw it
                         }
                         if (result.isSuccess && result.getOrDefault(false)) {
+                            // The key is now registered with the system adbd. Record it
+                            // so future starts can skip pairing and reconnect directly.
+                            reconnectFallback = false
+                            getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).edit().putBoolean("paired", true).apply()
                             mdns?.stop()
                             mdns = null
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
@@ -249,6 +243,54 @@ class AdbPairingService : Service() {
         }
     }
 
+    /**
+     * Full pairing flow: reset activation, discover the pairing endpoint and wait
+     * for the user's pairing code. Used on first activation and as the fallback
+     * when a fast reconnect fails because the key is no longer registered.
+     */
+    private fun beginPairingDiscovery() {
+        verifyingConnection = false
+        AdbSessionManager.close()
+        mdns?.stop(); mdns = null
+        connectMdns?.stop(); connectMdns = null
+        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+            .putBoolean("activated", false).remove("backend").remove("shell_uid")
+            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("state", "searching").putString("result", "")
+            .putBoolean("auto_capture_submitted", false)
+            .remove("found_host").putInt("found_port", -1).apply()
+        startAsForeground(searchingNotification())
+        // Wake the island for the active pairing session even when the
+        // user has not enabled permanent display.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(Intent(this, DynamicIslandOverlayService::class.java))
+                } else {
+                    startService(Intent(this, DynamicIslandOverlayService::class.java))
+                }
+            }.onFailure {
+                Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
+            }
+        }
+        if (mdns == null) {
+            mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
+        }
+        serviceScope.launch {
+            kotlinx.coroutines.delay(120_000)
+            val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+            if (state == "searching") {
+                mdns?.stop()
+                finishWithMessage(getString(R.string.pairing_search_timeout))
+            }
+        }
+    }
+
+    private fun hasPairedKey(): Boolean {
+        return getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).getBoolean("paired", false)
+    }
+
     private fun startAdbConnectDiscovery() {
         connectMdns?.stop()
         connectMdns = AdbMdns(this, AdbMdns.TLS_CONNECT, connectObserver).also { it.start() }
@@ -257,7 +299,15 @@ class AdbPairingService : Service() {
             if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "") == "connecting") {
                 connectMdns?.stop()
                 connectMdns = null
-                finishWithMessage(getString(R.string.pairing_connect_failed))
+                if (reconnectFallback) {
+                    // The stored key is no longer accepted (wireless debugging was
+                    // reset, or the port moved). Fall back to a fresh pairing flow
+                    // so the user is not left with a dead "connection failed" state.
+                    reconnectFallback = false
+                    beginPairingDiscovery()
+                } else {
+                    finishWithMessage(getString(R.string.pairing_connect_failed))
+                }
             }
         }
     }
