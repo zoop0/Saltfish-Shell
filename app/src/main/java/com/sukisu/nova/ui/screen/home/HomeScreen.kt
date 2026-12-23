@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -100,6 +101,8 @@ fun HomePager(
         }
     }
     val homeViewModel = viewModel<HomeViewModel>()
+    val homeLoadState by homeViewModel.uiState.collectAsState()
+    val authorizedAppCount = homeLoadState.content?.superuserCount?.toString() ?: "—"
     var shellSessionConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
     LaunchedEffect(isCurrentPage) {
@@ -219,7 +222,7 @@ fun HomePager(
         }
 
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 184.dp),
             shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
@@ -250,6 +253,12 @@ fun HomePager(
                     }
                 }
                 Text(
+                    if (activationValid) "运行中" else "未启动",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (activationValid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
                     stringResource(R.string.home_shell_description),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
@@ -270,12 +279,12 @@ fun HomePager(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("授权应用", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        stringResource(if (shellSessionConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
-                        style = MaterialTheme.typography.bodyMedium,
+                        authorizedAppCount,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
