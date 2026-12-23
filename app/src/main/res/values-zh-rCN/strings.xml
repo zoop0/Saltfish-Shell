@@ -86,7 +86,7 @@
     <string name="about_developer">研发</string>
     <string name="about_support">支持组</string>
     <string name="about_contributors">上游作者与项目</string>
-    <string name="about_contributors_hint">拖动浏览，双指缩放，点击头像打开主页。</string>
+    <string name="about_contributors_hint">拖动浏览，双指缩放，点击作者头像或项目图标打开对应主页。</string>
     <string name="about_wordmark_hint">每个字符都来自贡献者的名字，双指放大查看。</string>
     <string name="module_uninstall_confirm">确定要卸载模块 %s 吗？</string>
     <string name="metamodule_uninstall_confirm">确定要卸载模块 %s 吗？此操作将影响所有模块，并且元模块提供的某些功能（如挂载）将不再工作</string>
