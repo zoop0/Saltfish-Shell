@@ -170,7 +170,8 @@ fun ActivationScreen(onBack: () -> Unit) {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted || canUseOverlayIsland(context)) {
-            if (startPairingService(context)) {
+            val reconnect = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
+            if (startPairingService(context, reconnect = reconnect)) {
                 startDynamicIslandOverlay(context)
                 openSelectedDebugSettings(context, selected)
             } else {
@@ -189,6 +190,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
         val notifications = context.getSystemService(android.app.NotificationManager::class.java)
         val overlayAvailable = canUseOverlayIsland(context)
+        val reconnect = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
         val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         // Request notification access even when the island can be shown: the notification
@@ -199,7 +201,7 @@ fun ActivationScreen(onBack: () -> Unit) {
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
-        } else if (startPairingService(context)) {
+        } else if (startPairingService(context, reconnect = reconnect)) {
             startDynamicIslandOverlay(context)
             openSelectedDebugSettings(context, selected)
         } else {
@@ -465,7 +467,7 @@ private fun canUseOverlayIsland(context: android.content.Context): Boolean {
     return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
 }
 
-private fun startPairingService(context: android.content.Context): Boolean {
+private fun startPairingService(context: android.content.Context, reconnect: Boolean = false): Boolean {
     val notifications = context.getSystemService(android.app.NotificationManager::class.java)
     val overlayAvailable = canUseOverlayIsland(context)
     if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) return false
@@ -473,8 +475,9 @@ private fun startPairingService(context: android.content.Context): Boolean {
         val channel = notifications?.getNotificationChannel("saltfish_adb_pairing_v2")
         if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE && !overlayAvailable) return false
     }
+    val intent = if (reconnect) AdbPairingService.reconnectIntent(context) else AdbPairingService.startIntent(context)
     return runCatching {
-        ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
+        ContextCompat.startForegroundService(context, intent)
         true
     }.onFailure {
         android.util.Log.e("SaltfishPairing", "Unable to start ADB pairing service", it)
