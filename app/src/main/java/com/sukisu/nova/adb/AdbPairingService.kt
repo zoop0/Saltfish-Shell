@@ -46,9 +46,6 @@ class AdbPairingService : Service() {
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
     private var verifyingConnection = false
-    // When true, a failed TLS-connect attempt falls back to a fresh pairing flow
-    // instead of reporting a dead-end error. Only the fast-reconnect path sets this.
-    private var reconnectFallback = false
     private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
         val port = endpoint.port
         when {
@@ -144,12 +141,10 @@ class AdbPairingService : Service() {
             ACTION_START, ACTION_RECONNECT -> {
                 val isReconnect = intent.action == ACTION_RECONNECT
                 try {
-                    reconnectFallback = false
                     if (isReconnect && hasPairedKey()) {
                         // Fast reconnect: reuse the persisted, already-paired ADB key and
                         // skip the pairing-code exchange. Discover the TLS connect port
                         // through mDNS and connect directly.
-                        reconnectFallback = true
                         verifyingConnection = false
                         AdbSessionManager.close()
                         mdns?.stop(); mdns = null
@@ -207,7 +202,6 @@ class AdbPairingService : Service() {
                         if (result.isSuccess && result.getOrDefault(false)) {
                             // The key is now registered with the system adbd. Record it
                             // so future starts can skip pairing and reconnect directly.
-                            reconnectFallback = false
                             getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).edit().putBoolean("paired", true).apply()
                             mdns?.stop()
                             mdns = null
@@ -245,8 +239,8 @@ class AdbPairingService : Service() {
 
     /**
      * Full pairing flow: reset activation, discover the pairing endpoint and wait
-     * for the user's pairing code. Used on first activation and as the fallback
-     * when a fast reconnect fails because the key is no longer registered.
+     * for the user's pairing code. Used on first activation and when the user
+     * explicitly chooses to re-pair after a failed reconnect.
      */
     private fun beginPairingDiscovery() {
         verifyingConnection = false
@@ -299,15 +293,9 @@ class AdbPairingService : Service() {
             if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "") == "connecting") {
                 connectMdns?.stop()
                 connectMdns = null
-                if (reconnectFallback) {
-                    // The stored key is no longer accepted (wireless debugging was
-                    // reset, or the port moved). Fall back to a fresh pairing flow
-                    // so the user is not left with a dead "connection failed" state.
-                    reconnectFallback = false
-                    beginPairingDiscovery()
-                } else {
-                    finishWithMessage(getString(R.string.pairing_connect_failed))
-                }
+                // Keep the paired-key marker intact so the activation screen can
+                // offer "open wireless debugging and retry" without re-pairing.
+                finishWithMessage(getString(R.string.pairing_connect_failed))
             }
         }
     }
