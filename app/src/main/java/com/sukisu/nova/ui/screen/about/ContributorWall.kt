@@ -218,7 +218,7 @@ fun ContributorWall(
         ) {
             contributors.forEachIndexed { index, contributor ->
                 key(contributor.login) {
-                    val avatar = rememberContributorAvatar(contributor.login)
+                    val avatar = rememberContributorAvatar(contributor.login, contributor.avatarAsset)
                     Box(
                         modifier = Modifier
                             .size(avatarSize)
@@ -237,7 +237,14 @@ fun ContributorWall(
                             .semantics { contentDescription = contributor.login },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (avatar != null) {
+                        if (contributor.drawableRes != null) {
+                            Image(
+                                painter = painterResource(contributor.drawableRes),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(avatarSize),
+                            )
+                        } else if (avatar != null) {
                             Image(
                                 bitmap = avatar,
                                 contentDescription = null,
