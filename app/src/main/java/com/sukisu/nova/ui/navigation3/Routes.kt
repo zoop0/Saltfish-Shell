@@ -35,10 +35,6 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object DynamicIslandSettings : Route
-
-    @Parcelize
-    @Serializable
     data object MoreSettings : Route
 
     @Parcelize
@@ -63,19 +59,7 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
-    data object BatteryMagic : Route
-
-    @Parcelize
-    @Serializable
     data object PerformanceBoost : Route
-
-    @Parcelize
-    @Serializable
-    data object BypassCharging : Route
-
-    @Parcelize
-    @Serializable
-    data object ChargingLimit : Route
 
     @Parcelize
     @Serializable
@@ -260,4 +244,16 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object AiSettings : Route
+
+    @Parcelize
+    @Serializable
+    data object AnimationSpeed : Route
+
+    @Parcelize
+    @Serializable
+    data object MemoryCleanup : Route
+
+    @Parcelize
+    @Serializable
+    data object DisplayScale : Route
 }
