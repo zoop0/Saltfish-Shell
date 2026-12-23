@@ -280,9 +280,64 @@ fun SettingPagerMiuix(
                             title = stringResource(R.string.live_fps_title),
                             summary = stringResource(R.string.live_fps_desc_short),
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.LiveFp)
-                        }
+                            onClick = { navigator.push(Route.LiveFps) },
+                        )
+                        SwitchPreference(
+                            title = "降权（SU 仅走 ADB/Shell）",
+                            summary = when (uiState.shellSuAdbOnlyStatus) {
+                                "unsupported" -> "当前内核不支持该功能"
+                                "managed" -> "由模块/策略管控，不可手动修改"
+                                "forced" -> "已被内核强制设置"
+                                else -> "让 SU 请求只通过 Shell（UID 2000）执行，不直接提权"
+                            },
+                            startAction = { Icon(Icons.Rounded.Security, contentDescription = null, tint = colorScheme.onBackground) },
+                            enabled = uiState.shellSuAdbOnlyStatus == "supported",
+                            checked = uiState.isShellSuAdbOnlyEnabled,
+                            onCheckedChange = actions.onSetShellSuAdbOnlyEnabled,
+                        )
+                        SwitchPreference(
+                            title = "开机自启",
+                            summary = "开机后自动恢复 Shell 激活（需已配对；无 root 时无线调试重启后关闭，可能需手动打开）",
+                            startAction = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colorScheme.onBackground) },
+                            checked = shellBootAutostart,
+                            onCheckedChange = {
+                                shellBootAutostart = it
+                                bootAutostartPrefs.edit().putBoolean("enabled", it).apply()
+                            },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_more),
+                            summary = stringResource(R.string.settings_more_desc),
+                            startAction = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.MoreSettings) },
+                        )
                     }
+
+
+
+
+                    AppCard(
+                        modifier = Modifier
+                            .bringIntoViewRequester(requester(SettingsSection.DIAGNOSTICS))
+                            .padding(vertical = 12.dp)
+                            .fillMaxWidth(),
+                        colors = backgroundAwareCardColors(),
+                    ) {
+                        val about = customText(CustomTextKey.PAGE_ABOUT)
+                        ArrowPreference(
+                            title = about,
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Info,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = about,
+                                    tint = colorScheme.onBackground
+                                )
+                            },
+                            onClick = actions.onOpenAbout,
+                        )
+                    }
+                    Spacer(Modifier.height(bottomInnerPadding))
                 }
             }
         }
