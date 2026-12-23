@@ -41,6 +41,14 @@ private fun loadContributors(context: Context): List<Contributor> = runCatching 
     context.assets.open(CONTRIBUTORS_JSON).use { json.decodeFromString<List<Contributor>>(it.readBytes().decodeToString()) }
 }.onFailure { Log.w(TAG, "load contributors failed", it) }
     .getOrDefault(emptyList())
+    .plus(
+        Contributor(
+            login = "Zako Mask",
+            profileUrl = "https://github.com/Dr-TSNG/ZygiskNext",
+            isProject = true,
+            drawableRes = R.drawable.ic_launcher_foreground_zako,
+        )
+    )
     .also { contributorsCache = it }
 
 private fun loadAvatar(context: Context, login: String, avatarAsset: String?): ImageBitmap? = runCatching {
