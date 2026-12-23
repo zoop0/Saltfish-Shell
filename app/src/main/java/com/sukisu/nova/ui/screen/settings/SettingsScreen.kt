@@ -113,8 +113,6 @@ fun SettingPager(
                     onClick = { navigator.push(Route.BatteryMagic) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
-                SettingsAction(stringResource(R.string.island_title), stringResource(R.string.island_enable_desc), Icons.Rounded.Palette,
-                    onClick = { navigator.push(Route.DynamicIslandSettings) })
                 SettingsAction("动画加速", "关闭/调快系统动画，提升流畅度", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.AnimationSpeed) })
                 SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
