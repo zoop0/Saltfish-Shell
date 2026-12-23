@@ -976,6 +976,8 @@
     <string name="custom_text_group_page_main">主要分页抬头</string>
     <string name="custom_text_group_page_feature">功能与设置页面抬头</string>
     <string name="custom_text_group_settings">设置项</string>
+    <string name="theme_settings_tab_theme">主题</string>
+    <string name="theme_settings_tab_appearance">外观</string>
     <string name="theme_store_title">主题商店</string>
     <string name="theme_store_summary">浏览、投稿并应用在线主题</string>
     <string name="theme_store_open_confirm">是否前往主题商店浏览、投稿并应用在线主题？</string>
@@ -997,6 +999,7 @@
     <string name="theme_store_transfer_speed">%1$s/s</string>
     <string name="theme_store_transfer_eta">剩余 %1$s</string>
     <string name="theme_store_requires_manager">需要更新管理器</string>
+    <string name="theme_store_requires_manager_version">需要更新管理器：最低版本代码 %1$d，当前 %2$d</string>
     <string name="theme_store_download_failed">主题下载失败</string>
     <string name="theme_store_offline">正在显示缓存的目录</string>
     <string name="theme_store_by_author">作者：%1$s</string>

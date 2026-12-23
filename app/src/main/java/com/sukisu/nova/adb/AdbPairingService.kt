@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
+        const val ACTION_RECONNECT = "com.sukisu.nova.adb.RECONNECT"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val EXTRA_PORT = "pairing_port"
@@ -115,10 +116,43 @@ class AdbPairingService : Service() {
                     }
                     "working", "connecting" -> {
                         // The in-flight TLS coroutine cannot be reconstructed after process death.
-                        finishWithMessage(getString(R.string.pairing_connect_failed))
+                        // Re-run the authenticated TLS-connect discovery using the saved ADB key.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
+                    }
+                    "connected" -> {
+                        // The service process may be reclaimed after a successful pairing.
+                        // The pairing key is persistent, so restore the shell session without
+                        // asking the user to pair again.
+                        startAsForeground(workingNotification())
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("state", "connecting").apply()
+                        startAdbConnectDiscovery()
                     }
                     else -> return START_NOT_STICKY
                 }
+            }
+            ACTION_RECONNECT -> {
+                // Reuse the saved pairing identity; once Android Wireless Debugging is on,
+                // mDNS discovers the current TLS-connect port without asking for the code again.
+                if (AdbSessionManager.isConnected()) return START_STICKY
+                val savedState = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString("state", "idle")
+                val hasSavedAdbIdentity = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+                    .getString("backend", null) == "adb_shell"
+                if (savedState !in setOf("connected", "connecting") && !hasSavedAdbIdentity) return START_NOT_STICKY
+                verifyingConnection = false
+                mdns?.stop()
+                connectMdns?.stop()
+                mdns = null
+                connectMdns = null
+                startAsForeground(workingNotification())
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("state", "connecting").apply()
+                startAdbConnectDiscovery()
+                return START_STICKY
             }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
@@ -152,19 +186,6 @@ class AdbPairingService : Service() {
                         .putBoolean("auto_capture_submitted", false)
                         .remove("found_host").putInt("found_port", -1).apply()
                     startAsForeground(searchingNotification())
-                    // Wake the island for the active pairing session even when the
-                    // user has not enabled permanent display.
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
-                        runCatching {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(Intent(this, DynamicIslandOverlayService::class.java))
-                            } else {
-                                startService(Intent(this, DynamicIslandOverlayService::class.java))
-                            }
-                        }.onFailure {
-                            Log.w("SaltfishAdbPairing", "Unable to wake dynamic island", it)
-                        }
-                    }
                     if (mdns == null) {
                         mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
                     }
@@ -287,12 +308,23 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
-            getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+            val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
+            val currentBootCount = runCatching {
+                Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            }.getOrDefault(-1)
+            val previousBootCount = activationPrefs.getInt("activation_boot_count", -2)
+            val previousActivationTime = activationPrefs.getLong("activated_elapsed_realtime", 0L)
+            val activationTime = if (
+                activationPrefs.getString("backend", null) == "adb_shell" &&
+                previousBootCount == currentBootCount &&
+                previousActivationTime > 0L
+            ) previousActivationTime else SystemClock.elapsedRealtime()
+            activationPrefs.edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", uid)
-                .putInt("activation_boot_count", runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
-                .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
+                .putInt("activation_boot_count", currentBootCount)
+                .putLong("activated_elapsed_realtime", activationTime)
                 .apply()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {

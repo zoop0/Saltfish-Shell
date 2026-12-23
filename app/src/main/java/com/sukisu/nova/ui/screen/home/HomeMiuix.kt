@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.home
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import java.io.File
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -325,39 +329,51 @@ private fun ShellActiveStatusCardMiuix(
     state: HomeUiState,
     onClick: () -> Unit,
 ) {
-    val container = backgroundAwareColor(colorScheme.primaryContainer)
-    val content = colorScheme.onPrimaryContainer
+    val container = backgroundAwareColor(colorScheme.secondaryContainer)
+    val content = colorScheme.onSecondaryContainer
+    val cardImagePainter = state.homeCardImagePath.takeIf { it.isNotEmpty() }?.let { path ->
+        rememberAsyncImagePainter(
+            model = ImageRequest.Builder(LocalContext.current).data(File(path)).crossfade(true).build(),
+            contentScale = ContentScale.Crop,
+        )
+    }
     AppCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.defaultColors(color = container),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(CardDefaults.CornerRadius)).then(
+            if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+        ),
+        colors = CardDefaults.defaultColors(color = if (cardImagePainter != null) Color.Transparent else container),
         onClick = onClick,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 188.dp)
-                .padding(22.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StatusTag(
-                label = "SHELL",
-                contentColor = content,
-                backgroundColor = colorScheme.primary,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Shell 已启动",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = content,
-                )
-                Text(
-                    text = if (state.shellUid == 0) "Root UID 0" else "ADB Shell UID 2000",
-                    fontSize = 14.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = content,
+        BoxWithConstraints {
+            if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardDecoration)) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircleOutline,
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(27.dp, 31.dp).size(150.dp),
+                    tint = colorScheme.primary.copy(alpha = 0.72f),
+                    contentDescription = null,
                 )
             }
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 188.dp).padding(22.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusTag(label = "SHELL", contentColor = colorScheme.onPrimary, backgroundColor = colorScheme.primary)
+                    StatusTag(label = "ADB", contentColor = colorScheme.onTertiaryContainer, backgroundColor = colorScheme.tertiaryContainer)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!(state.homeCardImagePath.isNotEmpty() && state.hideHomeCardStatusText)) {
+                        Text("已激活", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = content)
+                        Text(
+                            text = "ADB Shell UID ${state.shellUid ?: 2000}",
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = content.copy(alpha = 0.82f),
+                        )
+                    }
+                }
+            }
+            HomeCardStickerOverlays(stickers = state.homeCardStickers, cardWidth = maxWidth)
         }
     }
 }
@@ -571,10 +587,25 @@ private fun StatsRow(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    val tiles = buildList {
-        state.superuserCount?.let { add(Triple(it, R.string.superuser, actions.onSuperuserClick)) }
-        state.moduleCount?.let { add(Triple(it, R.string.module, actions.onModuleClick)) }
-        state.kpmCount?.let { add(Triple(it, R.string.kpm_title, null)) }
+    val runtimeNow by produceState(SystemClock.elapsedRealtime(), state.shellActivatedElapsedRealtime) {
+        while (true) {
+            value = SystemClock.elapsedRealtime()
+            delay(1000)
+        }
+    }
+    val runtimeMs = (runtimeNow - state.shellActivatedElapsedRealtime).coerceAtLeast(0L)
+    val runtimeText = if (state.shellActivatedElapsedRealtime > 0L) {
+        val totalSeconds = runtimeMs / 1000L
+        "%02d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60, totalSeconds % 60)
+    } else "—"
+    val tiles: List<Triple<String, String, (() -> Unit)?>> = if (state.isShellActive) {
+        listOf(Triple("1", "已授权应用", null), Triple(runtimeText, "运行时长", null))
+    } else {
+        buildList {
+            state.superuserCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_SUPERUSER), actions.onSuperuserClick)) }
+            state.moduleCount?.let { add(Triple(it.toString(), customText(CustomTextKey.HOME_STATS_MODULE), actions.onModuleClick)) }
+            state.kpmCount?.let { add(Triple(it.toString(), stringResource(R.string.kpm_title), null)) }
+        }
     }
     if (tiles.isEmpty()) return
 
@@ -582,7 +613,7 @@ private fun StatsRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        tiles.forEach { (count, label, onClick) ->
+        tiles.forEach { (value, label, onClick) ->
             AppCard(
                 modifier = Modifier.weight(1f),
                 colors = backgroundAwareCardColors(),
@@ -591,28 +622,11 @@ private fun StatsRow(
                 pressFeedbackType = PressFeedbackType.Sink
             ) {
                 Column(
-                    modifier = Modifier
-                        .height(88.dp)
-                        .padding(14.dp),
+                    modifier = Modifier.height(88.dp).padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = count.toString(),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface,
-                    )
-                    val labelText = when (label) {
-                        R.string.superuser -> customText(CustomTextKey.HOME_STATS_SUPERUSER)
-                        R.string.module -> customText(CustomTextKey.HOME_STATS_MODULE)
-                        else -> stringResource(label)
-                    }
-                    Text(
-                        text = labelText,
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
+                    Text(text = value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurface)
+                    Text(text = label, fontSize = MiuixTheme.textStyles.body2.fontSize, color = colorScheme.onSurfaceVariantSummary, maxLines = 1)
                 }
             }
         }
@@ -624,7 +638,7 @@ private fun SupportLinks(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
+    val learnMoreUrl = "https://github.com/zoop0/Saltfish-Shell"
 
     AppCard(
         modifier = modifier,
@@ -644,12 +658,12 @@ private fun SupportLinks(
             onClick = { onOpenUrl("https://opencollective.com/SukiSU-Ultra") },
         )
         ArrowPreference(
-            title = stringResource(R.string.home_learn_kernelsu),
+            title = "了解 Saltfish Shell",
             summary = stringResource(R.string.home_click_to_learn_kernelsu),
             startAction = {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = stringResource(R.string.home_learn_kernelsu),
+                    contentDescription = "了解 Saltfish Shell",
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
                 )

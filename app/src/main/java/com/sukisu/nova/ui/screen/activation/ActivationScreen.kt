@@ -3,7 +3,6 @@ package com.sukisu.nova.ui.screen.activation
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -59,7 +58,6 @@ import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.adb.DynamicIslandOverlayService
 import com.sukisu.nova.R
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
@@ -169,14 +167,12 @@ fun ActivationScreen(onBack: () -> Unit) {
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted || canUseOverlayIsland(context)) {
-            if (startPairingService(context)) {
-                startDynamicIslandOverlay(context)
-                openSelectedDebugSettings(context, selected)
-            } else {
+        if (granted) {
+            if (startPairingService(context)) openSelectedDebugSettings(context, selected)
+            else {
                 isConnecting = false
                 status = context.getString(R.string.pairing_start_failed)
-                if (!canUseOverlayIsland(context)) openPairingNotificationSettings(context)
+                openPairingNotificationSettings(context)
             }
         } else {
             isConnecting = false
@@ -188,24 +184,19 @@ fun ActivationScreen(onBack: () -> Unit) {
     fun beginWirelessPairing() {
         pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
         val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-        val overlayAvailable = canUseOverlayIsland(context)
         val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        // Request notification access even when the island can be shown: the notification
-        // RemoteInput action is the recovery path if an OEM blocks overlay windows or IME.
         if (notificationPermissionMissing) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
+        } else if (notifications?.areNotificationsEnabled() != true) {
             isConnecting = false
             status = context.getString(R.string.pairing_notification_permission_required)
             openPairingNotificationSettings(context)
         } else if (startPairingService(context)) {
-            startDynamicIslandOverlay(context)
             openSelectedDebugSettings(context, selected)
         } else {
             isConnecting = false
             status = context.getString(R.string.pairing_start_failed)
-            if (!overlayAvailable) openPairingNotificationSettings(context)
         }
     }
 
@@ -321,7 +312,21 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
                                 when (selected) {
                                     ActivationMethod.WIRELESS -> {
-                                        if (Build.VERSION.SDK_INT >= 37 &&
+                                        val savedPairing = pairingPrefs.getString("state", "idle") == "connected" ||
+                                            prefs.getString("backend", null) == "adb_shell"
+                                        if (savedPairing) {
+                                            runCatching {
+                                                ContextCompat.startForegroundService(
+                                                    context,
+                                                    Intent(context, AdbPairingService::class.java).setAction(AdbPairingService.ACTION_RECONNECT),
+                                                )
+                                            }.onSuccess {
+                                                status = context.getString(R.string.pairing_connecting)
+                                            }.onFailure {
+                                                isConnecting = false
+                                                status = it.message ?: context.getString(R.string.pairing_start_failed)
+                                            }
+                                        } else if (Build.VERSION.SDK_INT >= 37 &&
                                             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
                                         ) localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                                         else beginWirelessPairing()
@@ -459,19 +464,12 @@ private fun openPairingNotificationSettings(context: android.content.Context) {
     runCatching { context.startActivity(intent) }
 }
 
-private fun canUseOverlayIsland(context: android.content.Context): Boolean {
-    // Pairing owns a temporary island; the user's persistent-island toggle only
-    // controls the idle/persistent presentation, not this pairing interaction.
-    return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
-}
-
 private fun startPairingService(context: android.content.Context): Boolean {
     val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-    val overlayAvailable = canUseOverlayIsland(context)
-    if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) return false
+    if (notifications?.areNotificationsEnabled() != true) return false
     if (Build.VERSION.SDK_INT >= 26) {
-        val channel = notifications?.getNotificationChannel("saltfish_adb_pairing_v2")
-        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE && !overlayAvailable) return false
+        val channel = notifications.getNotificationChannel("saltfish_adb_pairing_v2")
+        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
     }
     return runCatching {
         ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context))
@@ -481,24 +479,7 @@ private fun startPairingService(context: android.content.Context): Boolean {
     }.getOrDefault(false)
 }
 
-private fun startDynamicIslandOverlay(context: android.content.Context) {
-    if (Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)) {
-        runCatching { context.startService(Intent(context, DynamicIslandOverlayService::class.java)) }
-            .onFailure { android.util.Log.w("SaltfishPairing", "Unable to show Dynamic Island overlay", it) }
-    }
-}
-
 private fun openDeveloperOptions(context: android.content.Context) {
-    val pairingPrefs = context.getSharedPreferences(AdbPairingService.PREFS, 0)
-    val pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
-    val islandEnabled = context.getSharedPreferences("saltfish_dynamic_island", 0).let { prefs ->
-        prefs.getBoolean("enabled", false) && prefs.getBoolean("persistent", false)
-    }
-    if (Settings.canDrawOverlays(context) &&
-        (pairingState in setOf("searching", "found", "working", "connecting") || islandEnabled)
-    ) {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, DynamicIslandOverlayService::class.java)) }
-    }
     runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
         .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
 }
