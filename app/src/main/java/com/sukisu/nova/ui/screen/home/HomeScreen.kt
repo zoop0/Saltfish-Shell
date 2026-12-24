@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
@@ -191,13 +189,14 @@ fun HomePager(
             }
         }
     }
-    val runtimeText = if (!activationValid) "—" else {
+    val runtimeCompactText = if (!activationValid) "—" else {
         val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
         val minutes = (elapsedSeconds % 3600L) / 60L
         val seconds = elapsedSeconds % 60L
-        stringResource(R.string.home_runtime_elapsed, days, hours, minutes, seconds)
+        if (days > 0) String.format("%d天%02d:%02d", days, hours, minutes)
+        else String.format("%02d:%02d:%02d", hours, minutes, seconds)
     }
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
@@ -267,45 +266,25 @@ fun HomePager(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card(
-                modifier = Modifier.weight(1f).aspectRatio(1f),
-                shape = RoundedCornerShape(20.dp),
-                onClick = { scope.launch { mainPagerState.animateToPage(1) } },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.home_authorized_apps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    Text(
-                        authorizedAppCount,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            Card(
-                modifier = Modifier.weight(1f).aspectRatio(1f),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.home_runtime), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    Text(runtimeText, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 3)
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SmallStatTile(
+                value = authorizedAppCount,
+                label = stringResource(R.string.home_authorized_apps),
+                modifier = Modifier.weight(1f),
+            )
+            SmallStatTile(
+                value = runtimeCompactText,
+                label = stringResource(R.string.home_runtime),
+                modifier = Modifier.weight(1f),
+            )
+            SmallStatTile(
+                value = if (activationValid) "2000" else "—",
+                label = "Shell UID",
+                modifier = Modifier.weight(1f),
+            )
         }
 
         Card(
@@ -366,11 +345,16 @@ private fun MaterialShellHeroCard(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(28.dp)
     Card(
-        modifier = Modifier.fillMaxWidth().height(148.dp),
+        modifier = Modifier.fillMaxWidth().height(168.dp),
         shape = shape,
         onClick = onClick,
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 14.dp,
+            pressedElevation = 6.dp,
+            focusedElevation = 14.dp,
+        ),
         colors = CardDefaults.cardColors(
             containerColor = colors.primary,
             contentColor = colors.onPrimary,
@@ -423,9 +407,14 @@ private fun MiuixShellHeroCard(
     val tagBackground = colors.tertiaryContainer
     val tagContent = colors.onTertiaryContainer
     Card(
-        modifier = Modifier.fillMaxWidth().height(168.dp),
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().height(176.dp),
+        shape = RoundedCornerShape(26.dp),
         onClick = onClick,
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 12.dp,
+            pressedElevation = 5.dp,
+            focusedElevation = 12.dp,
+        ),
         colors = CardDefaults.cardColors(
             containerColor = heroColor,
             contentColor = colors.onSurface,
@@ -442,7 +431,7 @@ private fun MiuixShellHeroCard(
                 tint = (if (activated) accentColor else colors.onSurface.copy(alpha = 0.28f)).copy(alpha = 0.82f),
             )
             Column(
-                modifier = Modifier.fillMaxSize().padding(14.dp),
+                modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -467,6 +456,44 @@ private fun MiuixShellHeroCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SmallStatTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.height(88.dp),
+        shape = RoundedCornerShape(22.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
