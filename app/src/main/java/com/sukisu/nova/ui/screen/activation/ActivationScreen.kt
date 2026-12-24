@@ -59,6 +59,7 @@ import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.PairingCodeAccessibilityService
 import com.sukisu.nova.R
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
@@ -111,6 +112,8 @@ fun ActivationScreen(onBack: () -> Unit) {
     var pairingCodeInput by remember { mutableStateOf("") }
     var pairingInputError by remember { mutableStateOf<String?>(null) }
     var showPairingDialog by remember { mutableStateOf(pairingPrefs.getString("state", "idle") in setOf("searching", "found")) }
+    var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
+    var pendingOpenSettings by remember { mutableStateOf(true) }
     fun selectMethod(method: ActivationMethod) {
         selected = method
         if (method == ActivationMethod.WIRELESS && pairingState in setOf("searching", "found")) showPairingDialog = true
@@ -147,6 +150,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
         pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
         if (pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
             val discoveredPort = pairingPrefs.getInt("found_port", -1)
@@ -167,44 +171,58 @@ fun ActivationScreen(onBack: () -> Unit) {
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted || canUseOverlayIsland(context)) {
-            val reconnect = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
-            if (startPairingService(context, reconnect = reconnect)) {
+    ) { _ ->
+        // Notifications are optional now that the in-app pairing dialog is always
+        // available; start pairing even if the user declined the prompt.
+        if (startPairingService(context, reconnect = false)) {
+            if (pendingOpenSettings) {
                 openSelectedDebugSettings(context, selected)
             } else {
-                isConnecting = false
-                status = context.getString(R.string.pairing_start_failed)
-                if (!canUseOverlayIsland(context)) openPairingNotificationSettings(context)
+                showPairingDialog = true
             }
         } else {
             isConnecting = false
-            status = context.getString(R.string.pairing_notification_permission_required)
-            openPairingNotificationSettings(context)
+            status = "无法启动配对服务，请重试。"
+        }
+    }
+
+    fun launchPairingFlow(openSettings: Boolean) {
+        pendingOpenSettings = openSettings
+        pairingError = null
+        pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
+        val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (notificationPermissionMissing) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        if (startPairingService(context, reconnect = false)) {
+            if (openSettings) {
+                openSelectedDebugSettings(context, selected)
+            } else {
+                showPairingDialog = true
+            }
+        } else {
+            isConnecting = false
+            status = "无法启动配对服务，请重试。"
         }
     }
 
     fun beginWirelessPairing() {
-        pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
-        val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-        val overlayAvailable = canUseOverlayIsland(context)
-        val reconnect = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
-        val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        // Request notification access even when the island can be shown: the notification
-        // RemoteInput action is the recovery path if an OEM blocks overlay windows or IME.
-        if (notificationPermissionMissing) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) {
-            isConnecting = false
-            status = context.getString(R.string.pairing_notification_permission_required)
-            openPairingNotificationSettings(context)
-        } else if (startPairingService(context, reconnect = reconnect)) {
-            openSelectedDebugSettings(context, selected)
+        launchPairingFlow(openSettings = true)
+    }
+
+    fun openManualPairingDialog() {
+        pairingState = pairingPrefs.getString("state", "idle") ?: "idle"
+        val discoveredPort = pairingPrefs.getInt("found_port", -1)
+        if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
+        if (pairingState in setOf("searching", "found")) {
+            pairingError = null
+            showPairingDialog = true
         } else {
-            isConnecting = false
-            status = context.getString(R.string.pairing_start_failed)
-            if (!overlayAvailable) openPairingNotificationSettings(context)
+            // Start a fresh pairing session without leaving the app; the dialog
+            // accepts the port and six-digit code shown in Wireless debugging.
+            launchPairingFlow(openSettings = false)
         }
     }
 
@@ -224,10 +242,17 @@ fun ActivationScreen(onBack: () -> Unit) {
         val parsedPort = pairingPortInput.toIntOrNull()
         AlertDialog(
             onDismissRequest = { showPairingDialog = false },
-            title = { Text(stringResource(R.string.pairing_service_found_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (pairingState == "found") R.string.pairing_service_found_title
+                        else R.string.pairing_enter_code
+                    )
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.pairing_manual_dialog_hint))
+                    Text("请输入 Android 系统“使用配对码配对设备”页面显示的六位配对码；端口通常会自动填入，也可以手动修改。")
                     OutlinedTextField(
                         value = pairingPortInput,
                         onValueChange = { pairingPortInput = it.filter(Char::isDigit).take(5); pairingInputError = null },
@@ -257,7 +282,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     isConnecting = true
                                     status = context.getString(R.string.pairing_working_text)
                                 }
-                                .onFailure { pairingInputError = it.message ?: context.getString(R.string.pairing_start_failed) }
+                                .onFailure { pairingInputError = it.message ?: "配对失败，请检查配对码和端口后重试。" }
                         }
                     },
                 ) { Text(stringResource(R.string.pairing_submit_code)) }
@@ -433,11 +458,30 @@ fun ActivationScreen(onBack: () -> Unit) {
                         )
                         if (pairingState == "found") {
                             Text(
-                                stringResource(R.string.pairing_notification_fallback_hint),
+                                "已发现配对服务：请返回 Saltfish Shell 输入六位配对码，或在通知栏的配对通知中输入。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                         }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(onClick = { openManualPairingDialog() }) {
+                                Text(stringResource(R.string.pairing_enter_code))
+                            }
+                            if (!accessibilityEnabled) {
+                                TextButton(onClick = { openAccessibilitySettings(context) }) {
+                                    Text("自动读取配对码")
+                                }
+                            }
+                        }
+                        Text(
+                            if (accessibilityEnabled) "无障碍自动读取已开启：打开系统的“使用配对码配对设备”后会自动填入并提交。"
+                            else "也可以开启无障碍自动读取配对码；未开启时可返回本页手动输入配对码和端口。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
                     }
                 }
             } else {
@@ -469,34 +513,11 @@ private fun MethodRow(
 }
 
 
-private fun openPairingNotificationSettings(context: android.content.Context) {
-    val manager = context.getSystemService(android.app.NotificationManager::class.java)
-    val channel = if (Build.VERSION.SDK_INT >= 26) manager?.getNotificationChannel("saltfish_adb_pairing_v2") else null
-    val intent = if (Build.VERSION.SDK_INT >= 26 && channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE) {
-        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            .putExtra(Settings.EXTRA_CHANNEL_ID, "saltfish_adb_pairing_v2")
-    } else {
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    }
-    runCatching { context.startActivity(intent) }
-}
-
-private fun canUseOverlayIsland(context: android.content.Context): Boolean {
-    // Pairing owns a temporary island; the user's persistent-island toggle only
-    // controls the idle/persistent presentation, not this pairing interaction.
-    return Build.VERSION.SDK_INT >= 26 && Settings.canDrawOverlays(context)
+private fun openAccessibilitySettings(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 }
 
 private fun startPairingService(context: android.content.Context, reconnect: Boolean = false): Boolean {
-    val notifications = context.getSystemService(android.app.NotificationManager::class.java)
-    val overlayAvailable = canUseOverlayIsland(context)
-    if (notifications?.areNotificationsEnabled() != true && !overlayAvailable) return false
-    if (Build.VERSION.SDK_INT >= 26) {
-        val channel = notifications?.getNotificationChannel("saltfish_adb_pairing_v2")
-        if (channel?.importance == android.app.NotificationManager.IMPORTANCE_NONE && !overlayAvailable) return false
-    }
     val intent = if (reconnect) AdbPairingService.reconnectIntent(context) else AdbPairingService.startIntent(context)
     return runCatching {
         ContextCompat.startForegroundService(context, intent)
