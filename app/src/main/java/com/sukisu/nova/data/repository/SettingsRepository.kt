@@ -46,6 +46,10 @@ interface SettingsRepository {
     var themeStoreUploadSource: String
     var themeStoreGridLayout: Boolean
     var homeCardImagePath: String
+    /** Home hero card background used while Shell is not activated. Empty falls back to [homeCardImagePath]. */
+    var homeCardImageInactivePath: String
+    /** Home hero card background used after Shell activation. Empty falls back to [homeCardImagePath]. */
+    var homeCardImageActivePath: String
     
     var hideHomeCardStatusText: Boolean
     

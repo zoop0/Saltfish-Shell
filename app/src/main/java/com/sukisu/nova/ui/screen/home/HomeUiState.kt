@@ -59,6 +59,8 @@ data class HomeUiState(
     val showAiHomeCard: Boolean = false,
     val customHomeTitle: String = "",
     val homeCardImagePath: String = "",
+    val homeCardImageInactivePath: String = "",
+    val homeCardImageActivePath: String = "",
     val hideHomeCardStatusText: Boolean = false,
     val hideHomeCardDecoration: Boolean = false,
     val homeCardStickers: List<HomeCardSticker> = emptyList(),

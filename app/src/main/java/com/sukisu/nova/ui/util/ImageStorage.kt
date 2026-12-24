@@ -28,6 +28,7 @@ object ImageStorage {
     private const val FILE_NAME = "bg_image"
     private const val SYSTEM_WALLPAPER_FILE_NAME = "system_wallpaper"
     private const val HOME_CARD_PREFIX = "home_card_image"
+    private const val HOME_CARD_STATE_PREFIX = "home_card_state_"
     private const val HOME_CARD_STICKER_PREFIX = "home_card_sticker"
     private const val BOTTOM_BAR_ICON_PREFIX = "bottom_bar_icon_"
     private const val BOTTOM_BAR_ICON_MAX_PX = 256
@@ -41,6 +42,8 @@ object ImageStorage {
     private const val ADAPTIVE_DRAFT_BACKGROUND_DARK = "adaptive_draft_bg_dark"
     private const val ADAPTIVE_DRAFT_CARD_LIGHT_PREFIX = "adaptive_draft_card_light_"
     private const val ADAPTIVE_DRAFT_CARD_DARK_PREFIX = "adaptive_draft_card_dark_"
+    private const val ADAPTIVE_CARD_STATE_PREFIX = "adaptive_card_state_"
+    private const val ADAPTIVE_DRAFT_CARD_STATE_PREFIX = "adaptive_draft_card_state_"
     private const val ADAPTIVE_DRAFT_STICKER_LIGHT_PREFIX = "adaptive_draft_sticker_light_"
     private const val ADAPTIVE_DRAFT_STICKER_DARK_PREFIX = "adaptive_draft_sticker_dark_"
     private const val SYSTEM_WALLPAPER_SIGNATURE_FILE_NAME = "system_wallpaper.sig"
@@ -453,7 +456,39 @@ object ImageStorage {
 
     suspend fun clearHomeCardImage(context: Context) = withContext(Dispatchers.IO) {
         backgroundsDir(context)
-            .listFiles { file -> file.name.startsWith(HOME_CARD_PREFIX) }
+            .listFiles { file ->
+                file.name.startsWith(HOME_CARD_PREFIX) || file.name.startsWith(HOME_CARD_STATE_PREFIX)
+            }
+            ?.forEach { it.delete() }
+    }
+
+    suspend fun replaceHomeCardStateImage(
+        context: Context,
+        source: File,
+        active: Boolean,
+    ): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = backgroundsDir(context)
+            val prefix = HOME_CARD_STATE_PREFIX + if (active) "active_" else "inactive_"
+            val target = File(dir, prefix + System.currentTimeMillis())
+            if (!source.renameTo(target)) {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (target.length() == 0L) {
+                target.delete()
+                return@runCatching null
+            }
+            dir.listFiles { file -> file.name.startsWith(prefix) && file != target }
+                ?.forEach { it.delete() }
+            target.absolutePath
+        }.getOrNull()
+    }
+
+    suspend fun clearHomeCardStateImages(context: Context) = withContext(Dispatchers.IO) {
+        backgroundsDir(context)
+            .listFiles { file -> file.name.startsWith(HOME_CARD_STATE_PREFIX) }
             ?.forEach { it.delete() }
     }
 
@@ -633,6 +668,17 @@ object ImageStorage {
         else -> ADAPTIVE_CARD_LIGHT_PREFIX
     }
 
+    private fun adaptiveStateCardPrefix(
+        dark: Boolean,
+        draft: Boolean,
+        active: Boolean,
+    ): String {
+        val mode = if (dark) "dark" else "light"
+        val state = if (active) "active" else "inactive"
+        val root = if (draft) ADAPTIVE_DRAFT_CARD_STATE_PREFIX else ADAPTIVE_CARD_STATE_PREFIX
+        return "${root}${mode}_${state}_"
+    }
+
     private fun adaptiveStickerPrefix(dark: Boolean, draft: Boolean): String = when {
         draft && dark -> ADAPTIVE_DRAFT_STICKER_DARK_PREFIX
         draft -> ADAPTIVE_DRAFT_STICKER_LIGHT_PREFIX
@@ -713,6 +759,44 @@ object ImageStorage {
             ?.forEach { it.delete() }
     }
 
+    suspend fun replaceAdaptiveHomeCardStateImage(
+        context: Context,
+        source: File,
+        dark: Boolean,
+        active: Boolean,
+        draft: Boolean = false,
+    ): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = backgroundsDir(context)
+            val prefix = adaptiveStateCardPrefix(dark, draft, active)
+            val target = File(dir, prefix + System.currentTimeMillis())
+            if (!source.renameTo(target)) {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (target.length() == 0L) {
+                target.delete()
+                return@runCatching null
+            }
+            dir.listFiles { file -> file.name.startsWith(prefix) && file != target }
+                ?.forEach { it.delete() }
+            target.absolutePath
+        }.getOrNull()
+    }
+
+    suspend fun clearAdaptiveHomeCardStateImage(
+        context: Context,
+        dark: Boolean,
+        active: Boolean,
+        draft: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        val prefix = adaptiveStateCardPrefix(dark, draft, active)
+        backgroundsDir(context)
+            .listFiles { file -> file.name.startsWith(prefix) }
+            ?.forEach { it.delete() }
+    }
+
     
     suspend fun importAdaptiveHomeCardSticker(
         context: Context,
@@ -764,6 +848,8 @@ object ImageStorage {
                 file.name.startsWith(ADAPTIVE_CARD_DARK_PREFIX) ||
                 file.name.startsWith(ADAPTIVE_DRAFT_CARD_LIGHT_PREFIX) ||
                 file.name.startsWith(ADAPTIVE_DRAFT_CARD_DARK_PREFIX) ||
+                file.name.startsWith(ADAPTIVE_CARD_STATE_PREFIX) ||
+                file.name.startsWith(ADAPTIVE_DRAFT_CARD_STATE_PREFIX) ||
                 file.name.startsWith(ADAPTIVE_STICKER_LIGHT_PREFIX) ||
                 file.name.startsWith(ADAPTIVE_STICKER_DARK_PREFIX) ||
                 file.name.startsWith(ADAPTIVE_DRAFT_STICKER_LIGHT_PREFIX) ||

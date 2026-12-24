@@ -84,6 +84,10 @@ private fun ImportedTheme.forVisualOnly(dark: Boolean): ImportedTheme {
         customBackgroundScrimPercent = variantData?.customBackgroundScrimPercent ?: source.customBackgroundScrimPercent,
         hasBackground = variantData?.hasBackground ?: source.hasBackground,
         hasCardBackground = variantData?.hasCardBackground ?: source.hasCardBackground,
+        hasInactiveCardBackground = variantData?.hasInactiveCardBackground
+            ?: source.hasInactiveCardBackground,
+        hasActiveCardBackground = variantData?.hasActiveCardBackground
+            ?: source.hasActiveCardBackground,
         homeCardImageStyle = variantData?.homeCardImageStyle ?: source.homeCardImageStyle,
         showHomeCardImageWithoutBackground = variantData?.showHomeCardImageWithoutBackground
             ?: source.showHomeCardImageWithoutBackground,
@@ -123,6 +127,8 @@ private fun ImportedTheme.forVisualOnly(dark: Boolean): ImportedTheme {
         data = visualData,
         backgroundPath = variant?.backgroundPath ?: backgroundPath,
         cardBackgroundPath = variant?.cardBackgroundPath ?: cardBackgroundPath,
+        inactiveCardBackgroundPath = variant?.inactiveCardBackgroundPath ?: inactiveCardBackgroundPath,
+        activeCardBackgroundPath = variant?.activeCardBackgroundPath ?: activeCardBackgroundPath,
         stickerPaths = emptyList(),
         light = null,
         dark = null,
@@ -133,6 +139,8 @@ private data class CurrentThemePayload(
     val data: ThemePackageData,
     val backgroundFile: File?,
     val cardBackgroundFile: File?,
+    val inactiveCardBackgroundFile: File? = null,
+    val activeCardBackgroundFile: File? = null,
     val stickerFiles: List<File>,
     val bottomBarIconFiles: Map<String, File> = emptyMap(),
     val adaptive: ThemePackageAdaptiveExport? = null,
@@ -649,7 +657,10 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             val path = ImageStorage.saveHomeCardImage(context, uri)
             if (path != null) {
                 deactivateAdaptiveTheme()
+                ImageStorage.clearHomeCardStateImages(context)
                 repo.homeCardImagePath = path
+                repo.homeCardImageInactivePath = ""
+                repo.homeCardImageActivePath = ""
                 _uiState.update { it.copy(homeCardImagePath = path) }
             } else {
                 Toast.makeText(context, R.string.home_card_image_failed, Toast.LENGTH_SHORT).show()
@@ -662,6 +673,8 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
         viewModelScope.launch {
             ImageStorage.clearHomeCardImage(ksuApp)
             repo.homeCardImagePath = ""
+            repo.homeCardImageInactivePath = ""
+            repo.homeCardImageActivePath = ""
             repo.hideHomeCardStatusText = false
             repo.hideHomeCardDecoration = false
             _uiState.update {
@@ -853,6 +866,8 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             repo.customBackgroundUpdatedAt = 0L
             repo.useSystemWallpaper = false
             repo.homeCardImagePath = ""
+            repo.homeCardImageInactivePath = ""
+            repo.homeCardImageActivePath = ""
             repo.hideHomeCardStatusText = false
             repo.hideHomeCardDecoration = false
             repo.homeCardStickers = emptyList()
@@ -919,6 +934,8 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
                 data = payload.data,
                 backgroundFile = payload.backgroundFile,
                 cardBackgroundFile = payload.cardBackgroundFile,
+                inactiveCardBackgroundFile = payload.inactiveCardBackgroundFile,
+                activeCardBackgroundFile = payload.activeCardBackgroundFile,
                 cardStickerFiles = payload.stickerFiles,
                 bottomBarIconFiles = payload.bottomBarIconFiles,
                 adaptive = payload.adaptive,
@@ -953,6 +970,8 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
                 data = payload.data,
                 backgroundFile = payload.backgroundFile,
                 cardBackgroundFile = payload.cardBackgroundFile,
+                inactiveCardBackgroundFile = payload.inactiveCardBackgroundFile,
+                activeCardBackgroundFile = payload.activeCardBackgroundFile,
                 cardStickerFiles = payload.stickerFiles,
                 bottomBarIconFiles = payload.bottomBarIconFiles,
                 adaptive = payload.adaptive,
@@ -991,6 +1010,16 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
         } else null
         val cardBackgroundFile = if (options.homeCardImage) {
             repo.homeCardImagePath
+                .takeIf { it.isNotEmpty() }
+                ?.let { path -> File(path).takeIf { it.isFile } }
+        } else null
+        val inactiveCardBackgroundFile = if (options.homeCardImage) {
+            repo.homeCardImageInactivePath
+                .takeIf { it.isNotEmpty() }
+                ?.let { path -> File(path).takeIf { it.isFile } }
+        } else null
+        val activeCardBackgroundFile = if (options.homeCardImage) {
+            repo.homeCardImageActivePath
                 .takeIf { it.isNotEmpty() }
                 ?.let { path -> File(path).takeIf { it.isFile } }
         } else null
@@ -1035,6 +1064,16 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
             customBackgroundScrimPercent = repo.customBackgroundScrimPercent.takeIf { options.backgroundAppearance },
             hasBackground = if (options.backgroundImage) backgroundFile != null else null,
             hasCardBackground = if (options.homeCardImage) cardBackgroundFile != null else null,
+            hasInactiveCardBackground = if (options.homeCardImage) {
+                inactiveCardBackgroundFile != null
+            } else {
+                null
+            },
+            hasActiveCardBackground = if (options.homeCardImage) {
+                activeCardBackgroundFile != null
+            } else {
+                null
+            },
             hideHomeCardStatusText = repo.hideHomeCardStatusText.takeIf { options.homeCardDisplay },
             hideHomeCardDecoration = repo.hideHomeCardDecoration.takeIf { options.homeCardDisplay },
             homeLayout = HomeLayout.fromValue(repo.homeLayout).value.takeIf { options.homeCardDisplay },
@@ -1091,12 +1130,14 @@ homeStatusAlignment = HomeStatusAlignment.fromValue(repo.homeStatusAlignment).va
             appearance = currentAppearanceForExport(options),
         )
         return CurrentThemePayload(
-            data,
-            backgroundFile,
-            cardBackgroundFile,
-            cardStickerFiles,
-            bottomBarIconFiles,
-            adaptive,
+            data = data,
+            backgroundFile = backgroundFile,
+            cardBackgroundFile = cardBackgroundFile,
+            inactiveCardBackgroundFile = inactiveCardBackgroundFile,
+            activeCardBackgroundFile = activeCardBackgroundFile,
+            stickerFiles = cardStickerFiles,
+            bottomBarIconFiles = bottomBarIconFiles,
+            adaptive = adaptive,
         )
     }
 
@@ -1131,6 +1172,16 @@ homeStatusAlignment = HomeStatusAlignment.fromValue(repo.homeStatusAlignment).va
         } else {
             null
         }
+        val inactiveCard = if (options.homeCardImage && source.hasInactiveCardBackground == true) {
+            File(variant.inactiveCardBackgroundPath).takeIf { it.isFile }
+        } else {
+            null
+        }
+        val activeCard = if (options.homeCardImage && source.hasActiveCardBackground == true) {
+            File(variant.activeCardBackgroundPath).takeIf { it.isFile }
+        } else {
+            null
+        }
         val stickers = if (options.stickers) {
             variant.stickers.map { File(it.path) }.filter { it.isFile }
         } else {
@@ -1147,6 +1198,18 @@ homeStatusAlignment = HomeStatusAlignment.fromValue(repo.homeStatusAlignment).va
             !options.homeCardImage -> null
             source.hasCardBackground == false -> false
             source.hasCardBackground == true && card != null -> true
+            else -> null
+        }
+        val inactiveCardFlag = when {
+            !options.homeCardImage -> null
+            source.hasInactiveCardBackground == false -> false
+            source.hasInactiveCardBackground == true && inactiveCard != null -> true
+            else -> null
+        }
+        val activeCardFlag = when {
+            !options.homeCardImage -> null
+            source.hasActiveCardBackground == false -> false
+            source.hasActiveCardBackground == true && activeCard != null -> true
             else -> null
         }
         val stickerTransforms = when {
@@ -1179,6 +1242,8 @@ homeStatusAlignment = HomeStatusAlignment.fromValue(repo.homeStatusAlignment).va
             },
             hasBackground = backgroundFlag,
             hasCardBackground = cardFlag,
+            hasInactiveCardBackground = inactiveCardFlag,
+            hasActiveCardBackground = activeCardFlag,
             hideHomeCardStatusText = if (options.homeCardDisplay) {
                 source.hideHomeCardStatusText
             } else {
@@ -1247,6 +1312,8 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
             data = data,
             backgroundFile = background,
             cardBackgroundFile = card,
+            inactiveCardBackgroundFile = inactiveCard,
+            activeCardBackgroundFile = activeCard,
             cardStickerFiles = stickers,
         )
     }
@@ -1535,12 +1602,20 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
         // only possible when the package declares the group and the user unticked it.
         val homeCardImageOptionAvailable =
             imported.cardBackgroundPath != null ||
+                imported.inactiveCardBackgroundPath != null ||
+                imported.activeCardBackgroundPath != null ||
                 imported.light?.cardBackgroundPath != null ||
+                imported.light?.inactiveCardBackgroundPath != null ||
+                imported.light?.activeCardBackgroundPath != null ||
                 imported.dark?.cardBackgroundPath != null ||
+                imported.dark?.inactiveCardBackgroundPath != null ||
+                imported.dark?.activeCardBackgroundPath != null ||
                 (!imported.isAdaptive && imported.data.hasCardBackground == false)
         if (options.homeCardImage || !homeCardImageOptionAvailable) {
             ImageStorage.clearHomeCardImage(context)
             repo.homeCardImagePath = ""
+            repo.homeCardImageInactivePath = ""
+            repo.homeCardImageActivePath = ""
             updated = updated.copy(homeCardImagePath = "")
         }
         // Same rule as the card image: a package without sticker data clears the previous
@@ -1660,6 +1735,8 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 customBackgroundScrimPercent = null,
                 hasBackground = null,
                 hasCardBackground = null,
+                hasInactiveCardBackground = null,
+                hasActiveCardBackground = null,
                 hideHomeCardStatusText = null,
                 hideHomeCardDecoration = null,
                 homeCardStickerTransforms = null,
@@ -1859,6 +1936,11 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
         }
 
         if (options.homeCardImage) {
+            // State-specific images are replaced as a pair; missing entries fall back to the
+            // shared card background instead of keeping images from the previous theme.
+            ImageStorage.clearHomeCardStateImages(context)
+            repo.homeCardImageInactivePath = ""
+            repo.homeCardImageActivePath = ""
             if (imported.cardBackgroundPath != null) {
                 val cardPath = ImageStorage.replaceHomeCardImage(context, File(imported.cardBackgroundPath)) ?: ""
                 repo.homeCardImagePath = cardPath
@@ -1868,8 +1950,24 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 repo.homeCardImagePath = ""
                 homeCardImagePath = ""
             }
-        } else if (imported.cardBackgroundPath != null) {
-            runCatching { File(imported.cardBackgroundPath).delete() }
+            if (imported.inactiveCardBackgroundPath != null) {
+                repo.homeCardImageInactivePath = ImageStorage.replaceHomeCardStateImage(
+                    context,
+                    File(imported.inactiveCardBackgroundPath),
+                    active = false,
+                ) ?: ""
+            }
+            if (imported.activeCardBackgroundPath != null) {
+                repo.homeCardImageActivePath = ImageStorage.replaceHomeCardStateImage(
+                    context,
+                    File(imported.activeCardBackgroundPath),
+                    active = true,
+                ) ?: ""
+            }
+        } else {
+            imported.cardBackgroundPath?.let { runCatching { File(it).delete() } }
+            imported.inactiveCardBackgroundPath?.let { runCatching { File(it).delete() } }
+            imported.activeCardBackgroundPath?.let { runCatching { File(it).delete() } }
         }
 
         if (options.stickers) {
@@ -2130,6 +2228,40 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
         } else {
             ""
         }
+        val inactiveCardBackgroundPath = if (options.homeCardImage) {
+            if (variant.inactiveCardBackgroundPath != null) {
+                requireNotNull(
+                    ImageStorage.replaceAdaptiveHomeCardStateImage(
+                        context,
+                        File(variant.inactiveCardBackgroundPath),
+                        dark,
+                        active = false,
+                    ),
+                ) { "Failed to save adaptive inactive card background" }
+            } else {
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, dark, active = false)
+                ""
+            }
+        } else {
+            ""
+        }
+        val activeCardBackgroundPath = if (options.homeCardImage) {
+            if (variant.activeCardBackgroundPath != null) {
+                requireNotNull(
+                    ImageStorage.replaceAdaptiveHomeCardStateImage(
+                        context,
+                        File(variant.activeCardBackgroundPath),
+                        dark,
+                        active = true,
+                    ),
+                ) { "Failed to save adaptive active card background" }
+            } else {
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, dark, active = true)
+                ""
+            }
+        } else {
+            ""
+        }
 
         val stickerTransforms = variant.data.homeCardStickerTransforms
         val stickers = if (options.stickers) {
@@ -2187,6 +2319,16 @@ homePillScale = HomeStatusStyle.coercePillScale(repo.homePillScale),
                 hasBackground = if (options.backgroundImage) variant.data.hasBackground else null,
                 hasCardBackground = if (options.homeCardImage) {
                     variant.data.hasCardBackground
+                } else {
+                    null
+                },
+                hasInactiveCardBackground = if (options.homeCardImage) {
+                    variant.data.hasInactiveCardBackground
+                } else {
+                    null
+                },
+                hasActiveCardBackground = if (options.homeCardImage) {
+                    variant.data.hasActiveCardBackground
                 } else {
                     null
                 },
@@ -2270,6 +2412,8 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
             ),
             backgroundPath = backgroundPath,
             cardBackgroundPath = cardBackgroundPath,
+            inactiveCardBackgroundPath = inactiveCardBackgroundPath,
+            activeCardBackgroundPath = activeCardBackgroundPath,
             stickers = stickers,
         )
     }
@@ -2363,6 +2507,10 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                 ImageStorage.clearAdaptiveBackground(context, dark = true, draft = true)
                 ImageStorage.clearAdaptiveHomeCardImage(context, dark = false, draft = true)
                 ImageStorage.clearAdaptiveHomeCardImage(context, dark = true, draft = true)
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, false, false, draft = true)
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, false, true, draft = true)
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, true, false, draft = true)
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, true, true, draft = true)
                 ImageStorage.clearAdaptiveHomeCardStickers(context, dark = false, draft = true)
                 ImageStorage.clearAdaptiveHomeCardStickers(context, dark = true, draft = true)
             }
@@ -2431,6 +2579,41 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                     ImageStorage.clearAdaptiveHomeCardImage(context, dark)
                     ""
                 }
+            suspend fun promoteState(
+                path: String,
+                active: Boolean,
+                requiredFlag: Boolean?,
+            ): String {
+                val source = path.takeIf { it.isNotBlank() }
+                    ?.let { File(it).takeIf { file -> file.isFile } }
+                check(requiredFlag != true || source != null) {
+                    "Draft state card background is missing"
+                }
+                return source
+                    ?.let { ImageStorage.stageFile(context, it) }
+                    ?.let { staged ->
+                        ImageStorage.replaceAdaptiveHomeCardStateImage(
+                            context,
+                            File(staged),
+                            dark,
+                            active = active,
+                        )
+                    }
+                    ?: run {
+                        ImageStorage.clearAdaptiveHomeCardStateImage(context, dark, active)
+                        ""
+                    }
+            }
+            val inactiveCardPath = promoteState(
+                variant.inactiveCardBackgroundPath,
+                active = false,
+                requiredFlag = variant.data.hasInactiveCardBackground,
+            )
+            val activeCardPath = promoteState(
+                variant.activeCardBackgroundPath,
+                active = true,
+                requiredFlag = variant.data.hasActiveCardBackground,
+            )
             ImageStorage.clearAdaptiveHomeCardStickers(context, dark)
             val stickers = variant.stickers.mapIndexedNotNull { index, sticker ->
                 val staged = ImageStorage.stageFile(context, File(sticker.path))
@@ -2446,10 +2629,14 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                 data = variant.data.copy(
                     hasBackground = backgroundPath.isNotEmpty(),
                     hasCardBackground = cardPath.isNotEmpty(),
+                    hasInactiveCardBackground = inactiveCardPath.isNotEmpty(),
+                    hasActiveCardBackground = activeCardPath.isNotEmpty(),
                     homeCardStickerTransforms = stickers.map { it.transform },
                 ),
                 backgroundPath = backgroundPath,
                 cardBackgroundPath = cardPath,
+                inactiveCardBackgroundPath = inactiveCardPath,
+                activeCardBackgroundPath = activeCardPath,
                 stickers = stickers,
             )
         }.getOrNull()
@@ -2475,6 +2662,8 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                     data = payload.data,
                     backgroundFile = payload.backgroundFile,
                     cardBackgroundFile = payload.cardBackgroundFile,
+                    inactiveCardBackgroundFile = payload.inactiveCardBackgroundFile,
+                    activeCardBackgroundFile = payload.activeCardBackgroundFile,
                     cardStickerFiles = payload.stickerFiles,
                     bottomBarIconFiles = payload.bottomBarIconFiles,
                     adaptive = payload.adaptive,
@@ -2541,6 +2730,41 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                 ""
             }
 
+            val inactiveCardSource = repo.homeCardImageInactivePath
+                .takeIf { it.isNotBlank() }
+                ?.let { File(it).takeIf { file -> file.isFile } }
+            val inactiveCardPath = if (inactiveCardSource != null) {
+                val staged = ImageStorage.stageFile(context, inactiveCardSource)
+                    ?: error("Could not stage the inactive card image")
+                ImageStorage.replaceAdaptiveHomeCardStateImage(
+                    context,
+                    File(staged),
+                    dark,
+                    active = false,
+                    draft = true,
+                ) ?: error("Could not save the inactive card image")
+            } else {
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, dark, active = false, draft = true)
+                ""
+            }
+            val activeCardSource = repo.homeCardImageActivePath
+                .takeIf { it.isNotBlank() }
+                ?.let { File(it).takeIf { file -> file.isFile } }
+            val activeCardPath = if (activeCardSource != null) {
+                val staged = ImageStorage.stageFile(context, activeCardSource)
+                    ?: error("Could not stage the active card image")
+                ImageStorage.replaceAdaptiveHomeCardStateImage(
+                    context,
+                    File(staged),
+                    dark,
+                    active = true,
+                    draft = true,
+                ) ?: error("Could not save the active card image")
+            } else {
+                ImageStorage.clearAdaptiveHomeCardStateImage(context, dark, active = true, draft = true)
+                ""
+            }
+
             ImageStorage.clearAdaptiveHomeCardStickers(context, dark, draft = true)
             val stickers = repo.homeCardStickers.mapIndexedNotNull { index, sticker ->
                 val source = File(sticker.path).takeIf { it.isFile }
@@ -2570,6 +2794,8 @@ homePillScale = if (options.homeCardDisplay) variant.data.homePillScale else nul
                     customBackgroundScrimPercent = repo.customBackgroundScrimPercent,
                     hasBackground = backgroundPath.isNotEmpty(),
                     hasCardBackground = cardPath.isNotEmpty(),
+                    hasInactiveCardBackground = inactiveCardPath.isNotEmpty(),
+                    hasActiveCardBackground = activeCardPath.isNotEmpty(),
                     hideHomeCardStatusText = repo.hideHomeCardStatusText,
                     hideHomeCardDecoration = repo.hideHomeCardDecoration,
                     homeCardStickerTransforms = stickers.map { it.transform },
@@ -2589,6 +2815,8 @@ homePillScale = repo.homePillScale,
                 ),
                 backgroundPath = backgroundPath,
                 cardBackgroundPath = cardPath,
+                inactiveCardBackgroundPath = inactiveCardPath,
+                activeCardBackgroundPath = activeCardPath,
                 stickers = stickers,
             )
         }.getOrNull()
@@ -2639,6 +2867,8 @@ homePillScale = repo.homePillScale,
             repo.customBackgroundUpdatedAt = 0L
             repo.useSystemWallpaper = false
             repo.homeCardImagePath = ""
+            repo.homeCardImageInactivePath = ""
+            repo.homeCardImageActivePath = ""
             repo.homeCardStickers = emptyList()
             repo.bottomBarIcons = emptyMap()
             repo.cardBackgroundAlphaPercent = ImageStorage.DEFAULT_CARD_ALPHA

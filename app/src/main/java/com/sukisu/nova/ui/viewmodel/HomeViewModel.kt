@@ -30,6 +30,8 @@ import com.sukisu.nova.data.repository.KEY_HIDE_HOME_CARD_DECORATION
 import com.sukisu.nova.data.repository.KEY_HIDE_HOME_CARD_STATUS_TEXT
 import com.sukisu.nova.data.repository.KEY_HOME_CARD_STICKERS
 import com.sukisu.nova.data.repository.KEY_HOME_CARD_IMAGE_PATH
+import com.sukisu.nova.data.repository.KEY_HOME_CARD_IMAGE_INACTIVE_PATH
+import com.sukisu.nova.data.repository.KEY_HOME_CARD_IMAGE_ACTIVE_PATH
 import com.sukisu.nova.data.repository.KEY_HOME_CARD_IMAGE_STYLE
 import com.sukisu.nova.data.repository.KEY_HOME_LAYOUT
 import com.sukisu.nova.data.repository.KEY_HOME_STATUS_ALIGNMENT
@@ -74,6 +76,12 @@ class HomeViewModel(
         }
         if (key == null || key == KEY_HOME_CARD_IMAGE_PATH) {
             updateContent { it.copy(homeCardImagePath = existingHomeCardImage()) }
+        }
+        if (key == null || key == KEY_HOME_CARD_IMAGE_INACTIVE_PATH) {
+            updateContent { it.copy(homeCardImageInactivePath = existingFile(settingsRepo.homeCardImageInactivePath)) }
+        }
+        if (key == null || key == KEY_HOME_CARD_IMAGE_ACTIVE_PATH) {
+            updateContent { it.copy(homeCardImageActivePath = existingFile(settingsRepo.homeCardImageActivePath)) }
         }
         if (key == null || key == KEY_HIDE_HOME_CARD_STATUS_TEXT) {
             updateContent { it.copy(hideHomeCardStatusText = settingsRepo.hideHomeCardStatusText) }
@@ -132,7 +140,10 @@ class HomeViewModel(
 
     
     private fun existingHomeCardImage(): String =
-        settingsRepo.homeCardImagePath.takeIf { it.isNotEmpty() && File(it).isFile } ?: ""
+        existingFile(settingsRepo.homeCardImagePath)
+
+    private fun existingFile(path: String): String =
+        path.takeIf { it.isNotEmpty() && File(it).isFile } ?: ""
 
     private fun existingHomeCardStickers(): List<HomeCardSticker> =
         settingsRepo.homeCardStickers.filter { File(it.path).isFile }
@@ -313,6 +324,8 @@ class HomeViewModel(
             checkCiUpdateEnabled = settingsRepo.checkUpdate && settingsRepo.checkCiUpdate,
             customHomeTitle = settingsRepo.customHomeTitle,
             homeCardImagePath = existingHomeCardImage(),
+            homeCardImageInactivePath = existingFile(settingsRepo.homeCardImageInactivePath),
+            homeCardImageActivePath = existingFile(settingsRepo.homeCardImageActivePath),
             hideHomeCardStatusText = settingsRepo.hideHomeCardStatusText,
             hideHomeCardDecoration = settingsRepo.hideHomeCardDecoration,
             homeCardStickers = existingHomeCardStickers(),

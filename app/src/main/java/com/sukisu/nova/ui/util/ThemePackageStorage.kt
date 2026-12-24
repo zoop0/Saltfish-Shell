@@ -38,6 +38,9 @@ data class ThemeVariantData(
     val customBackgroundScrimPercent: Int? = null,
     val hasBackground: Boolean? = null,
     val hasCardBackground: Boolean? = null,
+    /** Optional separate hero card backgrounds for inactive and activated Shell states. */
+    val hasInactiveCardBackground: Boolean? = null,
+    val hasActiveCardBackground: Boolean? = null,
     val hideHomeCardStatusText: Boolean? = null,
     val hideHomeCardDecoration: Boolean? = null,
     val homeCardStickerTransforms: List<HomeCardStickerTransform>? = null,
@@ -83,6 +86,9 @@ data class ThemePackageData(
     val customBackgroundScrimPercent: Int? = null,
     val hasBackground: Boolean? = null,
     val hasCardBackground: Boolean? = null,
+    /** Optional separate hero card backgrounds for inactive and activated Shell states. */
+    val hasInactiveCardBackground: Boolean? = null,
+    val hasActiveCardBackground: Boolean? = null,
     val hideHomeCardStatusText: Boolean? = null,
     val hideHomeCardDecoration: Boolean? = null,
     val homeCardStickerTransforms: List<HomeCardStickerTransform>? = null,
@@ -135,6 +141,8 @@ data class ImportedThemeVariant(
     val data: ThemeVariantData,
     val backgroundPath: String? = null,
     val cardBackgroundPath: String? = null,
+    val inactiveCardBackgroundPath: String? = null,
+    val activeCardBackgroundPath: String? = null,
     val stickerPaths: List<String> = emptyList(),
 )
 
@@ -146,6 +154,8 @@ data class ImportedTheme(
     val data: ThemePackageData,
     val backgroundPath: String? = null,
     val cardBackgroundPath: String? = null,
+    val inactiveCardBackgroundPath: String? = null,
+    val activeCardBackgroundPath: String? = null,
     val stickerPaths: List<String> = emptyList(),
     val bottomBarIconPaths: Map<String, String> = emptyMap(),
     val light: ImportedThemeVariant? = null,
@@ -158,16 +168,22 @@ data class ImportedTheme(
     fun temporaryFiles(): List<String> = buildList {
         backgroundPath?.let(::add)
         cardBackgroundPath?.let(::add)
+        inactiveCardBackgroundPath?.let(::add)
+        activeCardBackgroundPath?.let(::add)
         addAll(stickerPaths)
         addAll(bottomBarIconPaths.values)
         light?.let { variant ->
             variant.backgroundPath?.let(::add)
             variant.cardBackgroundPath?.let(::add)
+            variant.inactiveCardBackgroundPath?.let(::add)
+            variant.activeCardBackgroundPath?.let(::add)
             addAll(variant.stickerPaths)
         }
         dark?.let { variant ->
             variant.backgroundPath?.let(::add)
             variant.cardBackgroundPath?.let(::add)
+            variant.inactiveCardBackgroundPath?.let(::add)
+            variant.activeCardBackgroundPath?.let(::add)
             addAll(variant.stickerPaths)
         }
     }
@@ -178,6 +194,8 @@ data class ThemePackageVariantExport(
     val data: ThemeVariantData,
     val backgroundFile: File? = null,
     val cardBackgroundFile: File? = null,
+    val inactiveCardBackgroundFile: File? = null,
+    val activeCardBackgroundFile: File? = null,
     val cardStickerFiles: List<File> = emptyList(),
 )
 
@@ -214,11 +232,17 @@ object ThemePackageStorage {
     private const val THEME_ENTRY = "theme.json"
     private const val BACKGROUND_ENTRY = "background"
     private const val CARD_BACKGROUND_ENTRY = "card_background"
+    private const val CARD_BACKGROUND_INACTIVE_ENTRY = "card_background_inactive"
+    private const val CARD_BACKGROUND_ACTIVE_ENTRY = "card_background_active"
     private const val CARD_STICKER_ENTRY_PREFIX = "card_sticker_"
     private const val BACKGROUND_LIGHT_ENTRY = "background_light"
     private const val BACKGROUND_DARK_ENTRY = "background_dark"
     private const val CARD_BACKGROUND_LIGHT_ENTRY = "card_background_light"
     private const val CARD_BACKGROUND_DARK_ENTRY = "card_background_dark"
+    private const val CARD_BACKGROUND_LIGHT_INACTIVE_ENTRY = "card_background_light_inactive"
+    private const val CARD_BACKGROUND_LIGHT_ACTIVE_ENTRY = "card_background_light_active"
+    private const val CARD_BACKGROUND_DARK_INACTIVE_ENTRY = "card_background_dark_inactive"
+    private const val CARD_BACKGROUND_DARK_ACTIVE_ENTRY = "card_background_dark_active"
     private const val CARD_STICKER_LIGHT_PREFIX = "card_sticker_light_"
     private const val CARD_STICKER_DARK_PREFIX = "card_sticker_dark_"
     private const val BOTTOM_BAR_ICON_ENTRY_PREFIX = "bottom_bar_icon_"
@@ -248,6 +272,8 @@ object ThemePackageStorage {
         data: ThemePackageData,
         backgroundFile: File?,
         cardBackgroundFile: File? = null,
+        inactiveCardBackgroundFile: File? = null,
+        activeCardBackgroundFile: File? = null,
         cardStickerFiles: List<File> = emptyList(),
         adaptive: ThemePackageAdaptiveExport? = null,
         bottomBarIconFiles: Map<String, File> = emptyMap(),
@@ -261,6 +287,8 @@ object ThemePackageStorage {
                     data,
                     backgroundFile,
                     cardBackgroundFile,
+                    inactiveCardBackgroundFile,
+                    activeCardBackgroundFile,
                     cardStickerFiles,
                     adaptive,
                     bottomBarIconFiles,
@@ -275,6 +303,8 @@ object ThemePackageStorage {
         data: ThemePackageData,
         backgroundFile: File?,
         cardBackgroundFile: File? = null,
+        inactiveCardBackgroundFile: File? = null,
+        activeCardBackgroundFile: File? = null,
         cardStickerFiles: List<File> = emptyList(),
         adaptive: ThemePackageAdaptiveExport? = null,
         bottomBarIconFiles: Map<String, File> = emptyMap(),
@@ -287,6 +317,8 @@ object ThemePackageStorage {
                     data,
                     backgroundFile,
                     cardBackgroundFile,
+                    inactiveCardBackgroundFile,
+                    activeCardBackgroundFile,
                     cardStickerFiles,
                     adaptive,
                     bottomBarIconFiles,
@@ -300,6 +332,8 @@ object ThemePackageStorage {
         data: ThemePackageData,
         backgroundFile: File?,
         cardBackgroundFile: File?,
+        inactiveCardBackgroundFile: File?,
+        activeCardBackgroundFile: File?,
         cardStickerFiles: List<File>,
         adaptive: ThemePackageAdaptiveExport?,
         bottomBarIconFiles: Map<String, File> = emptyMap(),
@@ -324,6 +358,8 @@ object ThemePackageStorage {
                 // Image presence lives on the variants; keep the top-level flags out of the way.
                 hasBackground = null,
                 hasCardBackground = null,
+                hasInactiveCardBackground = null,
+                hasActiveCardBackground = null,
                 homeCardStickerTransforms = null,
                 homeLayout = null,
                 homeStatusAlignment = null,
@@ -369,6 +405,16 @@ object ThemePackageStorage {
                     cardBackgroundFile.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
+                if (data.hasInactiveCardBackground == true && inactiveCardBackgroundFile != null && inactiveCardBackgroundFile.isFile) {
+                    zip.putNextEntry(ZipEntry(CARD_BACKGROUND_INACTIVE_ENTRY))
+                    inactiveCardBackgroundFile.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                if (data.hasActiveCardBackground == true && activeCardBackgroundFile != null && activeCardBackgroundFile.isFile) {
+                    zip.putNextEntry(ZipEntry(CARD_BACKGROUND_ACTIVE_ENTRY))
+                    activeCardBackgroundFile.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
                 cardStickerFiles.filter { it.isFile }.forEachIndexed { index, file ->
                     zip.putNextEntry(ZipEntry(CARD_STICKER_ENTRY_PREFIX + index))
                     file.inputStream().use { it.copyTo(zip) }
@@ -394,6 +440,16 @@ object ThemePackageStorage {
             if (variant.data.hasCardBackground == true && variant.cardBackgroundFile?.isFile != true) {
                 error("Adaptive card background image is missing")
             }
+            if (variant.data.hasInactiveCardBackground == true &&
+                variant.inactiveCardBackgroundFile?.isFile != true
+            ) {
+                error("Adaptive inactive card background image is missing")
+            }
+            if (variant.data.hasActiveCardBackground == true &&
+                variant.activeCardBackgroundFile?.isFile != true
+            ) {
+                error("Adaptive active card background image is missing")
+            }
         }
     }
 
@@ -418,6 +474,32 @@ object ThemePackageStorage {
         ) {
             zip.putNextEntry(ZipEntry(cardBackgroundEntry))
             variant.cardBackgroundFile.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+        if (variant.data.hasInactiveCardBackground == true &&
+            variant.inactiveCardBackgroundFile != null &&
+            variant.inactiveCardBackgroundFile.isFile
+        ) {
+            val inactiveEntry = if (cardBackgroundEntry.contains("_light")) {
+                CARD_BACKGROUND_LIGHT_INACTIVE_ENTRY
+            } else {
+                CARD_BACKGROUND_DARK_INACTIVE_ENTRY
+            }
+            zip.putNextEntry(ZipEntry(inactiveEntry))
+            variant.inactiveCardBackgroundFile.inputStream().use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
+        if (variant.data.hasActiveCardBackground == true &&
+            variant.activeCardBackgroundFile != null &&
+            variant.activeCardBackgroundFile.isFile
+        ) {
+            val activeEntry = if (cardBackgroundEntry.contains("_light")) {
+                CARD_BACKGROUND_LIGHT_ACTIVE_ENTRY
+            } else {
+                CARD_BACKGROUND_DARK_ACTIVE_ENTRY
+            }
+            zip.putNextEntry(ZipEntry(activeEntry))
+            variant.activeCardBackgroundFile.inputStream().use { it.copyTo(zip) }
             zip.closeEntry()
         }
         variant.cardStickerFiles.filter { it.isFile }.forEachIndexed { index, file ->
@@ -518,11 +600,17 @@ object ThemePackageStorage {
     private fun parseThemeZip(context: Context, zip: ZipInputStream): ImportedTheme {
         var tempBackground: File? = null
         var tempCardBackground: File? = null
+        var tempInactiveCardBackground: File? = null
+        var tempActiveCardBackground: File? = null
         val tempStickers = mutableMapOf<Int, File>()
         var lightBackground: File? = null
         var lightCardBackground: File? = null
+        var lightInactiveCardBackground: File? = null
+        var lightActiveCardBackground: File? = null
         var darkBackground: File? = null
         var darkCardBackground: File? = null
+        var darkInactiveCardBackground: File? = null
+        var darkActiveCardBackground: File? = null
         val lightStickers = mutableMapOf<Int, File>()
         val darkStickers = mutableMapOf<Int, File>()
         val bottomBarIconPaths = mutableMapOf<String, String>()
@@ -531,11 +619,17 @@ object ThemePackageStorage {
         fun cleanup() {
             tempBackground?.delete()
             tempCardBackground?.delete()
+            tempInactiveCardBackground?.delete()
+            tempActiveCardBackground?.delete()
             tempStickers.forEach { (_, file) -> file.delete() }
             lightBackground?.delete()
             lightCardBackground?.delete()
+            lightInactiveCardBackground?.delete()
+            lightActiveCardBackground?.delete()
             darkBackground?.delete()
             darkCardBackground?.delete()
+            darkInactiveCardBackground?.delete()
+            darkActiveCardBackground?.delete()
             lightStickers.forEach { (_, file) -> file.delete() }
             darkStickers.forEach { (_, file) -> file.delete() }
             bottomBarIconPaths.values.forEach { runCatching { File(it).delete() } }
@@ -593,6 +687,20 @@ object ThemePackageStorage {
                         tempCardBackground = readImageEntry(zip, "theme_import_card_")
                     }
 
+                    name == CARD_BACKGROUND_INACTIVE_ENTRY -> {
+                        if (tempInactiveCardBackground != null) {
+                            error("Duplicate inactive card background entry")
+                        }
+                        tempInactiveCardBackground = readImageEntry(zip, "theme_import_card_inactive_")
+                    }
+
+                    name == CARD_BACKGROUND_ACTIVE_ENTRY -> {
+                        if (tempActiveCardBackground != null) {
+                            error("Duplicate active card background entry")
+                        }
+                        tempActiveCardBackground = readImageEntry(zip, "theme_import_card_active_")
+                    }
+
                     name == BACKGROUND_LIGHT_ENTRY -> {
                         if (lightBackground != null) error("Duplicate light background entry")
                         lightBackground = readImageEntry(zip, "theme_import_bg_light_")
@@ -610,11 +718,39 @@ object ThemePackageStorage {
                         lightCardBackground = readImageEntry(zip, "theme_import_card_light_")
                     }
 
+                    name == CARD_BACKGROUND_LIGHT_INACTIVE_ENTRY -> {
+                        if (lightInactiveCardBackground != null) {
+                            error("Duplicate light inactive card background entry")
+                        }
+                        lightInactiveCardBackground = readImageEntry(zip, "theme_import_card_light_inactive_")
+                    }
+
+                    name == CARD_BACKGROUND_LIGHT_ACTIVE_ENTRY -> {
+                        if (lightActiveCardBackground != null) {
+                            error("Duplicate light active card background entry")
+                        }
+                        lightActiveCardBackground = readImageEntry(zip, "theme_import_card_light_active_")
+                    }
+
                     name == CARD_BACKGROUND_DARK_ENTRY -> {
                         if (darkCardBackground != null) {
                             error("Duplicate dark card background entry")
                         }
                         darkCardBackground = readImageEntry(zip, "theme_import_card_dark_")
+                    }
+
+                    name == CARD_BACKGROUND_DARK_INACTIVE_ENTRY -> {
+                        if (darkInactiveCardBackground != null) {
+                            error("Duplicate dark inactive card background entry")
+                        }
+                        darkInactiveCardBackground = readImageEntry(zip, "theme_import_card_dark_inactive_")
+                    }
+
+                    name == CARD_BACKGROUND_DARK_ACTIVE_ENTRY -> {
+                        if (darkActiveCardBackground != null) {
+                            error("Duplicate dark active card background entry")
+                        }
+                        darkActiveCardBackground = readImageEntry(zip, "theme_import_card_dark_active_")
                     }
 
                     name.startsWith(BOTTOM_BAR_ICON_ENTRY_PREFIX) -> {
@@ -676,6 +812,8 @@ object ThemePackageStorage {
                     data = lightData,
                     background = lightBackground,
                     cardBackground = lightCardBackground,
+                    inactiveCardBackground = lightInactiveCardBackground,
+                    activeCardBackground = lightActiveCardBackground,
                     stickers = lightStickers,
                 )
                 val dark = resolveVariant(
@@ -683,6 +821,8 @@ object ThemePackageStorage {
                     data = darkData,
                     background = darkBackground,
                     cardBackground = darkCardBackground,
+                    inactiveCardBackground = darkInactiveCardBackground,
+                    activeCardBackground = darkActiveCardBackground,
                     stickers = darkStickers,
                 )
                 // Adaptive packages do not use the legacy single image set.
@@ -690,6 +830,10 @@ object ThemePackageStorage {
                 tempBackground = null
                 tempCardBackground?.delete()
                 tempCardBackground = null
+                tempInactiveCardBackground?.delete()
+                tempInactiveCardBackground = null
+                tempActiveCardBackground?.delete()
+                tempActiveCardBackground = null
                 tempStickers.forEach { (_, file) -> file.delete() }
                 tempStickers.clear()
                 bottomBarIconPaths.values.forEach { path ->
@@ -701,6 +845,8 @@ object ThemePackageStorage {
                         dark = dark.data,
                         hasBackground = null,
                         hasCardBackground = null,
+                        hasInactiveCardBackground = null,
+                        hasActiveCardBackground = null,
                         homeCardStickerTransforms = null,
                     ),
                     bottomBarIconPaths = bottomBarIconPaths.toMap(),
@@ -716,8 +862,16 @@ object ThemePackageStorage {
             darkBackground = null
             lightCardBackground?.delete()
             lightCardBackground = null
+            lightInactiveCardBackground?.delete()
+            lightInactiveCardBackground = null
+            lightActiveCardBackground?.delete()
+            lightActiveCardBackground = null
             darkCardBackground?.delete()
             darkCardBackground = null
+            darkInactiveCardBackground?.delete()
+            darkInactiveCardBackground = null
+            darkActiveCardBackground?.delete()
+            darkActiveCardBackground = null
             lightStickers.forEach { (_, file) -> file.delete() }
             lightStickers.clear()
             darkStickers.forEach { (_, file) -> file.delete() }
@@ -736,6 +890,20 @@ object ThemePackageStorage {
             if (hasCardBackground && tempCardBackground != null) {
                 validateImage(tempCardBackground, "Card background image is invalid")
             }
+            val hasInactiveCardBackground = data.hasInactiveCardBackground ?: (tempInactiveCardBackground != null)
+            if (hasInactiveCardBackground && tempInactiveCardBackground == null) {
+                error("Inactive card background image is missing")
+            }
+            if (hasInactiveCardBackground && tempInactiveCardBackground != null) {
+                validateImage(tempInactiveCardBackground, "Inactive card background image is invalid")
+            }
+            val hasActiveCardBackground = data.hasActiveCardBackground ?: (tempActiveCardBackground != null)
+            if (hasActiveCardBackground && tempActiveCardBackground == null) {
+                error("Active card background image is missing")
+            }
+            if (hasActiveCardBackground && tempActiveCardBackground != null) {
+                validateImage(tempActiveCardBackground, "Active card background image is invalid")
+            }
 
             tempStickers.forEach { (_, sticker) ->
                 validateImage(sticker, "Card sticker image is invalid")
@@ -746,9 +914,16 @@ object ThemePackageStorage {
             }
 
             return ImportedTheme(
-                data = data,
+                data = data.copy(
+                    hasInactiveCardBackground = hasInactiveCardBackground,
+                    hasActiveCardBackground = hasActiveCardBackground,
+                ),
                 backgroundPath = tempBackground?.takeIf { hasBackground }?.absolutePath,
                 cardBackgroundPath = tempCardBackground?.takeIf { hasCardBackground }?.absolutePath,
+                inactiveCardBackgroundPath = tempInactiveCardBackground
+                    ?.takeIf { hasInactiveCardBackground }?.absolutePath,
+                activeCardBackgroundPath = tempActiveCardBackground
+                    ?.takeIf { hasActiveCardBackground }?.absolutePath,
                 stickerPaths = stickerPaths(tempStickers),
                 bottomBarIconPaths = bottomBarIconPaths.toMap(),
             )
@@ -767,6 +942,8 @@ object ThemePackageStorage {
         data: ThemeVariantData,
         background: File?,
         cardBackground: File?,
+        inactiveCardBackground: File?,
+        activeCardBackground: File?,
         stickers: MutableMap<Int, File>,
     ): ImportedThemeVariant {
         val hasBackground = data.hasBackground ?: (background != null)
@@ -781,6 +958,20 @@ object ThemePackageStorage {
         if (hasCardBackground && cardBackground != null) {
             validateImage(cardBackground, "$label card background image is invalid")
         }
+        val hasInactiveCardBackground = data.hasInactiveCardBackground ?: (inactiveCardBackground != null)
+        if (hasInactiveCardBackground && inactiveCardBackground == null) {
+            error("$label inactive card background image is missing")
+        }
+        if (hasInactiveCardBackground && inactiveCardBackground != null) {
+            validateImage(inactiveCardBackground, "$label inactive card background image is invalid")
+        }
+        val hasActiveCardBackground = data.hasActiveCardBackground ?: (activeCardBackground != null)
+        if (hasActiveCardBackground && activeCardBackground == null) {
+            error("$label active card background image is missing")
+        }
+        if (hasActiveCardBackground && activeCardBackground != null) {
+            validateImage(activeCardBackground, "$label active card background image is invalid")
+        }
         stickers.values.forEach { sticker ->
             validateImage(sticker, "$label card sticker image is invalid")
         }
@@ -789,9 +980,15 @@ object ThemePackageStorage {
             data = data.copy(
                 hasBackground = hasBackground,
                 hasCardBackground = hasCardBackground,
+                hasInactiveCardBackground = hasInactiveCardBackground,
+                hasActiveCardBackground = hasActiveCardBackground,
             ),
             backgroundPath = background?.takeIf { hasBackground }?.absolutePath,
             cardBackgroundPath = cardBackground?.takeIf { hasCardBackground }?.absolutePath,
+            inactiveCardBackgroundPath = inactiveCardBackground
+                ?.takeIf { hasInactiveCardBackground }?.absolutePath,
+            activeCardBackgroundPath = activeCardBackground
+                ?.takeIf { hasActiveCardBackground }?.absolutePath,
             stickerPaths = stickerPaths(stickers),
         )
     }

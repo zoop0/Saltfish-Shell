@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -224,6 +225,15 @@ fun HomePager(
     val themeState = homeLoadState.content
     val themeCardImagePath = themeState?.homeCardImagePath.orEmpty()
         .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
+    val themeInactiveCardImagePath = themeState?.homeCardImageInactivePath.orEmpty()
+        .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
+    val themeActiveCardImagePath = themeState?.homeCardImageActivePath.orEmpty()
+        .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
+    val heroImagePath = if (activationValid) {
+        themeActiveCardImagePath.ifEmpty { themeCardImagePath }
+    } else {
+        themeInactiveCardImagePath.ifEmpty { themeCardImagePath }
+    }
     val themeHideDecoration = themeState?.hideHomeCardDecoration ?: false
     val themeHideStatusText = themeState?.hideHomeCardStatusText ?: false
     val themeStickers = themeState?.homeCardStickers.orEmpty().filter { File(it.path).isFile }
@@ -284,7 +294,7 @@ fun HomePager(
         ShellHeroCard(
             activated = activationValid,
             versionName = versionName,
-            imagePath = themeCardImagePath,
+            imagePath = heroImagePath,
             hideDecoration = themeHideDecoration,
             hideStatusText = themeHideStatusText,
             stickers = themeStickers,
@@ -407,7 +417,10 @@ private fun MaterialShellHeroCard(
     val hasCardImage = cardImagePainter != null
     val hideRings = hasCardImage && hideDecoration
     val hideVersion = hasCardImage && hideStatusText
-    val contentColor = colors.onPrimary
+    val containerColor = if (activated) colors.primaryContainer else colors.primary
+    val contentColor = if (hasCardImage) colors.onPrimary else {
+        if (activated) colors.onPrimaryContainer else colors.onPrimary
+    }
 
     Surface(
         modifier = Modifier
@@ -418,7 +431,7 @@ private fun MaterialShellHeroCard(
                 if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
             ),
         shape = heroShape,
-        color = if (hasCardImage) Color.Transparent else backgroundAwareColor(colors.primary),
+        color = if (hasCardImage) Color.Transparent else backgroundAwareColor(containerColor),
         contentColor = contentColor,
         shadowElevation = 12.dp,
         onClick = onClick,
@@ -438,7 +451,7 @@ private fun MaterialShellHeroCard(
             ) {
                 if (activated) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HeroTag("Shell", contentColor, colors.primary)
+                        HeroTag("Shell", colors.onPrimary, colors.primary)
                     }
                 }
                 Column {
@@ -482,6 +495,7 @@ private fun MiuixShellHeroCard(
     val isDark = isInDarkTheme()
     val dynamicColor = isDynamicColor
     val heroColor = when {
+        activated -> colors.primaryContainer
         dynamicColor -> colors.secondaryContainer
         isDark -> Color(0xFF1A3825)
         else -> Color(0xFFDFFAE4)
@@ -490,6 +504,11 @@ private fun MiuixShellHeroCard(
     val accentContent = if (dynamicColor) colors.onPrimary else Color.White
     val cardImagePainter = rememberCardImagePainter(imagePath)
     val hasCardImage = cardImagePainter != null
+    val heroContentColor = if (hasCardImage) colors.onSurface else if (activated) {
+        colors.onPrimaryContainer
+    } else {
+        colors.onSurface
+    }
     val hideDecorationIcon = hasCardImage && hideDecoration
     val hideVersion = hasCardImage && hideStatusText
     val heroShape = RoundedCornerShape(MiuixCardDefaults.CornerRadius)
@@ -507,7 +526,7 @@ private fun MiuixShellHeroCard(
         insideMargin = PaddingValues(0.dp),
         colors = MiuixCardDefaults.defaultColors(
             color = if (hasCardImage) Color.Transparent else backgroundAwareColor(heroColor),
-            contentColor = colors.onSurface,
+            contentColor = heroContentColor,
         ),
         pressFeedbackType = PressFeedbackType.Tilt,
         showIndication = true,
@@ -544,7 +563,7 @@ private fun MiuixShellHeroCard(
                         fontSize = 30.sp,
                         lineHeight = 36.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
+                        color = heroContentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -553,7 +572,7 @@ private fun MiuixShellHeroCard(
                             text = versionName,
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = colors.onSurfaceVariantSummary,
+                            color = heroContentColor.copy(alpha = 0.78f),
                         )
                     }
                 }
@@ -935,7 +954,6 @@ fun StatusPager(
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     val monitorEntries by ShellMonitor.entries.collectAsState()
     val monitorRunning by ShellMonitor.running.collectAsState()
-    val logScrollState = rememberScrollState()
 
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) {
@@ -954,76 +972,108 @@ fun StatusPager(
             delay(1_000L)
         }
     }
-    LaunchedEffect(monitorEntries.size) {
-        delay(60L)
-        runCatching { logScrollState.animateScrollTo(logScrollState.maxValue) }
-    }
 
-    val logText = if (monitorEntries.isEmpty()) {
-        buildString {
-            appendLine("[monitor] 监控终端已就绪，始终驻留")
-            appendLine(if (shellConnected) "[monitor] 正在持续监测权限请求与授权结果…" else "[monitor] 等待 Shell 会话（连接后自动开始监测）")
-        }.trimEnd()
-    } else {
-        monitorEntries.asReversed().joinToString("\n") { entry ->
+    val logLines = remember(monitorEntries) {
+        monitorEntries.asReversed().map { entry ->
             val time = ShellMonitor.formatTime(entry.timestamp)
-            val pkg = entry.packageName?.takeIf { it.isNotBlank() && !entry.message.contains(it) }?.let { " · $it" }.orEmpty()
+            val pkg = entry.packageName
+                ?.takeIf { it.isNotBlank() && !entry.message.contains(it) }
+                ?.let { " · $it" }
+                .orEmpty()
             "$time [${entry.kind}] ${entry.message}$pkg"
         }
     }
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val textShadow = Shadow(
+        color = Color.Black.copy(alpha = 0.42f),
+        offset = Offset(0f, 1f),
+        blurRadius = 4f,
+    )
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+            .padding(
+                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 22.dp,
+                bottom = bottomInnerPadding + 16.dp,
+            ),
     ) {
-        Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.home_debug_connection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (shellConnected) "已连接 · ADB Shell（UID 2000）" else stringResource(R.string.home_disconnected),
-                    color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "监控终端",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    shadow = textShadow,
+                ),
+                color = textColor,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (shellConnected) "● 已连接" else "○ 未连接",
+                style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    if (shellConnected) "已建立并验证真实 ADB Shell 会话，监控终端持续运行中。"
-                    else "连接无线调试后会自动建立真实 Shell 会话并启动监控终端。",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                    shadow = textShadow,
+                ),
+                color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = buildString {
+                    append("${monitorEntries.size} 条记录")
+                    if (monitorRunning) append(" · 持续监测中")
+                },
+                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
+                color = mutedColor,
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = { ShellMonitor.clear() },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text("清空", color = mutedColor, style = MaterialTheme.typography.labelMedium)
             }
         }
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("监控终端", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (monitorRunning) "● 持续监测中 · 权限请求 / 包名 / 授予结果实时记录"
-                            else "○ 已驻留 · 等待 Shell 会话",
-                            color = if (monitorRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    TextButton(onClick = { ShellMonitor.clear() }) { Text("清空") }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 260.dp, max = 420.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(14.dp))
-                ) {
+        if (monitorEntries.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "还没有任何记录",
+                    style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
+                    color = mutedColor,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                logLines.forEach { line ->
                     Text(
-                        text = logText,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(logScrollState)
-                            .padding(12.dp),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = line,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 17.sp,
+                            shadow = textShadow,
+                        ),
+                        color = textColor,
                     )
                 }
             }

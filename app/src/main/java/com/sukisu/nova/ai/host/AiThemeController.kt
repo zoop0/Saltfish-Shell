@@ -333,6 +333,8 @@ object AiThemeController : AiThemeService {
             "home_card", "home", "card" -> {
                 ImageStorage.clearHomeCardImage(ksuApp)
                 repo.homeCardImagePath = ""
+                repo.homeCardImageInactivePath = ""
+                repo.homeCardImageActivePath = ""
                 repo.hideHomeCardStatusText = false
                 repo.hideHomeCardDecoration = false
                 "The home card image was removed."
@@ -349,6 +351,8 @@ object AiThemeController : AiThemeService {
             data = buildThemePackageData(),
             backgroundFile = currentBackgroundFile(),
             cardBackgroundFile = currentHomeCardFile(),
+            inactiveCardBackgroundFile = currentHomeCardFile("inactive"),
+            activeCardBackgroundFile = currentHomeCardFile("active"),
             cardStickerFiles = currentStickerFiles(),
             adaptive = AdaptiveThemeStore.exportPayload(repo),
         ).getOrThrow()
@@ -362,6 +366,8 @@ object AiThemeController : AiThemeService {
             data = buildThemePackageData(),
             backgroundFile = currentBackgroundFile(),
             cardBackgroundFile = currentHomeCardFile(),
+            inactiveCardBackgroundFile = currentHomeCardFile("inactive"),
+            activeCardBackgroundFile = currentHomeCardFile("active"),
             cardStickerFiles = currentStickerFiles(),
             adaptive = AdaptiveThemeStore.exportPayload(repo),
         ).getOrThrow()
@@ -400,6 +406,8 @@ object AiThemeController : AiThemeService {
             customBackgroundScrimPercent = repo.customBackgroundScrimPercent,
             hasBackground = currentBackgroundFile() != null,
             hasCardBackground = currentHomeCardFile() != null,
+            hasInactiveCardBackground = currentHomeCardFile("inactive") != null,
+            hasActiveCardBackground = currentHomeCardFile("active") != null,
             hideHomeCardStatusText = repo.hideHomeCardStatusText,
             hideHomeCardDecoration = repo.hideHomeCardDecoration,
             homeLayout = repo.homeLayout,
@@ -439,9 +447,14 @@ object AiThemeController : AiThemeService {
             ?.let(::File)?.takeIf { it.isFile }
     }
 
-    private fun currentHomeCardFile(): File? =
-        repo.homeCardImagePath.takeIf { it.isNotBlank() }
-            ?.let(::File)?.takeIf { it.isFile }
+    private fun currentHomeCardFile(state: String? = null): File? {
+        val path = when (state) {
+            "inactive" -> repo.homeCardImageInactivePath
+            "active" -> repo.homeCardImageActivePath
+            else -> repo.homeCardImagePath
+        }
+        return path.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile }
+    }
 
     private fun currentStickerFiles(): List<File> =
         repo.homeCardStickers.map { File(it.path) }.filter { it.isFile }
@@ -449,7 +462,10 @@ object AiThemeController : AiThemeService {
     private fun hasBackgroundImage(): Boolean =
         repo.useSystemWallpaper || repo.customBackgroundUri.isNotBlank()
 
-    private fun hasHomeCardImage(): Boolean = repo.homeCardImagePath.isNotBlank()
+    private fun hasHomeCardImage(): Boolean =
+        repo.homeCardImagePath.isNotBlank() ||
+            repo.homeCardImageInactivePath.isNotBlank() ||
+            repo.homeCardImageActivePath.isNotBlank()
 
     
     override fun customTextKeysJson(): String = buildJsonArray {

@@ -35,6 +35,8 @@ private const val KEY_AUTO_DELETE_UPDATE_APK = "auto_delete_update_apk"
 internal const val KEY_CUSTOM_HOME_TITLE = "custom_home_title"
 internal const val KEY_CUSTOM_TEXTS = "custom_texts"
 internal const val KEY_HOME_CARD_IMAGE_PATH = "home_card_image_path"
+internal const val KEY_HOME_CARD_IMAGE_INACTIVE_PATH = "home_card_image_inactive_path"
+internal const val KEY_HOME_CARD_IMAGE_ACTIVE_PATH = "home_card_image_active_path"
 internal const val KEY_HIDE_HOME_CARD_STATUS_TEXT = "hide_home_card_status_text"
 internal const val KEY_HIDE_HOME_CARD_DECORATION = "hide_home_card_decoration"
 internal const val KEY_HOME_CARD_STICKERS = "home_card_stickers"
@@ -233,6 +235,14 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var homeCardImagePath: String
         get() = prefs.getString(KEY_HOME_CARD_IMAGE_PATH, "") ?: ""
         set(value) = prefs.edit { putString(KEY_HOME_CARD_IMAGE_PATH, value) }
+
+    override var homeCardImageInactivePath: String
+        get() = prefs.getString(KEY_HOME_CARD_IMAGE_INACTIVE_PATH, "") ?: ""
+        set(value) = prefs.edit { putString(KEY_HOME_CARD_IMAGE_INACTIVE_PATH, value) }
+
+    override var homeCardImageActivePath: String
+        get() = prefs.getString(KEY_HOME_CARD_IMAGE_ACTIVE_PATH, "") ?: ""
+        set(value) = prefs.edit { putString(KEY_HOME_CARD_IMAGE_ACTIVE_PATH, value) }
 
     override var hideHomeCardStatusText: Boolean
         get() = prefs.getBoolean(KEY_HIDE_HOME_CARD_STATUS_TEXT, false)

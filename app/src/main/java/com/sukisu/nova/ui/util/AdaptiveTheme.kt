@@ -12,6 +12,8 @@ data class AdaptiveThemeVariantState(
     val data: ThemeVariantData,
     val backgroundPath: String = "",
     val cardBackgroundPath: String = "",
+    val inactiveCardBackgroundPath: String = "",
+    val activeCardBackgroundPath: String = "",
     val stickers: List<HomeCardSticker> = emptyList(),
 )
 
@@ -102,6 +104,16 @@ object AdaptiveThemeStore {
                 },
                 cardBackgroundFile = if (value.data.hasCardBackground == true) {
                     File(value.cardBackgroundPath).takeIf { it.isFile }
+                } else {
+                    null
+                },
+                inactiveCardBackgroundFile = if (value.data.hasInactiveCardBackground == true) {
+                    File(value.inactiveCardBackgroundPath).takeIf { it.isFile }
+                } else {
+                    null
+                },
+                activeCardBackgroundFile = if (value.data.hasActiveCardBackground == true) {
+                    File(value.activeCardBackgroundPath).takeIf { it.isFile }
                 } else {
                     null
                 },
@@ -220,6 +232,16 @@ object AdaptiveThemeStore {
             } else {
                 ""
             }
+        }
+        repo.homeCardImageInactivePath = if (data.hasInactiveCardBackground == true) {
+            variant.inactiveCardBackgroundPath.takeIf { it.isNotBlank() && File(it).isFile }.orEmpty()
+        } else {
+            ""
+        }
+        repo.homeCardImageActivePath = if (data.hasActiveCardBackground == true) {
+            variant.activeCardBackgroundPath.takeIf { it.isNotBlank() && File(it).isFile }.orEmpty()
+        } else {
+            ""
         }
         if (data.homeCardStickerTransforms != null) {
             repo.homeCardStickers = variant.stickers
