@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,7 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -39,12 +41,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,12 +61,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -74,22 +81,35 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellMonitor
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.ui.LocalMainPagerState
+import com.sukisu.nova.ui.component.HomeCardStickerOverlays
+import com.sukisu.nova.ui.component.miuix.AppCard
 import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.navigation3.Route
+import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
+import com.sukisu.nova.ui.theme.backgroundAwareColor
+import com.sukisu.nova.ui.theme.isInDarkTheme
 import com.sukisu.nova.ui.util.CustomTextKey
+import com.sukisu.nova.ui.util.HomeCardSticker
 import com.sukisu.nova.ui.util.LocalCustomTexts
 import com.sukisu.nova.ui.util.LocaleHelper
+import com.sukisu.nova.ui.util.drawPainterCover
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun HomePager(
@@ -201,6 +221,17 @@ fun HomePager(
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
     }.getOrDefault("—")
+    val themeState = homeLoadState.content
+    val themeCardImagePath = themeState?.homeCardImagePath.orEmpty()
+        .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
+    val themeHideDecoration = themeState?.hideHomeCardDecoration ?: false
+    val themeHideStatusText = themeState?.hideHomeCardStatusText ?: false
+    val themeStickers = themeState?.homeCardStickers.orEmpty().filter { File(it.path).isFile }
+    val uiMode = LocalUiMode.current
+    val activePrimaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val activeOnPrimaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    val activeSecondaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    val activeOnSecondaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
 
     Column(
         modifier = Modifier
@@ -217,13 +248,13 @@ fun HomePager(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = backgroundAwareColor(activePrimaryContainer)
             ) {
                 Icon(
                     Icons.Rounded.Home,
                     contentDescription = null,
                     modifier = Modifier.padding(9.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = activeOnPrimaryContainer
                 )
             }
             Text(
@@ -234,12 +265,12 @@ fun HomePager(
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.secondaryContainer
+                color = backgroundAwareColor(activeSecondaryContainer)
             ) {
                 Text(
                     "Beta",
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = activeOnSecondaryContainer,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -253,6 +284,10 @@ fun HomePager(
         ShellHeroCard(
             activated = activationValid,
             versionName = versionName,
+            imagePath = themeCardImagePath,
+            hideDecoration = themeHideDecoration,
+            hideStatusText = themeHideStatusText,
+            stickers = themeStickers,
             onClick = { navigator.push(Route.Activation) },
         )
 
@@ -287,10 +322,9 @@ fun HomePager(
             )
         }
 
-        Card(
+        ThemeCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            tint = null,
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.home_device_info), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -300,26 +334,24 @@ fun HomePager(
             }
         }
 
-        Card(
+        ThemeCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
             onClick = { navigator.push(Route.Donation) },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                Surface(shape = RoundedCornerShape(12.dp), color = activePrimaryContainer) {
                     Icon(Icons.Rounded.Favorite, contentDescription = null,
-                        modifier = Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                        modifier = Modifier.padding(12.dp), tint = activeOnPrimaryContainer)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.donation_entry_title), style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        fontWeight = FontWeight.Bold, color = LocalContentColor.current)
                     Text(stringResource(R.string.donation_entry_summary), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        color = LocalContentColor.current.copy(alpha = 0.72f))
                 }
             }
         }
@@ -330,66 +362,108 @@ fun HomePager(
 private fun ShellHeroCard(
     activated: Boolean,
     versionName: String,
+    imagePath: String,
+    hideDecoration: Boolean,
+    hideStatusText: Boolean,
+    stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
 ) {
     when (LocalUiMode.current) {
-        UiMode.Miuix -> MiuixShellHeroCard(activated, versionName, onClick)
-        UiMode.Material -> MaterialShellHeroCard(activated, versionName, onClick)
+        UiMode.Miuix -> MiuixShellHeroCard(
+            activated, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+        )
+        UiMode.Material -> MaterialShellHeroCard(
+            activated, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+        )
     }
 }
+
+@Composable
+private fun rememberCardImagePainter(path: String) = path
+    .takeIf { it.isNotEmpty() && File(it).isFile }
+    ?.let { file ->
+        rememberAsyncImagePainter(
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(file)
+                .crossfade(true)
+                .build(),
+            contentScale = ContentScale.Crop,
+        )
+    }
 
 @Composable
 private fun MaterialShellHeroCard(
     activated: Boolean,
     versionName: String,
+    imagePath: String,
+    hideDecoration: Boolean,
+    hideStatusText: Boolean,
+    stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
-    Card(
-        modifier = Modifier.fillMaxWidth().height(168.dp),
-        shape = shape,
+    val heroShape = RoundedCornerShape(26.dp)
+    val cardImagePainter = rememberCardImagePainter(imagePath)
+    val hasCardImage = cardImagePainter != null
+    val hideRings = hasCardImage && hideDecoration
+    val hideVersion = hasCardImage && hideStatusText
+    val contentColor = colors.onPrimary
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(152.dp)
+            .clip(heroShape)
+            .then(
+                if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+            ),
+        shape = heroShape,
+        color = if (hasCardImage) Color.Transparent else backgroundAwareColor(colors.primary),
+        contentColor = contentColor,
+        shadowElevation = 12.dp,
         onClick = onClick,
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 14.dp,
-            pressedElevation = 6.dp,
-            focusedElevation = 14.dp,
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.primary,
-            contentColor = colors.onPrimary,
-        ),
     ) {
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind { drawHeroRings(colors.onPrimary.copy(alpha = 0.16f)) }
+            modifier = if (hideRings) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxSize()
+                    .drawBehind { drawHeroRings(contentColor.copy(alpha = 0.16f)) }
+            }
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HeroTag("Shell", colors.onPrimary, colors.primary)
-                    HeroTag(stringResource(R.string.home_lkm_custom), colors.tertiaryContainer, colors.onTertiaryContainer)
+                if (activated) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HeroTag("Shell", contentColor, colors.primary)
+                    }
                 }
                 Column {
                     Text(
                         text = stringResource(if (activated) R.string.home_working else R.string.home_shell_not_activated),
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Black,
-                        color = colors.onPrimary,
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = versionName,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.onPrimary.copy(alpha = 0.82f),
-                    )
+                    if (!hideVersion) {
+                        Text(
+                            text = versionName,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace,
+                            color = contentColor.copy(alpha = 0.82f),
+                        )
+                    }
                 }
             }
+            HomeCardStickerOverlays(
+                stickers = stickers,
+                cardWidth = maxWidth,
+            )
         }
     }
 }
@@ -398,45 +472,71 @@ private fun MaterialShellHeroCard(
 private fun MiuixShellHeroCard(
     activated: Boolean,
     versionName: String,
+    imagePath: String,
+    hideDecoration: Boolean,
+    hideStatusText: Boolean,
+    stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val heroColor = colors.secondaryContainer
-    val accentColor = colors.primary
-    val accentContent = colors.onPrimary
-    val tagBackground = colors.tertiaryContainer
-    val tagContent = colors.onTertiaryContainer
-    Card(
-        modifier = Modifier.fillMaxWidth().height(176.dp),
-        shape = RoundedCornerShape(26.dp),
-        onClick = onClick,
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 12.dp,
-            pressedElevation = 5.dp,
-            focusedElevation = 12.dp,
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = heroColor,
+    val isDark = isInDarkTheme()
+    val dynamicColor = isDynamicColor
+    val heroColor = when {
+        dynamicColor -> colors.secondaryContainer
+        isDark -> Color(0xFF1A3825)
+        else -> Color(0xFFDFFAE4)
+    }
+    val accentColor = if (dynamicColor) colors.primary else Color(0xFF36D167)
+    val accentContent = if (dynamicColor) colors.onPrimary else Color.White
+    val cardImagePainter = rememberCardImagePainter(imagePath)
+    val hasCardImage = cardImagePainter != null
+    val hideDecorationIcon = hasCardImage && hideDecoration
+    val hideVersion = hasCardImage && hideStatusText
+    val heroShape = RoundedCornerShape(MiuixCardDefaults.CornerRadius)
+
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(172.dp)
+            .shadow(10.dp, heroShape, clip = false)
+            .clip(heroShape)
+            .then(
+                if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
+            ),
+        cornerRadius = MiuixCardDefaults.CornerRadius,
+        insideMargin = PaddingValues(0.dp),
+        colors = MiuixCardDefaults.defaultColors(
+            color = if (hasCardImage) Color.Transparent else backgroundAwareColor(heroColor),
             contentColor = colors.onSurface,
         ),
+        pressFeedbackType = PressFeedbackType.Tilt,
+        showIndication = true,
+        onClick = onClick,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            Icon(
-                imageVector = if (activated) Icons.Rounded.CheckCircle else Icons.Rounded.PowerSettingsNew,
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 22.dp, y = 22.dp)
-                    .size(112.dp),
-                tint = (if (activated) accentColor else colors.onSurface.copy(alpha = 0.28f)).copy(alpha = 0.82f),
-            )
+            if (!hideDecorationIcon) {
+                Icon(
+                    imageVector = if (activated) Icons.Rounded.CheckCircleOutline else Icons.Rounded.PowerSettingsNew,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 20.dp, y = 22.dp)
+                        .size(112.dp),
+                    tint = if (activated) {
+                        accentColor.copy(alpha = if (dynamicColor) 0.8f else 1f)
+                    } else {
+                        colors.onSurface.copy(alpha = 0.20f)
+                    },
+                )
+            }
             Column(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    HeroTag("Shell", accentColor, accentContent)
-                    HeroTag(stringResource(R.string.home_lkm_custom), tagBackground, tagContent)
+                if (activated) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        HeroTag("Shell", accentColor, accentContent)
+                    }
                 }
                 Column {
                     Text(
@@ -448,14 +548,20 @@ private fun MiuixShellHeroCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = versionName,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.onSurfaceVariantSummary,
-                    )
+                    if (!hideVersion) {
+                        Text(
+                            text = versionName,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
                 }
             }
+            HomeCardStickerOverlays(
+                stickers = stickers,
+                cardWidth = maxWidth,
+            )
         }
     }
 }
@@ -466,14 +572,10 @@ private fun SmallStatTile(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    ThemeCard(
         modifier = modifier.height(88.dp),
-        shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
+        shapeRadius = 22.dp,
+        elevation = 5.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxSize().padding(12.dp),
@@ -483,17 +585,93 @@ private fun SmallStatTile(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = LocalContentColor.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = LocalContentColor.current.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun ThemeCard(
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    contentTint: Color? = null,
+    shapeRadius: Dp = 22.dp,
+    elevation: Dp = 4.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    when (LocalUiMode.current) {
+        UiMode.Miuix -> {
+            val colors = MiuixTheme.colorScheme
+            val background = tint ?: colors.surfaceContainer
+            val foreground = contentTint ?: colors.onSurface
+            val shape = RoundedCornerShape(shapeRadius)
+            AppCard(
+                modifier = modifier.shadow(3.dp, shape, clip = false).clip(shape),
+                cornerRadius = shapeRadius,
+                insideMargin = PaddingValues(0.dp),
+                colors = MiuixCardDefaults.defaultColors(
+                    color = backgroundAwareColor(background),
+                    contentColor = foreground,
+                ),
+                pressFeedbackType = if (onClick != null) PressFeedbackType.Tilt else PressFeedbackType.None,
+                showIndication = onClick != null,
+                onClick = onClick,
+            ) {
+                CompositionLocalProvider(LocalContentColor provides foreground) {
+                    content()
+                }
+            }
+        }
+        UiMode.Material -> {
+            val colors = MaterialTheme.colorScheme
+            val background = tint ?: colors.surfaceBright
+            val foreground = contentTint ?: colors.onSurface
+            val shape = RoundedCornerShape(shapeRadius)
+            val containerColor = backgroundAwareColor(background)
+            if (onClick != null) {
+                Card(
+                    modifier = modifier,
+                    shape = shape,
+                    onClick = onClick,
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = elevation,
+                        pressedElevation = 2.dp,
+                    ),
+                    colors = CardDefaults.cardColors(
+                        containerColor = containerColor,
+                        contentColor = foreground,
+                    ),
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides foreground) {
+                        content()
+                    }
+                }
+            } else {
+                Card(
+                    modifier = modifier,
+                    shape = shape,
+                    elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+                    colors = CardDefaults.cardColors(
+                        containerColor = containerColor,
+                        contentColor = foreground,
+                    ),
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides foreground) {
+                        content()
+                    }
+                }
+            }
         }
     }
 }
