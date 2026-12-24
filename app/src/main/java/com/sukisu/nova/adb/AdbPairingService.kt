@@ -18,6 +18,7 @@ import androidx.lifecycle.Observer
 import com.sukisu.nova.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ class AdbPairingService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var mdns: AdbMdns? = null
     private var connectMdns: AdbMdns? = null
+    private var pairingTimeoutJob: Job? = null
+    private var connectTimeoutJob: Job? = null
     private var verifyingConnection = false
     private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
         val port = endpoint.port
@@ -72,7 +75,13 @@ class AdbPairingService : Service() {
                 connectMdns = null
                 serviceScope.launch { verifyAdbShellConnection(endpoint) }
             }
-            port == -2 -> finishWithMessage(getString(R.string.pairing_connect_failed))
+            port == -2 -> {
+                // A silent direct-connect probe during a manual pairing attempt
+                // must not abort pairing discovery.
+                if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle") == "connecting") {
+                    finishWithMessage(getString(R.string.pairing_connect_failed))
+                }
+            }
         }
     }
 
@@ -124,6 +133,8 @@ class AdbPairingService : Service() {
             }
             ACTION_DISCONNECT -> {
                 verifyingConnection = false
+                pairingTimeoutJob?.cancel()
+                connectTimeoutJob?.cancel()
                 AdbSessionManager.close()
                 mdns?.stop()
                 connectMdns?.stop()
@@ -133,7 +144,10 @@ class AdbPairingService : Service() {
                     .putBoolean("activated", false).remove("backend").remove("shell_uid")
                     .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("state", "idle").putString("result", "").remove("found_host").putInt("found_port", -1).apply()
+                    .putString("state", "idle").putString("result", "")
+                    .putBoolean("auto_capture_active", false)
+                    .putBoolean("auto_capture_submitted", false)
+                    .remove("found_host").putInt("found_port", -1).apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -142,9 +156,7 @@ class AdbPairingService : Service() {
                 val isReconnect = intent.action == ACTION_RECONNECT
                 try {
                     if (isReconnect && hasPairedKey()) {
-                        // Fast reconnect: reuse the persisted, already-paired ADB key and
-                        // skip the pairing-code exchange. Discover the TLS connect port
-                        // through mDNS and connect directly.
+                        // Boot/automatic restore: reuse the persisted, already-paired ADB key.
                         verifyingConnection = false
                         AdbSessionManager.close()
                         mdns?.stop(); mdns = null
@@ -154,12 +166,18 @@ class AdbPairingService : Service() {
                             .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString("state", "connecting").putString("result", "")
+                            .putBoolean("auto_capture_active", false)
                             .putBoolean("auto_capture_submitted", false)
                             .remove("found_host").putInt("found_port", -1).apply()
                         startAsForeground(workingNotification())
                         startAdbConnectDiscovery()
                     } else {
-                        beginPairingDiscovery()
+                        // Manual activation always starts pairing discovery. If a paired
+                        // key exists we also probe the direct connect endpoint silently,
+                        // so users who are still paired connect immediately while
+                        // everyone else gets the pairing-code dialog instead of a
+                        // 60-second failed reconnect.
+                        beginPairingDiscovery(tryDirectConnect = hasPairedKey())
                     }
                 } catch (error: Throwable) {
                     Log.e("SaltfishAdbPairing", "Unable to start wireless pairing", error)
@@ -242,7 +260,7 @@ class AdbPairingService : Service() {
      * for the user's pairing code. Used on first activation and when the user
      * explicitly chooses to re-pair after a failed reconnect.
      */
-    private fun beginPairingDiscovery() {
+    private fun beginPairingDiscovery(tryDirectConnect: Boolean = false) {
         verifyingConnection = false
         AdbSessionManager.close()
         mdns?.stop(); mdns = null
@@ -252,13 +270,19 @@ class AdbPairingService : Service() {
             .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", "searching").putString("result", "")
+            .putBoolean("auto_capture_active", true)
             .putBoolean("auto_capture_submitted", false)
             .remove("found_host").putInt("found_port", -1).apply()
         startAsForeground(searchingNotification())
         if (mdns == null) {
             mdns = AdbMdns(this, AdbMdns.TLS_PAIRING, observer).also { it.start() }
         }
-        serviceScope.launch {
+        if (tryDirectConnect) {
+            // Silent probe: failures are ignored while pairing discovery stays alive.
+            startAdbConnectDiscovery()
+        }
+        pairingTimeoutJob?.cancel()
+        pairingTimeoutJob = serviceScope.launch {
             kotlinx.coroutines.delay(120_000)
             val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
             if (state == "searching") {
@@ -273,9 +297,10 @@ class AdbPairingService : Service() {
     }
 
     private fun startAdbConnectDiscovery() {
+        connectTimeoutJob?.cancel()
         connectMdns?.stop()
         connectMdns = AdbMdns(this, AdbMdns.TLS_CONNECT, connectObserver).also { it.start() }
-        serviceScope.launch {
+        connectTimeoutJob = serviceScope.launch {
             kotlinx.coroutines.delay(60_000)
             if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "") == "connecting") {
                 connectMdns?.stop()
@@ -322,6 +347,10 @@ class AdbPairingService : Service() {
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
             result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
+            // When this was a silent direct-connect probe during manual pairing,
+            // keep waiting for the pairing-code exchange instead of failing.
+            val currentState = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
+            if (currentState in setOf("searching", "found")) return
             finishWithMessage(
                 if (uid != null) getString(R.string.pairing_unexpected_uid, uid)
                 else getString(R.string.pairing_connect_failed),
@@ -398,7 +427,13 @@ class AdbPairingService : Service() {
             .putBoolean("auto_capture_active", false)
             .putBoolean("auto_start_pending", false)
             .apply()
+        pairingTimeoutJob?.cancel()
+        connectTimeoutJob?.cancel()
         if (success) {
+            mdns?.stop()
+            connectMdns?.stop()
+            mdns = null
+            connectMdns = null
             startAsForeground(
                 Notification.Builder(this, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -429,17 +464,9 @@ class AdbPairingService : Service() {
         connectMdns?.stop()
         mdns = null
         connectMdns = null
-        AdbSessionManager.close()
-        val activationPrefs = getSharedPreferences("saltfish_activation", MODE_PRIVATE)
-        if (activationPrefs.getString("backend", null) == "adb_shell") {
-            activationPrefs.edit()
-                .putBoolean("activated", false)
-                .remove("backend")
-                .remove("shell_uid")
-                .remove("activation_boot_count")
-                .remove("activated_elapsed_realtime")
-                .apply()
-        }
+        // Do not tear down an established ADB Shell session here. The service may
+        // be recreated by the system while the verified session in AdbSessionManager
+        // is still alive; only an explicit disconnect should drop it.
         serviceScope.cancel()
         super.onDestroy()
     }
