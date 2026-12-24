@@ -32,8 +32,14 @@ fun ThemeImportDialog(
             theme.dark?.backgroundPath != null ||
             (!theme.isAdaptive && data.hasBackground == false),
         hasCardImage = theme.cardBackgroundPath != null ||
+            theme.inactiveCardBackgroundPath != null ||
+            theme.activeCardBackgroundPath != null ||
             theme.light?.cardBackgroundPath != null ||
+            theme.light?.inactiveCardBackgroundPath != null ||
+            theme.light?.activeCardBackgroundPath != null ||
             theme.dark?.cardBackgroundPath != null ||
+            theme.dark?.inactiveCardBackgroundPath != null ||
+            theme.dark?.activeCardBackgroundPath != null ||
             (!theme.isAdaptive && data.hasCardBackground == false),
         hasStickers = theme.stickerPaths.isNotEmpty() ||
             theme.light?.stickerPaths?.isNotEmpty() == true ||
