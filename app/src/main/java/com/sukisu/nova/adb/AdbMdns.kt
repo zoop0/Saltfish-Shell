@@ -24,6 +24,8 @@ class AdbMdns(
 
     private var registered = false
     private var running = false
+    private var resolving = false
+    private val resolveQueue = ArrayDeque<NsdServiceInfo>()
     private var serviceName: String? = null
     private val listener = DiscoveryListener(this)
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
@@ -39,6 +41,7 @@ class AdbMdns(
     fun stop() {
         if (!running) return
         running = false
+        resolveQueue.clear()
         // Discovery callbacks are asynchronous. Stop even if onDiscoveryStarted
         // has not arrived yet; the matching callback also closes that race below.
         runCatching { nsdManager.stopServiceDiscovery(listener) }
@@ -51,17 +54,58 @@ class AdbMdns(
 
     private fun onDiscoveryStop() {
         registered = false
+        // Starting a new pairing attempt while the previous stop was still in
+        // flight used to leave discovery stopped forever. Resume if requested.
+        if (running) {
+            runCatching { nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener) }
+                .onFailure {
+                    running = false
+                    observer.onChanged(ServiceEndpoint("", -2))
+                }
+        }
     }
 
     private fun onServiceFound(info: NsdServiceInfo) {
-        nsdManager.resolveService(info, ResolveListener(this))
+        if (!running) return
+        // Android < 14 allows only one active resolveService() call. Multiple
+        // advertised ADB endpoints (for example a stale pairing dialog) used to
+        // make every later resolve fail with FAILURE_ALREADY_ACTIVE, so queue them.
+        resolveQueue.addLast(info)
+        resolveNext()
+    }
+
+    private fun resolveNext() {
+        if (!running) {
+            resolveQueue.clear()
+            return
+        }
+        if (resolving) return
+        val info = resolveQueue.removeFirstOrNull() ?: return
+        resolving = true
+        try {
+            nsdManager.resolveService(info, ResolveListener(this))
+        } catch (error: Throwable) {
+            Log.w(TAG, "Unable to resolve ${info.serviceName}", error)
+            resolving = false
+            resolveNext()
+        }
+    }
+
+    private fun onResolveFinished() {
+        resolving = false
+        if (!running) {
+            resolveQueue.clear()
+        } else {
+            resolveNext()
+        }
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
-        if (info.serviceName == serviceName) observer.onChanged(ServiceEndpoint("", -1))
+        if (running && info.serviceName == serviceName) observer.onChanged(ServiceEndpoint("", -1))
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
+        onResolveFinished()
         val resolvedHost = resolvedService.host?.hostAddress
         // Android may format the same IPv6 address differently when one side
         // includes an interface scope (for example, "%wlan0"). Compare address
@@ -142,6 +186,7 @@ class AdbMdns(
     internal class ResolveListener(private val adbMdns: AdbMdns) : NsdManager.ResolveListener {
         override fun onResolveFailed(nsdServiceInfo: NsdServiceInfo, i: Int) {
             Log.w(TAG, "onResolveFailed: ${nsdServiceInfo.serviceName}, $i")
+            adbMdns.onResolveFinished()
         }
 
         override fun onServiceResolved(nsdServiceInfo: NsdServiceInfo) {
