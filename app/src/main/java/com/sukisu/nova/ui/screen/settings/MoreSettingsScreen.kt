@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
+import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
@@ -67,6 +68,9 @@ fun MoreSettingsScreen(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
+    var betaChannel by remember {
+        mutableStateOf(AppUpdateChannelPreference.load(context))
+    }
     var selectedLanguage by remember { mutableStateOf(LocaleHelper.getCurrentLanguage(context)) }
     var contactDialogVisible by remember { mutableStateOf(false) }
     var captchaDialogVisible by remember { mutableStateOf(false) }
@@ -148,6 +152,26 @@ fun MoreSettingsScreen(
                 }
             }
 
+            MoreSettingsAction(
+                title = stringResource(R.string.settings_beta_channel_title),
+                summary = stringResource(
+                    if (betaChannel) R.string.settings_beta_channel_enabled_summary
+                    else R.string.settings_beta_channel_disabled_summary
+                ),
+                icon = { Text(if (betaChannel) "β" else "✓", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
+                onClick = {
+                    betaChannel = !betaChannel
+                    AppUpdateChannelPreference.setBetaEnabled(context, betaChannel)
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (betaChannel) R.string.settings_beta_channel_joined
+                            else R.string.settings_beta_channel_left
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+            )
             MoreSettingsAction(
                 title = stringResource(R.string.settings_open_source),
                 summary = stringResource(R.string.settings_open_source_desc),

@@ -11,9 +11,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import com.sukisu.nova.R
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class AdbPairingService : Service() {
@@ -48,6 +50,7 @@ class AdbPairingService : Service() {
     private var connectMdns: AdbMdns? = null
     private var pairingTimeoutJob: Job? = null
     private var connectTimeoutJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var verifyingConnection = false
     private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
         val port = endpoint.port
@@ -132,6 +135,7 @@ class AdbPairingService : Service() {
                 }
             }
             ACTION_DISCONNECT -> {
+                stopConnectionHeartbeat()
                 verifyingConnection = false
                 pairingTimeoutJob?.cancel()
                 connectTimeoutJob?.cancel()
@@ -140,9 +144,7 @@ class AdbPairingService : Service() {
                 connectMdns?.stop()
                 mdns = null
                 connectMdns = null
-                getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-                    .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                    .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+                deactivateShellSession()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString("state", "idle").putString("result", "")
                     .putBoolean("auto_capture_active", false)
@@ -153,6 +155,7 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_RECONNECT -> {
+                stopConnectionHeartbeat()
                 val isReconnect = intent.action == ACTION_RECONNECT
                 try {
                     if (isReconnect && hasPairedKey()) {
@@ -161,9 +164,7 @@ class AdbPairingService : Service() {
                         AdbSessionManager.close()
                         mdns?.stop(); mdns = null
                         connectMdns?.stop(); connectMdns = null
-                        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-                            .putBoolean("activated", false).remove("backend").remove("shell_uid")
-                            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+                        deactivateShellSession()
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putString("state", "connecting").putString("result", "")
                             .putBoolean("auto_capture_active", false)
@@ -261,13 +262,12 @@ class AdbPairingService : Service() {
      * explicitly chooses to re-pair after a failed reconnect.
      */
     private fun beginPairingDiscovery(tryDirectConnect: Boolean = false) {
+        stopConnectionHeartbeat()
         verifyingConnection = false
         AdbSessionManager.close()
         mdns?.stop(); mdns = null
         connectMdns?.stop(); connectMdns = null
-        getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
-            .putBoolean("activated", false).remove("backend").remove("shell_uid")
-            .remove("activation_boot_count").remove("activated_elapsed_realtime").apply()
+        deactivateShellSession()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", "searching").putString("result", "")
             .putBoolean("auto_capture_active", true)
@@ -337,13 +337,16 @@ class AdbPairingService : Service() {
         val uid = result.getOrNull()
         verifyingConnection = false
         if (result.isSuccess && uid == 2000) {
-            getSharedPreferences("saltfish_activation", MODE_PRIVATE).edit()
+            val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+            val bootCount = currentBootCount()
+            activationPrefs.edit()
                 .putBoolean("activated", true)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", uid)
-                .putInt("activation_boot_count", runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1))
-                .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                 .apply()
+            // Reconnecting continues the counter instead of restarting it.
+            ShellUptime.start(activationPrefs, bootCount)
+            startConnectionHeartbeat()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
             result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
@@ -355,6 +358,73 @@ class AdbPairingService : Service() {
                 if (uid != null) getString(R.string.pairing_unexpected_uid, uid)
                 else getString(R.string.pairing_connect_failed),
             )
+        }
+    }
+
+    private fun currentBootCount(): Int = runCatching {
+        Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }.getOrDefault(-1)
+
+    /**
+     * Drops the "activated" marker and folds the finished run into the uptime
+     * total, so the counter pauses instead of restarting from zero.
+     */
+    private fun deactivateShellSession() {
+        val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+        ShellUptime.stop(activationPrefs)
+        activationPrefs.edit()
+            .putBoolean("activated", false)
+            .remove("backend")
+            .remove("shell_uid")
+            .apply()
+    }
+
+    private fun startConnectionHeartbeat() {
+        if (heartbeatJob?.isActive == true) return
+        heartbeatJob = serviceScope.launch {
+            while (isActive) {
+                delay(5_000)
+                if (!AdbSessionManager.isConnected()) continue
+                if (!AdbSessionManager.ping()) {
+                    handleConnectionLost()
+                    break
+                }
+            }
+        }
+    }
+
+    private fun stopConnectionHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+    }
+
+    /**
+     * The idle health probe found a dead transport. Pause the uptime counter at
+     * the detected disconnect, then try to restore the paired connection instead
+     * of leaving the UI claiming a live session.
+     */
+    private fun handleConnectionLost() {
+        stopConnectionHeartbeat()
+        AdbSessionManager.close()
+        deactivateShellSession()
+        mdns?.stop(); mdns = null
+        connectMdns?.stop(); connectMdns = null
+        pairingTimeoutJob?.cancel()
+        connectTimeoutJob?.cancel()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("state", "idle").putString("result", "")
+            .putBoolean("auto_capture_active", false)
+            .putBoolean("auto_capture_submitted", false)
+            .remove("found_host").putInt("found_port", -1).apply()
+        if (hasPairedKey()) {
+            // Reuse the normal reconnect path, which rediscovers the current port.
+            runCatching {
+                ContextCompat.startForegroundService(this, reconnectIntent(this))
+            }.onFailure {
+                finishWithMessage(getString(R.string.pairing_connect_failed))
+            }
+        } else {
+            finishWithMessage(getString(R.string.pairing_connect_failed))
         }
     }
 
@@ -460,11 +530,12 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
+        stopConnectionHeartbeat()
         mdns?.stop()
         connectMdns?.stop()
         mdns = null
         connectMdns = null
-        // Do not tear down an established ADB Shell session here. The service may
+// Do not tear down an established ADB Shell session here. The service may
         // be recreated by the system while the verified session in AdbSessionManager
         // is still alive; only an explicit disconnect should drop it.
         serviceScope.cancel()

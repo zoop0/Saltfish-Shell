@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+   Data extraction rules for API 31+. The ADB identity (saltfish_adb_keys) and
+   the activation / pairing state are excluded from both cloud backup and
+   device-to-device transfer: the private key is the Shell credential and the
+   activation state is only valid on the device that owns that key.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+        <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+        <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
+        <exclude domain="sharedpref" path="saltfish_shell_boot_autostart.xml"/>
     </cloud-backup>
-    <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
-    -->
     <device-transfer>
         <exclude domain="sharedpref" path="theme_device_access.xml"/>
+        <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+        <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+        <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
+        <exclude domain="sharedpref" path="saltfish_shell_boot_autostart.xml"/>
     </device-transfer>
 </data-extraction-rules>

@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+   Backup rules for API 30 and below (API 31+ uses data_extraction_rules.xml).
+   The ADB identity, the activation state and the pairing state must never leave
+   the device: the ADB private key is the Shell credential, and its ciphertext
+   can only be decrypted by this device's AndroidKeyStore entry.
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="theme_device_access.xml"/>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="saltfish_adb_keys.xml"/>
+    <exclude domain="sharedpref" path="saltfish_activation.xml"/>
+    <exclude domain="sharedpref" path="saltfish_pairing_state.xml"/>
+    <exclude domain="sharedpref" path="saltfish_shell_boot_autostart.xml"/>
 </full-backup-content>

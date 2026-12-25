@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
+import com.sukisu.nova.ui.component.AppUpdateRequest
 import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.LocalNavigator
@@ -40,15 +41,18 @@ fun AboutScreen() {
         title = customText(CustomTextKey.PAGE_ABOUT),
         appName = stringResource(R.string.app_name),
         versionName = BuildConfig.VERSION_NAME,
+        versionCode = BuildConfig.VERSION_CODE,
         icon = BuiltinAppIcons.find(settingsState.appIconId),
         links = emptyList(),
         checkUpdate = settingsState.checkUpdate,
         checkCiUpdate = settingsState.checkCiUpdate,
         checkModuleUpdate = settingsState.checkModuleUpdate,
+        updateCheckStatus = AppUpdateRequest.status,
     )
     val actions = AboutScreenActions(
         onBack = dropUnlessResumed { navigator.pop() },
         onOpenLink = uriHandler::openUri,
+        onCheckUpdate = AppUpdateRequest::requestCheck,
         onSetCheckUpdate = viewModel::setCheckUpdate,
         onSetCheckCiUpdate = viewModel::setCheckCiUpdate,
         onSetCheckModuleUpdate = viewModel::setCheckModuleUpdate,

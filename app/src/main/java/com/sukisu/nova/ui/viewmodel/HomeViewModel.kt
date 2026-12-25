@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sukisu.nova.BuildConfig
+import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.ui.screen.extensions.VersionSpoofProbe
 import com.sukisu.nova.ui.screen.extensions.VersionSpoofRepository
 import com.sukisu.nova.Natives
@@ -264,9 +266,16 @@ class HomeViewModel(
         val managerUAPIVersion = Natives.managerUAPIVersion
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
         val isRootAvailable = rootAvailable()
-        // Shell access is granted only by Saltfish's own ADB transport.
-        // Until that transport reports an authenticated session, show no active UID.
-        val shellUid: Int? = null
+        // Shell access is granted only by Saltfish's own ADB transport. A verified
+        // session stores shell_uid; report it so the badge stops claiming that
+        // nothing is active while the transport is up.
+        val shellUid: Int? = if (AdbSessionManager.isConnected()) {
+            val stored = ksuApp.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+                .getInt("shell_uid", 2000)
+            stored.takeIf { it == 2000 }
+        } else {
+            null
+        }
         val managerVersion = getManagerVersion(ksuApp)
         val kernelFullVersion = if (isManager) Natives.getFullVersion() else null
         val isPreviewMode = !isManager && isRootAvailable

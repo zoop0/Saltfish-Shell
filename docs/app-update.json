@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "channel": "stable",
   "status": "disabled",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",

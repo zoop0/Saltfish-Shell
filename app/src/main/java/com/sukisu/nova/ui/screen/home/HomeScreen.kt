@@ -87,6 +87,7 @@ import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellMonitor
+import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.component.HomeCardStickerOverlays
@@ -170,6 +171,7 @@ fun HomePager(
     var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
+    var activationAccumulated by remember { mutableLongStateOf(activationPrefs.getLong("uptime_accumulated_ms", 0L)) }
     val backendValid = when (activationBackend) {
         "root" -> true
         "adb_shell" -> AdbSessionManager.isConnected()
@@ -195,13 +197,23 @@ fun HomePager(
             if (key == null || key == "activation_boot_count") {
                 activationBootCount = activationPrefs.getInt("activation_boot_count", -1)
             }
+            if (key == null || key == "uptime_accumulated_ms") {
+                activationAccumulated = activationPrefs.getLong("uptime_accumulated_ms", 0L)
+            }
         }
         activationPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { activationPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var elapsedRealtimeNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(activationValid, activationStarted) {
-        if (!activationValid) {
+    val uptime = ShellUptimeMath.resolve(
+        accumulated = activationAccumulated,
+        started = if (activationValid) activationStarted else 0L,
+        storedBoot = activationBootCount,
+        currentBoot = currentBootCount,
+        now = elapsedRealtimeNow,
+    )
+    LaunchedEffect(uptime.running) {
+        if (!uptime.running) {
             elapsedRealtimeNow = SystemClock.elapsedRealtime()
         } else {
             while (true) {
@@ -210,8 +222,8 @@ fun HomePager(
             }
         }
     }
-    val runtimeCompactText = if (!activationValid) "—" else {
-        val elapsedSeconds = ((elapsedRealtimeNow - activationStarted).coerceAtLeast(0L)) / 1000L
+    val runtimeCompactText = if (uptime.elapsedMs <= 0L) "—" else {
+        val elapsedSeconds = uptime.elapsedMs.coerceAtLeast(0L) / 1000L
         val days = elapsedSeconds / 86400L
         val hours = (elapsedSeconds % 86400L) / 3600L
         val minutes = (elapsedSeconds % 3600L) / 60L
@@ -990,7 +1002,6 @@ fun StatusPager(
         offset = Offset(0f, 1f),
         blurRadius = 4f,
     )
-
     Column(
         modifier = Modifier
             .fillMaxSize()

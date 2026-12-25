@@ -2085,6 +2085,7 @@
     <string name="terminal_stderr_prefix">[錯誤輸出] </string>
     <string name="terminal_exit_code">結束代碼：%1$d</string>
     <string name="terminal_exit_code_unavailable">目前的 ADB 服務不支援讀取結束代碼</string>
+    <string name="terminal_exit_code_unknown">結束代碼未知（命令通道提前關閉）</string>
     <string name="ci_update_checksum_mismatch">APK 校驗失敗，已取消更新。</string>
     <string name="terminal_history">命令歷史</string>
     <string name="terminal_history_empty">尚無命令歷史</string>
@@ -2106,4 +2107,14 @@
     <string name="app_update_install_failed">更新失敗：%1$s</string>
     <string name="app_update_allow_installs">允許安裝此應用程式</string>
     <string name="app_update_unknown_error">未知錯誤</string>
+    <string name="settings_beta_channel_title">測試版搶先體驗</string>
+    <string name="settings_beta_channel_enabled_summary">已加入測試版更新通道，可能收到尚未正式發佈的版本。點擊退出測試版。</string>
+    <string name="settings_beta_channel_disabled_summary">目前使用正式版更新。點擊加入測試版後才會收到測試版本。</string>
+    <string name="settings_beta_channel_joined">已加入測試版通道</string>
+    <string name="settings_beta_channel_left">已退出測試版通道</string>
+    <string name="update_check_checking">正在檢查更新…</string>
+    <string name="update_check_unsupported">目前建置暫不支援檢查更新</string>
+    <string name="update_check_no_update">目前暫無可用更新</string>
+    <string name="update_check_available">發現新版本 %1$s，請查看更新提示</string>
+    <string name="update_check_failed">檢查更新失敗：%1$s</string>
 </resources>

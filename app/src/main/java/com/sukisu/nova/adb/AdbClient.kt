@@ -62,6 +62,24 @@ class AdbClient(
     private var tlsOutput: DataOutputStream? = null
     private var useTls = false
 
+    /**
+     * ADB streams are identified by a local id that must be unique per open
+     * stream: reusing one id for every command makes a second stream collide
+     * with the first one on the same connection.
+     */
+    private var nextLocalId = MIN_LOCAL_ID
+
+    private val writeLock = Any()
+
+    /** localId to remoteId of the stream that is currently open, if any. */
+    private var openStream: Pair<Int, Int>? = null
+
+    private fun allocateLocalId(): Int {
+        val allocated = nextLocalId
+        nextLocalId = if (allocated >= MAX_LOCAL_ID) MIN_LOCAL_ID else allocated + 1
+        return allocated
+    }
+
     private val input get() = if (useTls) requireNotNull(tlsInput) else requireNotNull(plainInput)
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
 
@@ -100,41 +118,66 @@ class AdbClient(
         Log.i(TAG, "ADB TLS connection established to $host:$port")
     }
 
-    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) {
+    fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) =
+        shellCommand(command, readTimeoutMs = 0, listener = listener)
+
+    fun shellCommand(
+        command: String,
+        readTimeoutMs: Int,
+        listener: ((ByteArray) -> Unit)? = null,
+    ) {
         require(command.isNotBlank()) { "Command must not be blank" }
         // Shell commands may legitimately run longer than the connection
         // handshake timeout. The session manager can close this socket to cancel.
-        runCatching { socket?.soTimeout = 0 }
-        runCatching { tlsSocket?.soTimeout = 0 }
-        val localId = 1
-        write(A_OPEN, localId, 0, "shell:$command")
-        var message = read()
-        when (message.command) {
-            A_OKAY -> {
-                val remoteId = message.arg0
-                while (true) {
-                    message = read()
-                    when (message.command) {
-                        A_WRTE -> {
-                            if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
-                            write(A_OKAY, localId, remoteId)
+        runCatching { socket?.soTimeout = readTimeoutMs }
+        runCatching { tlsSocket?.soTimeout = readTimeoutMs }
+        try {
+            val localId = allocateLocalId()
+            write(A_OPEN, localId, 0, "shell:$command")
+            var message = read()
+            when (message.command) {
+                A_OKAY -> {
+                    val remoteId = message.arg0
+                    setOpenStream(localId, remoteId)
+                    try {
+                        while (true) {
+                            message = read()
+                            when (message.command) {
+                                A_WRTE -> {
+                                    if (message.dataLength > 0) message.data?.let { listener?.invoke(it) }
+                                    write(A_OKAY, localId, remoteId)
+                                }
+                                A_CLSE -> {
+                                    write(A_CLSE, localId, remoteId)
+                                    break
+                                }
+                                else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
+                            }
                         }
-                        A_CLSE -> {
-                            write(A_CLSE, localId, remoteId)
-                            break
-                        }
-                        else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
+                    } finally {
+                        clearOpenStream(localId)
                     }
                 }
+                A_CLSE -> {
+                    write(A_CLSE, localId, message.arg0)
+                    clearOpenStream(localId)
+                }
+                else -> error("ADB shell channel was not opened")
             }
-            A_CLSE -> write(A_CLSE, localId, message.arg0)
-            else -> error("ADB shell channel was not opened")
+        } finally {
+            runCatching { socket?.soTimeout = 0 }
+            runCatching { tlsSocket?.soTimeout = 0 }
         }
     }
 
     /**
      * Executes a command through ADB shell protocol v2. Unlike the legacy shell
      * stream, v2 keeps stdout, stderr and the process exit status separate.
+     *
+     * A command that is killed, or a daemon that closes the channel before it
+     * emits the exit-status frame, is not an error: the output already streamed
+     * to the caller is valid, so the unknown status is reported as
+     * [EXIT_STATUS_UNKNOWN] instead of throwing.
      */
     fun shellCommandV2(
         command: String,
@@ -144,7 +187,7 @@ class AdbClient(
         require(command.isNotBlank()) { "Command must not be blank" }
         runCatching { socket?.soTimeout = 0 }
         runCatching { tlsSocket?.soTimeout = 0 }
-        val localId = 1
+        val localId = allocateLocalId()
         write(A_OPEN, localId, 0, "shell,v2,raw:$command")
         val opened = read()
         if (opened.command == A_CLSE) {
@@ -153,29 +196,42 @@ class AdbClient(
         }
         check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
         val remoteId = opened.arg0
+        setOpenStream(localId, remoteId)
         var exitCode: Int? = null
-        while (true) {
-            val message = read()
-            when (message.command) {
-                A_WRTE -> {
-                    val packet = message.data
-                    if (packet != null && packet.isNotEmpty()) {
-                        when (val frame = parseAdbShellV2Packet(packet)) {
-                            is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
-                                if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
+        try {
+            while (true) {
+                val message = read()
+                when (message.command) {
+                    A_WRTE -> {
+                        val packet = message.data
+                        if (packet != null && packet.isNotEmpty()) {
+                            when (val frame = parseAdbShellV2Packet(packet)) {
+                                is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
+                                    if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
+                                }
+                                is AdbShellV2Packet.Exit -> exitCode = frame.code
+                                is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
                             }
-                            is AdbShellV2Packet.Exit -> exitCode = frame.code
-                            is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
                         }
+                        write(A_OKAY, localId, remoteId)
                     }
-                    write(A_OKAY, localId, remoteId)
+                    A_CLSE -> {
+                        write(A_CLSE, localId, remoteId)
+                        val code = exitCode
+                        if (code == null) {
+                            // The shell channel can close without an exit frame when the
+                            // command is signalled, the daemon restarts, or the session is
+                            // cancelled. The command output stays usable, so surface an
+                            // unknown status rather than failing the whole execution.
+                            Log.w(TAG, "ADB shell v2 channel closed before an exit status arrived")
+                        }
+                        return code ?: EXIT_STATUS_UNKNOWN
+                    }
+                    else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
                 }
-                A_CLSE -> {
-                    write(A_CLSE, localId, remoteId)
-                    return exitCode ?: error("ADB shell v2 closed without an exit status")
-                }
-                else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
             }
+        } finally {
+            clearOpenStream(localId)
         }
     }
 
@@ -186,8 +242,35 @@ class AdbClient(
         write(AdbMessage(command, arg0, arg1, data))
 
     private fun write(message: AdbMessage) {
-        output.write(message.toByteArray())
-        output.flush()
+        // A cancel request can be written from another thread, so all writes to
+        // the shared socket stay serialized.
+        synchronized(writeLock) {
+            output.write(message.toByteArray())
+            output.flush()
+        }
+    }
+
+    /**
+     * Closes the stream that is currently open, without dropping the whole ADB
+     * connection: the daemon answers with A_CLSE and the blocked read returns.
+     *
+     * @return false when no stream was open (the caller then has to close the
+     * connection to interrupt whatever is going on).
+     */
+    fun cancelOpenStream(): Boolean {
+        val stream = synchronized(writeLock) { openStream } ?: return false
+        return runCatching {
+            write(A_CLSE, stream.first, stream.second)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun setOpenStream(localId: Int, remoteId: Int) {
+        synchronized(writeLock) { openStream = localId to remoteId }
+    }
+
+    private fun clearOpenStream(localId: Int) {
+        synchronized(writeLock) { if (openStream?.first == localId) openStream = null }
     }
 
     private fun read(): AdbMessage {
@@ -216,5 +299,17 @@ class AdbClient(
 
     companion object {
         private const val TAG = "SaltfishAdbClient"
+
+        // Local ids start at 1 (0 is reserved) and stay inside the positive
+        // 31-bit range used by the wire format.
+        private const val MIN_LOCAL_ID = 1
+        private const val MAX_LOCAL_ID = 0x3fffffff
+
+        /**
+         * Reported when the daemon closes a shell v2 channel without sending the
+         * exit-status frame. Real exit codes are 0..255, so this value is
+         * unambiguous, and callers can show "退出码未知" instead of crashing.
+         */
+        const val EXIT_STATUS_UNKNOWN = -1
     }
 }

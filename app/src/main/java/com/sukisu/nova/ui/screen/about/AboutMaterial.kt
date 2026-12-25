@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
+import com.sukisu.nova.ui.component.AppUpdateRequest
 import com.sukisu.nova.ui.component.material.ExpressiveScaffold
 import com.sukisu.nova.ui.component.material.SegmentedColumn
 import com.sukisu.nova.ui.component.material.SegmentedListItem
@@ -118,10 +119,18 @@ fun AboutScreenMaterial(
                                 fontWeight = FontWeight.Black,
                             )
                             Text(
-                                text = state.versionName,
+                                text = "${state.versionName} (${state.versionCode})",
+                                modifier = Modifier.clickable(onClick = actions.onCheckUpdate),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = FontFamily.Monospace,
                             )
+                            updateStatusText(state.updateCheckStatus)?.let { message ->
+                                Text(
+                                    text = message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -293,4 +302,14 @@ fun AboutScreenMaterial(
             }
         }
     }
+}
+
+@Composable
+private fun updateStatusText(status: AppUpdateRequest.Status): String? = when (status) {
+    AppUpdateRequest.Status.Idle -> null
+    AppUpdateRequest.Status.Checking -> stringResource(R.string.update_check_checking)
+    AppUpdateRequest.Status.Unsupported -> stringResource(R.string.update_check_unsupported)
+    AppUpdateRequest.Status.NoUpdate -> stringResource(R.string.update_check_no_update)
+    is AppUpdateRequest.Status.Available -> stringResource(R.string.update_check_available, status.versionName)
+    is AppUpdateRequest.Status.Failed -> stringResource(R.string.update_check_failed, status.reason)
 }

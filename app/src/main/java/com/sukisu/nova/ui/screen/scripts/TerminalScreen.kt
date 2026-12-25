@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
@@ -50,7 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.R
+import com.sukisu.nova.adb.AdbClient
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.ui.util.TerminalCommandHistory
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
@@ -71,6 +72,14 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var stopRequested by remember { mutableStateOf(false) }
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
+    // Keep the buffer inside the SaveableStateRegistry limit: an unbounded
+    // terminal transcript ends in a TransactionTooLargeException on rotation or
+    // process death, so only the tail is retained.
+    LaunchedEffect(output) {
+        if (output.length > MAX_TERMINAL_OUTPUT_CHARS) {
+            output = output.takeLast(MAX_TERMINAL_OUTPUT_CHARS)
+        }
+    }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     val historyPrefs = remember(context) { context.getSharedPreferences("saltfish_terminal", 0) }
     val commandHistory = remember(historyPrefs) {
@@ -114,13 +123,16 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                 val currentBoot = runCatching {
                     Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
                 }.getOrDefault(-1)
-                context.getSharedPreferences("saltfish_activation", 0).edit()
+                val activationPrefs = context.getSharedPreferences(ShellUptime.PREFS, 0)
+                activationPrefs.edit()
                     .putBoolean("activated", true)
                     .putString("backend", backend)
                     .putInt("shell_uid", uid!!.toInt())
-                    .putInt("activation_boot_count", currentBoot)
-                    .putLong("activated_elapsed_realtime", SystemClock.elapsedRealtime())
                     .apply()
+                // Do not restart the clock when the session is already being timed.
+                if (!ShellUptime.snapshot(activationPrefs, currentBoot).running) {
+                    ShellUptime.start(activationPrefs, currentBoot)
+                }
                 output += "\n\n" + context.getString(R.string.terminal_auto_check_adb_success)
             } else {
                 output += "\n\n" + context.getString(R.string.terminal_auto_check_no_permission)
@@ -182,10 +194,10 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     append(header)
                     append(liveOutput.toString().ifBlank { context.getString(R.string.terminal_no_output) })
                     append("\n")
-                    if (execution.exitCode != null) {
-                        append(context.getString(R.string.terminal_exit_code, execution.exitCode))
-                    } else {
-                        append(context.getString(R.string.terminal_exit_code_unavailable))
+                    when (execution.exitCode) {
+                        null -> append(context.getString(R.string.terminal_exit_code_unavailable))
+                        AdbClient.EXIT_STATUS_UNKNOWN -> append(context.getString(R.string.terminal_exit_code_unknown))
+                        else -> append(context.getString(R.string.terminal_exit_code, execution.exitCode))
                     }
                 }
             } else {
@@ -286,7 +298,18 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                         OutlinedButton(
                             onClick = {
                                 stopRequested = true
-                                AdbSessionManager.close()
+                                // Closing just the stream keeps the verified session
+                                // alive; dropping the socket is the fallback.
+                                if (!AdbSessionManager.cancelActiveCommand()) {
+                                    shellConnected = false
+                                    val activationPrefs = context.getSharedPreferences(ShellUptime.PREFS, 0)
+                                    ShellUptime.stop(activationPrefs)
+                                    activationPrefs.edit()
+                                        .putBoolean("activated", false)
+                                        .remove("backend")
+                                        .remove("shell_uid")
+                                        .apply()
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         ) {
@@ -373,3 +396,5 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         }
     }
 }
+
+private const val MAX_TERMINAL_OUTPUT_CHARS = 64_000

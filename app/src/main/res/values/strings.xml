@@ -2090,6 +2090,7 @@
     <string name="terminal_stderr_prefix">[stderr] </string>
     <string name="terminal_exit_code">Exit code: %1$d</string>
     <string name="terminal_exit_code_unavailable">Exit code unavailable on this ADB daemon</string>
+    <string name="terminal_exit_code_unknown">Exit status unknown (the shell stream closed early)</string>
     <string name="ci_update_checksum_mismatch">APK checksum verification failed. Update cancelled.</string>
     <string name="terminal_history">Command history</string>
     <string name="terminal_history_empty">No command history yet</string>
@@ -2111,4 +2112,14 @@
     <string name="app_update_install_failed">Update failed: %1$s</string>
     <string name="app_update_allow_installs">Allow app installs</string>
     <string name="app_update_unknown_error">Unknown error</string>
+    <string name="settings_beta_channel_title">Beta early access</string>
+    <string name="settings_beta_channel_enabled_summary">You are on the beta update channel and may receive unreleased builds. Tap to leave the beta channel.</string>
+    <string name="settings_beta_channel_disabled_summary">You are on the stable update channel. Tap to join the beta channel and receive pre-release builds.</string>
+    <string name="settings_beta_channel_joined">Joined the beta update channel</string>
+    <string name="settings_beta_channel_left">Left the beta update channel</string>
+    <string name="update_check_checking">Checking for updates…</string>
+    <string name="update_check_unsupported">Update checks are unavailable in this build</string>
+    <string name="update_check_no_update">No update available</string>
+    <string name="update_check_available">New version %1$s is available — check the update prompt</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
 </resources>

@@ -18,10 +18,18 @@ on:
         default: false
         type: boolean
       confirm_publish:
-        description: Explicitly confirm publishing to all users
+        description: Explicitly confirm publishing to the selected channel
         required: true
         default: false
         type: boolean
+      channel:
+        description: Target update channel
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - beta
 
 permissions:
   contents: write
@@ -40,6 +48,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag_name }}
       VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
       FORCE_UPDATE: ${{ inputs.force_update }}
+      RELEASE_CHANNEL: ${{ inputs.channel }}
     steps:
       - name: Check out production branch
         uses: actions/checkout@v4
@@ -76,14 +85,20 @@ jobs:
           [[ "$(jq -r '.releaseTag' <<< "$report")" == "$RELEASE_TAG" ]] || {
             echo "::error::Validation report tag does not match the requested release."; exit 1;
           }
+          [[ "$(jq -r '.channel' <<< "$report")" == "$RELEASE_CHANNEL" ]] || {
+            echo "::error::Validation report channel does not match the requested channel."; exit 1;
+          }
+          if [[ "$RELEASE_CHANNEL" == "beta" ]]; then manifest_path="docs/app-update-beta.json"; else manifest_path="docs/app-update.json"; fi
 
           release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[] | select(.tag_name == $tag)][0]')"
           [[ "$release_json" != "null" ]] || { echo "::error::Draft release not found."; exit 1; }
           release_draft="$(jq -r '.draft' <<< "$release_json")"
           release_prerelease="$(jq -r '.prerelease' <<< "$release_json")"
+          expected_prerelease="false"
+          if [[ "$RELEASE_CHANNEL" == "beta" ]]; then expected_prerelease="true"; fi
           if [[ "$release_draft" != "true" || "$release_prerelease" != "true" ]]; then
-            if [[ "$release_draft" != "false" || "$release_prerelease" != "false" ]]; then
-              echo "::error::Release is neither a draft candidate nor an already-published production release."
+            if [[ "$release_draft" != "false" || "$release_prerelease" != "$expected_prerelease" ]]; then
+              echo "::error::Release is neither a draft candidate nor an already-published release for the selected channel."
               exit 1
             fi
             echo "Release was already published; continuing to support safe manifest recovery."
@@ -92,13 +107,13 @@ jobs:
           asset_name="$(jq -r '.apk.fileName' <<< "$report")"
           expected_sha="$(jq -r '.apk.sha256' <<< "$report")"
           version_code="$(jq -r '.versionCode' <<< "$report")"
-          current_version_code="$(jq -r '.versionCode // 0' docs/app-update.json)"
+          current_version_code="$(jq -r '.versionCode // 0' "$manifest_path")"
           if (( version_code < current_version_code )); then
             echo "::error::versionCode is older than the currently published version."
             exit 1
           fi
           if (( version_code == current_version_code )); then
-            current_sha="$(jq -r '.apk.sha256 // empty' docs/app-update.json)"
+            current_sha="$(jq -r '.apk.sha256 // empty' "$manifest_path")"
             if [[ "$current_sha" == "$expected_sha" ]]; then
               echo "The exact version and APK are already in the production manifest; nothing to do."
               exit 0
@@ -125,7 +140,7 @@ jobs:
           changelog="$(jq -r '.body // empty' <<< "$release_json")"
           if [[ "$release_draft" == "true" && "$release_prerelease" == "true" ]]; then
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/$release_id" \
-              -F draft=false -F prerelease=false \
+              -F draft=false -F "prerelease=$expected_prerelease" \
               -f "name=Saltfish Shell v$version_name" \
               -f "body=$changelog"
           fi
@@ -140,6 +155,7 @@ jobs:
 
           jq -n \
             --arg packageName "$package_name" \
+            --arg channel "$RELEASE_CHANNEL" \
             --arg versionName "$version_name" \
             --argjson versionCode "$version_code" \
             --arg changelog "$changelog" \
@@ -151,12 +167,12 @@ jobs:
             --arg downloadUrl "$download_url" \
             --arg sha256 "$actual_sha" \
             --argjson sizeBytes "$size_bytes" \
-            '{schema:1,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,forceUpdate:($forceUpdate == "true"),sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
-            > docs/app-update.json
+            '{schema:1,channel:$channel,status:"published",packageName:$packageName,versionName:$versionName,versionCode:$versionCode,changelog:$changelog,publishedAt:$publishedAt,forceUpdate:($forceUpdate == "true"),sourceCommit:$sourceCommit,signerCertificateSha256:$signer,apk:{fileName:$fileName,downloadUrl:$downloadUrl,sha256:$sha256,sizeBytes:$sizeBytes}}' \
+            > "$manifest_path"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/app-update.json
+          git add "$manifest_path"
           git commit -m "Publish Saltfish Shell v$version_name update metadata"
           git fetch origin master
           git rebase origin/master
@@ -166,4 +182,4 @@ jobs:
         if: success()
         run: |
           echo "## Saltfish Shell update published" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' docs/app-update.json >> "$GITHUB_STEP_SUMMARY"
+          jq -r '"- Channel: \(.channel)\n- Version: v\(.versionName) (\(.versionCode))\n- Force update: \(.forceUpdate // false)\n- APK SHA-256: \(.apk.sha256)\n- Download: \(.apk.downloadUrl)"' "$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo docs/app-update-beta.json || echo docs/app-update.json)" >> "$GITHUB_STEP_SUMMARY"

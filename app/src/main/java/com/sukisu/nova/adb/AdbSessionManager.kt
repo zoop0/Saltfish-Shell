@@ -32,6 +32,30 @@ object AdbSessionManager {
 
     fun isConnected(): Boolean = synchronized(stateLock) { client != null }
 
+    /**
+     * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
+     * It does not add user-visible terminal output or alter the persistent interactive session.
+     * A failure drops the dead transport so the caller can pause uptime and reconnect.
+     */
+    fun ping(): Boolean = synchronized(commandLock) {
+        val active = synchronized(stateLock) { client } ?: return@synchronized false
+        val marker = "__SALTFISH_ADB_HEALTH__"
+        val output = StringBuilder()
+        try {
+            active.shellCommand(
+                "echo $marker",
+                readTimeoutMs = 3_000,
+                listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
+            )
+            check(output.contains(marker)) { "ADB health check returned no marker" }
+            true
+        } catch (_: Throwable) {
+            runCatching { active.close() }
+            synchronized(stateLock) { if (client === active) client = null }
+            false
+        }
+    }
+
     fun execute(command: String): String = synchronized(commandLock) {
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
@@ -122,8 +146,29 @@ object AdbSessionManager {
     }
 
     /**
+     * Aborts the command that currently owns the transport.
+     *
+     * Closing the stream keeps the verified session alive; when no stream is open
+     * the whole connection has to be dropped.
+     *
+     * @return true when only the running stream was closed and the verified
+     * session survives; false when the whole transport had to be dropped.
+     */
+    fun cancelActiveCommand(): Boolean {
+        val active = synchronized(stateLock) { client } ?: return false
+        if (active.cancelOpenStream()) return true
+        // No open stream to close, so the only way to interrupt a blocked read is
+        // to drop the connection; the session is gone afterwards.
+        active.close()
+        synchronized(stateLock) { if (client === active) client = null }
+        return false
+    }
+
+    /**
      * Close outside commandLock so the socket can be interrupted while a long
      * running shell command is blocked waiting for its next output packet.
+     * The session is gone afterwards, so the UI must report a disconnect instead
+     * of pretending the command stopped while the process keeps running.
      */
     fun close() {
         val active = synchronized(stateLock) {
