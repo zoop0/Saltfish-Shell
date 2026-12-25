@@ -109,7 +109,11 @@ fun MiuixKernelSUTheme(
                 rawOverlaidColors.copy(
                     surface = rawOverlaidColors.surface.copy(alpha = cardAlpha),
                     surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
-                    surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(alpha = cardAlpha),
+                    // Miuix dialogs/dropdown overlays render on surfaceContainerHigh.
+                    // Apply the card opacity, but never let the popup become too dim.
+                    surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(
+                        alpha = maxOf(cardAlpha, 0.94f),
+                    ),
                 )
             } else {
                 rawOverlaidColors

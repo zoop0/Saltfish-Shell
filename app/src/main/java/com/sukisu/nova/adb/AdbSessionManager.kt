@@ -61,8 +61,19 @@ object AdbSessionManager {
             checkNotNull(client) { "ADB shell is not connected" }
         }
         val output = ByteArrayOutputStream()
-        active.shellCommand(command) { bytes -> output.write(bytes) }
+        try {
+            active.shellCommand(command) { bytes -> output.write(bytes) }
+        } catch (error: Throwable) {
+            dropClient(active)
+            throw error
+        }
         String(output.toByteArray(), Charsets.UTF_8)
+    }
+
+    /** Drops a transport that actually failed a command so the UI unlocks for re-activation. */
+    private fun dropClient(active: AdbClient) {
+        runCatching { active.close() }
+        synchronized(stateLock) { if (client === active) client = null }
     }
 
     /**
@@ -80,17 +91,22 @@ object AdbSessionManager {
             .onUnmappableCharacter(CodingErrorAction.REPLACE)
         var pending = ByteArray(0)
 
-        active.shellCommand(command) { bytes ->
-            output.write(bytes)
-            val combined = ByteArray(pending.size + bytes.size)
-            pending.copyInto(combined)
-            bytes.copyInto(combined, pending.size)
-            val input = ByteBuffer.wrap(combined)
-            val chars = CharBuffer.allocate((combined.size * decoder.maxCharsPerByte()).toInt() + 2)
-            decoder.decode(input, chars, false)
-            pending = combined.copyOfRange(input.position(), combined.size)
-            chars.flip()
-            if (chars.hasRemaining()) onOutput(chars.toString())
+        try {
+            active.shellCommand(command) { bytes ->
+                output.write(bytes)
+                val combined = ByteArray(pending.size + bytes.size)
+                pending.copyInto(combined)
+                bytes.copyInto(combined, pending.size)
+                val input = ByteBuffer.wrap(combined)
+                val chars = CharBuffer.allocate((combined.size * decoder.maxCharsPerByte()).toInt() + 2)
+                decoder.decode(input, chars, false)
+                pending = combined.copyOfRange(input.position(), combined.size)
+                chars.flip()
+                if (chars.hasRemaining()) onOutput(chars.toString())
+            }
+        } catch (error: Throwable) {
+            dropClient(active)
+            throw error
         }
 
         val finalInput = ByteBuffer.wrap(pending)
@@ -132,13 +148,21 @@ object AdbSessionManager {
                 onStderr = stderrDecoder::append,
             )
         } catch (_: AdbShellV2UnsupportedException) {
-            active.shellCommand(command, stdoutDecoder::append)
+            try {
+                active.shellCommand(command, stdoutDecoder::append)
+            } catch (error: Throwable) {
+                dropClient(active)
+                throw error
+            }
             stdoutDecoder.finish()
             return@synchronized AdbShellExecutionResult(
                 stdout = stdout.toString(),
                 stderr = "",
                 exitCode = null,
             )
+        } catch (error: Throwable) {
+            dropClient(active)
+            throw error
         }
         stdoutDecoder.finish()
         stderrDecoder.finish()

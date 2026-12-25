@@ -41,8 +41,6 @@ class AdbPairingService : Service() {
         private const val INPUT_CODE = "pairing_code"
         private const val CHANNEL = "saltfish_adb_pairing_v2"
         private const val NOTIFICATION_ID = 721
-        private const val MAX_AUTO_RECONNECTS = 3
-        private const val AUTO_RECONNECT_WINDOW_MS = 120_000L
         fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
         fun reconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_RECONNECT)
         fun disconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_DISCONNECT)
@@ -53,11 +51,7 @@ class AdbPairingService : Service() {
     private var connectMdns: AdbMdns? = null
     private var pairingTimeoutJob: Job? = null
     private var connectTimeoutJob: Job? = null
-    private var heartbeatJob: Job? = null
     private var verifyingConnection = false
-    private var sessionActivatedAt = 0L
-    private var autoReconnectAttempts = 0
-    private var autoReconnectWindowStart = 0L
     private val observer = Observer<AdbMdns.ServiceEndpoint> { endpoint ->
         val port = endpoint.port
         when {
@@ -141,11 +135,7 @@ class AdbPairingService : Service() {
                 }
             }
             ACTION_DISCONNECT -> {
-                stopConnectionHeartbeat()
                 verifyingConnection = false
-                autoReconnectAttempts = 0
-                autoReconnectWindowStart = 0L
-                sessionActivatedAt = 0L
                 pairingTimeoutJob?.cancel()
                 connectTimeoutJob?.cancel()
                 AdbSessionManager.close()
@@ -164,19 +154,7 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_RECONNECT -> {
-                // Never tear down a verified live Shell session just because an activation
-                // intent was fired again (duplicate taps, accessibility replay, etc.).
-                if (ShellActivation.isActive(this)) {
-                    finishWithMessage(getString(R.string.activation_connected), success = true)
-                    return START_NOT_STICKY
-                }
-                stopConnectionHeartbeat()
                 val isReconnect = intent.action == ACTION_RECONNECT
-                if (!isReconnect) {
-                    autoReconnectAttempts = 0
-                    autoReconnectWindowStart = 0L
-                    sessionActivatedAt = 0L
-                }
                 try {
                     if (isReconnect && hasPairedKey()) {
                         // Boot/automatic restore: reuse the persisted, already-paired ADB key.
@@ -282,7 +260,6 @@ class AdbPairingService : Service() {
      * explicitly chooses to re-pair after a failed reconnect.
      */
     private fun beginPairingDiscovery(tryDirectConnect: Boolean = false) {
-        stopConnectionHeartbeat()
         verifyingConnection = false
         AdbSessionManager.close()
         mdns?.stop(); mdns = null
@@ -366,8 +343,6 @@ class AdbPairingService : Service() {
                 .apply()
             // Reconnecting continues the counter instead of restarting it.
             ShellUptime.start(activationPrefs, bootCount)
-            sessionActivatedAt = SystemClock.elapsedRealtime()
-            startConnectionHeartbeat()
             finishWithMessage(getString(R.string.activation_connected), success = true)
         } else {
             result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
@@ -398,66 +373,6 @@ class AdbPairingService : Service() {
             .remove("backend")
             .remove("shell_uid")
             .apply()
-    }
-
-    private fun startConnectionHeartbeat() {
-        if (heartbeatJob?.isActive == true) return
-        heartbeatJob = serviceScope.launch {
-            while (isActive) {
-                delay(10_000)
-                if (!AdbSessionManager.isConnected()) continue
-                if (!AdbSessionManager.ping()) {
-                    handleConnectionLost()
-                    break
-                }
-            }
-        }
-    }
-
-    private fun stopConnectionHeartbeat() {
-        heartbeatJob?.cancel()
-        heartbeatJob = null
-    }
-
-    /**
-     * The idle health probe found a dead transport. Pause the uptime counter at
-     * the detected disconnect, then try to restore the paired connection instead
-     * of leaving the UI claiming a live session.
-     */
-    private fun handleConnectionLost() {
-        stopConnectionHeartbeat()
-        AdbSessionManager.close()
-        deactivateShellSession()
-        mdns?.stop(); mdns = null
-        connectMdns?.stop(); connectMdns = null
-        pairingTimeoutJob?.cancel()
-        connectTimeoutJob?.cancel()
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString("state", "idle").putString("result", "")
-            .putBoolean("auto_capture_active", false)
-            .putBoolean("auto_capture_submitted", false)
-            .remove("found_host").putInt("found_port", -1).apply()
-        // Prevent an endless activate -> health-check fails -> activate loop on ROMs
-        // that drop idle ADB transports quickly. A stable session resets the budget;
-        // repeated failures inside a short window fall back to a manual retry.
-        val now = SystemClock.elapsedRealtime()
-        if (now - sessionActivatedAt >= 60_000L) autoReconnectAttempts = 0
-        if (autoReconnectAttempts == 0) autoReconnectWindowStart = now
-        autoReconnectAttempts++
-        val flapping = autoReconnectAttempts > MAX_AUTO_RECONNECTS &&
-            now - autoReconnectWindowStart < AUTO_RECONNECT_WINDOW_MS
-        if (hasPairedKey() && !flapping) {
-            // Reuse the normal reconnect path, which rediscovers the current port.
-            runCatching {
-                ContextCompat.startForegroundService(this, reconnectIntent(this))
-            }.onFailure {
-                finishWithMessage(getString(R.string.pairing_connect_failed))
-            }
-        } else if (flapping) {
-            finishWithMessage("连接不稳定，已停止自动重新激活，请检查无线调试后手动重试。")
-        } else {
-            finishWithMessage(getString(R.string.pairing_connect_failed))
-        }
     }
 
     private fun startAsForeground(notification: Notification) {
@@ -562,7 +477,6 @@ class AdbPairingService : Service() {
     }
 
     override fun onDestroy() {
-        stopConnectionHeartbeat()
         mdns?.stop()
         connectMdns?.stop()
         mdns = null

@@ -140,6 +140,8 @@ private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme = copy(
     surfaceContainerLowest = surfaceContainerLowest.copy(alpha = alpha),
     surfaceContainerLow = surfaceContainerLow.copy(alpha = alpha),
     surfaceContainer = surfaceContainer.copy(alpha = alpha),
-    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = alpha),
-    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = alpha),
+    // Dialogs/popups use high-emphasis containers; keep them bright enough to read
+    // even when the theme-store opacity is very low.
+    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = maxOf(alpha, 0.94f)),
+    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = maxOf(alpha, 0.94f)),
 )

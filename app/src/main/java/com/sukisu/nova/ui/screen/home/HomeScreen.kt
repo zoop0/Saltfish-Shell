@@ -86,7 +86,6 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.adb.ShellMonitor
 import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.ui.LocalMainPagerState
@@ -99,6 +98,7 @@ import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.theme.isInDarkTheme
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.HomeCardSticker
 import com.sukisu.nova.ui.util.LocalCustomTexts
@@ -150,7 +150,6 @@ fun HomePager(
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) {
             shellSessionConnected = AdbSessionManager.isConnected()
-            if (shellSessionConnected) ShellMonitor.start(context)
             shellAuthorizedCount = ShellPermissionManager.authorizedPackageCount(context)
             homeViewModel.refresh()
         }
@@ -158,7 +157,6 @@ fun HomePager(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         shellSessionConnected = AdbSessionManager.isConnected()
-        if (shellSessionConnected) ShellMonitor.start(context)
         shellAuthorizedCount = ShellPermissionManager.authorizedPackageCount(context)
         homeViewModel.onResume(isCurrentPage)
     }
@@ -167,29 +165,15 @@ fun HomePager(
     val currentBootCount = remember {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
     }
-    var activationEnabled by remember { mutableStateOf(activationPrefs.getBoolean("activated", false)) }
-    var activationBackend by remember { mutableStateOf(activationPrefs.getString("backend", "").orEmpty()) }
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
     var activationAccumulated by remember { mutableLongStateOf(activationPrefs.getLong("uptime_accumulated_ms", 0L)) }
-    val backendValid = when (activationBackend) {
-        "root" -> true
-        "adb_shell" -> AdbSessionManager.isConnected()
-        else -> false
-    }
-    val activationValid = activationEnabled && backendValid && activationStarted > 0L &&
-        activationStarted <= SystemClock.elapsedRealtime() &&
-        ((currentBootCount < 0 && activationBootCount < 0) || activationBootCount == currentBootCount)
+    // Only a verified ADB Shell (UID 2000) session counts as activated; never Root.
+    val activationValid = rememberShellActivationActive()
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == "activated" || key == "backend") {
                 shellSessionConnected = AdbSessionManager.isConnected()
-            }
-            if (key == null || key == "activated") {
-                activationEnabled = activationPrefs.getBoolean("activated", false)
-            }
-            if (key == null || key == "backend") {
-                activationBackend = activationPrefs.getString("backend", "").orEmpty()
             }
             if (key == null || key == "activated_elapsed_realtime") {
                 activationStarted = activationPrefs.getLong("activated_elapsed_realtime", 0L)

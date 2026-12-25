@@ -311,21 +311,10 @@ fun SettingPagerMiuix(
                             startAction = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.MoreSettings) },
                         )
-                    }
-
-
-
-
-                    AppCard(
-                        modifier = Modifier
-                            .bringIntoViewRequester(requester(SettingsSection.DIAGNOSTICS))
-                            .padding(vertical = 12.dp)
-                            .fillMaxWidth(),
-                        colors = backgroundAwareCardColors(),
-                    ) {
                         val about = customText(CustomTextKey.PAGE_ABOUT)
                         ArrowPreference(
                             title = about,
+                            summary = "关于 Saltfish Shell 与作者信息",
                             startAction = {
                                 Icon(
                                     Icons.Rounded.Info,

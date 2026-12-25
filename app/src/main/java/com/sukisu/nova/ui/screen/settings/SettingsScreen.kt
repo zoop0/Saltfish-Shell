@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
@@ -148,6 +149,8 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_more)) {
                 SettingsAction(stringResource(R.string.settings_more), stringResource(R.string.settings_more_desc), Icons.Rounded.ExpandMore,
                     onClick = { navigator.push(Route.MoreSettings) })
+                SettingsAction(stringResource(R.string.about), "关于 Saltfish Shell 与作者信息", Icons.Rounded.Info,
+                    onClick = { navigator.push(Route.About) })
             }
         }
     }

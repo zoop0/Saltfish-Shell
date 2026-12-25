@@ -4,7 +4,9 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -54,6 +56,13 @@ object ShellMonitor {
         job = scope.launch { pollLoop() }
     }
 
+    @Synchronized
+    fun stop() {
+        job?.cancel()
+        job = null
+        _running.value = false
+    }
+
     fun log(message: String, packageName: String? = null, kind: String = "INFO") {
         push(Entry(nextId++, System.currentTimeMillis(), kind, packageName, message))
     }
@@ -69,7 +78,7 @@ object ShellMonitor {
 
     private suspend fun pollLoop() {
         var wasConnected = false
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             try {
                 if (!AdbSessionManager.isConnected()) {
                     if (wasConnected || _running.value) {
@@ -89,6 +98,8 @@ object ShellMonitor {
                     AdbSessionManager.execute("logcat -d -v brief -t $LOGCAT_LINES")
                 }
                 parseLogcat(output)
+            } catch (error: CancellationException) {
+                throw error
             } catch (_: Throwable) {
                 _running.value = false
                 delay(1_000L)

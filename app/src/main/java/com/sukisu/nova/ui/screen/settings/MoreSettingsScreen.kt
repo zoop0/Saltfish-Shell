@@ -191,12 +191,6 @@ fun MoreSettingsScreen(
                 onClick = onJoinGroup,
             )
             MoreSettingsAction(
-                title = stringResource(R.string.about),
-                summary = "关于 Saltfish Shell 与作者信息",
-                icon = { Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface) },
-                onClick = { navigator.push(Route.About) },
-            )
-            MoreSettingsAction(
                 title = stringResource(R.string.settings_feedback),
                 summary = stringResource(R.string.settings_feedback_desc),
                 icon = { Icon(Icons.Rounded.Email, contentDescription = null) },

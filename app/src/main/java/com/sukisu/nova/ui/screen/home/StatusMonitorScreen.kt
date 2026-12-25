@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -89,21 +90,28 @@ fun StatusPager(
         connected = AdbSessionManager.isConnected()
         authorizedCount = ShellPermissionManager.authorizedPackageCount(context)
         nowElapsed = SystemClock.elapsedRealtime()
-        if (connected) ShellMonitor.start(context)
     }
 
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) refreshOnce()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshOnce() }
-    LaunchedEffect(Unit) {
+    // 监控终端只在当前页真正可见时轮询 logcat，离开页面立即停止，避免后台占用 ADB 连接。
+    LaunchedEffect(isCurrentPage) {
+        if (!isCurrentPage) {
+            ShellMonitor.stop()
+            return@LaunchedEffect
+        }
         while (true) {
             nowElapsed = SystemClock.elapsedRealtime()
             val isConnected = AdbSessionManager.isConnected()
             if (isConnected != connected) connected = isConnected
-            if (isConnected && isCurrentPage) ShellMonitor.start(context)
+            if (isConnected) ShellMonitor.start(context) else ShellMonitor.stop()
             delay(1_000L)
         }
+    }
+    DisposableEffect(Unit) {
+        onDispose { ShellMonitor.stop() }
     }
 
     val prefs = remember { context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE) }

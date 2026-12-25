@@ -159,6 +159,10 @@ import com.sukisu.nova.ui.theme.LocalModuleDescriptionMaxLines
 import com.sukisu.nova.ui.util.BackgroundNavTransition
 import com.sukisu.nova.ui.util.ImageStorage
 import com.sukisu.nova.ui.util.LocaleHelper
+import com.sukisu.nova.ui.util.findActivity
+import com.sukisu.nova.ui.onboarding.AgreementDialog
+import com.sukisu.nova.ui.onboarding.OnboardingScreen
+import com.sukisu.nova.ui.onboarding.OnboardingStore
 import com.sukisu.nova.ui.util.ThemeTrialManager
 import com.sukisu.nova.ui.util.getSuperuserCount
 import com.sukisu.nova.ui.util.install
@@ -209,11 +213,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel = viewModel<MainActivityViewModel>()
+            val settingsViewModel = viewModel<SettingsViewModel>()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
             val uiMode = uiState.uiMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
+            val hostContext = LocalContext.current
+            var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(hostContext)) }
+            var agreementAccepted by remember { mutableStateOf(OnboardingStore.isAgreementAccepted(hostContext)) }
 
             // Pick up launcher wallpaper changes while the "use system wallpaper" option is on.
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -295,6 +303,35 @@ class MainActivity : ComponentActivity() {
                 LocalCustomTexts provides uiState.customTexts,
             ) {
                 KernelSUTheme(appSettings = themedAppSettings, uiMode = uiMode) {
+                    if (!onboardingCompleted) {
+                        OnboardingScreen(
+                            initialLanguage = LocaleHelper.getCurrentLanguage(hostContext).ifEmpty {
+                                val locale = java.util.Locale.getDefault()
+                                if (locale.language.equals("zh", ignoreCase = true)) {
+                                    if (locale.country.equals("TW", ignoreCase = true)) "zh-TW" else "zh-CN"
+                                } else {
+                                    "en"
+                                }
+                            },
+                            initialUiMode = uiState.uiMode.value,
+                            onFinished = { language, selectedUiMode, announcementId ->
+                                val previousLanguage = LocaleHelper.getCurrentLanguage(hostContext)
+                                if (!announcementId.isNullOrBlank()) {
+                                    hostContext.getSharedPreferences("saltfish_announcements", android.content.Context.MODE_PRIVATE)
+                                        .edit().putString("dismissed_announcement_id", announcementId).apply()
+                                }
+                                settingsViewModel.setUiMode(selectedUiMode)
+                                OnboardingStore.markCompleted(hostContext)
+                                onboardingCompleted = true
+                                val languageChanged = language != previousLanguage
+                                LocaleHelper.setLanguage(hostContext, language)
+                                val activity = hostContext.findActivity()
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !languageChanged) {
+                                    activity?.recreate()
+                                }
+                            },
+                        )
+                    } else {
                     IntentDispatcher(intentChannel = intentChannel)
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
@@ -588,7 +625,20 @@ class MainActivity : ComponentActivity() {
                             )
                             if (announcementGateFinished) AppUpdateGate(enabled = true)
                         }
+                        if (splashDismissed && !agreementAccepted) {
+                            AgreementDialog(
+                                onAgree = {
+                                    OnboardingStore.markAgreementAccepted(hostContext)
+                                    agreementAccepted = true
+                                },
+                                onReject = {
+                                    hostContext.findActivity()?.finishAffinity()
+                                    android.os.Process.killProcess(android.os.Process.myPid())
+                                },
+                            )
+                        }
                     }
+                }
                 }
             }
         }
