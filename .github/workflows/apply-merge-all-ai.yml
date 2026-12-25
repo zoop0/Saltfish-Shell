@@ -21,13 +21,13 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Apply merged patch and push
+      - name: Apply latest unified patch and push
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/l4ILWlNlPK" -o /tmp/merge.patch.xz.b64
-          base64 -d /tmp/merge.patch.xz.b64 | xz -d > /tmp/merge.patch
-          git apply --whitespace=nowarn /tmp/merge.patch
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/O4o6D3Y0EE" -o /tmp/latest.patch.xz.b64
+          base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
+          git apply --whitespace=nowarn /tmp/latest.patch
           git config user.name "小涵"
           git config user.email "13289585414@163.com"
           git add -A
-          git commit -m "Merge all AI work: session audit, dual update channels, heartbeat, manual update check and license"
+          git commit -m "feat: unified shell permissions, monitor terminal, theme adaptation and Android 10 baseline"
           git push origin HEAD:master
