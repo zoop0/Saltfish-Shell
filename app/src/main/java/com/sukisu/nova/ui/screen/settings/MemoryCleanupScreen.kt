@@ -29,7 +29,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.ui.component.material.TopBarBackButton
+import com.sukisu.nova.ui.util.AllFilesAccess
+import com.sukisu.nova.ui.util.AllFilesAccessCard
 import com.sukisu.nova.ui.util.ShellCommandExecutor
+import com.sukisu.nova.ui.util.rememberAllFilesAccessGranted
+import com.sukisu.nova.ui.util.rememberAllFilesAccessRequester
 import kotlinx.coroutines.launch
 
 /**
@@ -46,6 +50,13 @@ fun MemoryCleanupScreen(onBack: () -> Unit) {
     var totalKb by remember { mutableStateOf<Long?>(null) }
     var availableKb by remember { mutableStateOf<Long?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val allFilesGranted = rememberAllFilesAccessGranted()
+    val requestAllFiles = rememberAllFilesAccessRequester()
+    LaunchedEffect(allFilesGranted) {
+        if (!allFilesGranted) {
+            AllFilesAccess.tryGrantViaShell(context)
+        }
+    }
 
     suspend fun refresh() {
         val result = runCatching { MemoryInfoReader.read() }
@@ -128,9 +139,10 @@ fun MemoryCleanupScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            AllFilesAccessCard(granted = allFilesGranted, onRequest = requestAllFiles)
             Button(
                 onClick = { clean() },
-                enabled = !busy,
+                enabled = !busy && allFilesGranted,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("一键清理") }
             OutlinedButton(

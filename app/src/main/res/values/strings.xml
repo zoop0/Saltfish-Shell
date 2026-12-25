@@ -1867,8 +1867,8 @@
     <string name="activation_pc">Computer debugging</string>
     <string name="activation_pc_code">Computer debugging · command line</string>
     <string name="activation_pc_code_desc">Pair and connect by running commands on a computer</string>
-    <string name="activation_pc_tool">Computer debugging · tool</string>
-    <string name="activation_pc_tool_desc">Establish a connection using the computer tool</string>
+    <string name="activation_pc_tool">Computer activation · Saltfish Shell PC</string>
+    <string name="activation_pc_tool_desc">Download Saltfish Shell PC and activate over USB</string>
     <string name="pc_code_guide_title">Computer command-line debugging</string>
     <string name="pc_code_guide_intro">Developer Options has been opened. Enable the relevant debugging switch on your phone, then run the commands below on your computer.</string>
     <string name="pc_tool_guide_title">Computer tool debugging</string>

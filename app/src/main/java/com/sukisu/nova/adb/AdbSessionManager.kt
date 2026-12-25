@@ -44,7 +44,7 @@ object AdbSessionManager {
         try {
             active.shellCommand(
                 "echo $marker",
-                readTimeoutMs = 3_000,
+                readTimeoutMs = 8_000,
                 listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
             )
             check(output.contains(marker)) { "ADB health check returned no marker" }

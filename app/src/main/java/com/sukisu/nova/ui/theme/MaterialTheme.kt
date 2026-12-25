@@ -2,6 +2,7 @@ package com.sukisu.nova.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
@@ -58,23 +59,15 @@ fun MaterialExpressivePalette(
     }
     // Pages written with Material 3 components inside the Miuix shell must follow the same
     // theme as the Miuix pages: generated palette + theme-pack colour overlay + card opacity.
+    // Opacity must be applied *after* the colour overlay: the overlay tokens are opaque and
+    // would otherwise overwrite the alpha and make themed cards opaque again.
     val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
     val cardAlpha = LocalCardBackgroundAlpha.current
     val finalScheme = remember(overlaidScheme, translucentSurfaces, hasCustomBackground, cardAlpha) {
         if (!translucentSurfaces || !hasCustomBackground) {
             overlaidScheme
         } else {
-            overlaidScheme.copy(
-                surface = overlaidScheme.surface.copy(alpha = cardAlpha),
-                surfaceDim = overlaidScheme.surfaceDim.copy(alpha = cardAlpha),
-                surfaceBright = overlaidScheme.surfaceBright.copy(alpha = cardAlpha),
-                surfaceVariant = overlaidScheme.surfaceVariant.copy(alpha = cardAlpha),
-                surfaceContainerLowest = overlaidScheme.surfaceContainerLowest.copy(alpha = cardAlpha),
-                surfaceContainerLow = overlaidScheme.surfaceContainerLow.copy(alpha = cardAlpha),
-                surfaceContainer = overlaidScheme.surfaceContainer.copy(alpha = cardAlpha),
-                surfaceContainerHigh = overlaidScheme.surfaceContainerHigh.copy(alpha = cardAlpha),
-                surfaceContainerHighest = overlaidScheme.surfaceContainerHighest.copy(alpha = cardAlpha),
-            )
+            overlaidScheme.withSurfaceOpacity(cardAlpha)
         }
     }
     MaterialExpressiveTheme(
@@ -117,30 +110,13 @@ fun MaterialKernelSUTheme(
 
     val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
     val cardAlpha = LocalCardBackgroundAlpha.current
-    // Theme store opacity must reach every Material 3 surface role, not only the
-    // three containers used by the home screen. All surface* tokens share the
-    // theme's card opacity when a custom background is active, so cards, sheets,
-    // search bars and our themed dialogs follow the same transparency.
-    val surfaceAwareColorScheme = remember(animatedColorScheme, hasCustomBackground, cardAlpha) {
-        if (!hasCustomBackground) {
-            animatedColorScheme
-        } else {
-            animatedColorScheme.copy(
-                surface = animatedColorScheme.surface.copy(alpha = cardAlpha),
-                surfaceDim = animatedColorScheme.surfaceDim.copy(alpha = cardAlpha),
-                surfaceBright = animatedColorScheme.surfaceBright.copy(alpha = cardAlpha),
-                surfaceVariant = animatedColorScheme.surfaceVariant.copy(alpha = cardAlpha),
-                surfaceContainerLowest = animatedColorScheme.surfaceContainerLowest.copy(alpha = cardAlpha),
-                surfaceContainerLow = animatedColorScheme.surfaceContainerLow.copy(alpha = cardAlpha),
-                surfaceContainer = animatedColorScheme.surfaceContainer.copy(alpha = cardAlpha),
-                surfaceContainerHigh = animatedColorScheme.surfaceContainerHigh.copy(alpha = cardAlpha),
-                surfaceContainerHighest = animatedColorScheme.surfaceContainerHighest.copy(alpha = cardAlpha),
-            )
-        }
-    }
     val overlayTokens = appSettings.appearance?.colorsFor(darkTheme)
-    val overlaidScheme = remember(surfaceAwareColorScheme, overlayTokens) {
-        surfaceAwareColorScheme.withAppearance(overlayTokens)
+    // Apply the theme colour overlay first, then the theme store opacity, so every
+    // Material 3 surface role stays translucent even when the theme package supplies
+    // explicit opaque surface/card colours.
+    val overlaidScheme = remember(animatedColorScheme, overlayTokens, hasCustomBackground, cardAlpha) {
+        val overlaid = animatedColorScheme.withAppearance(overlayTokens)
+        if (hasCustomBackground) overlaid.withSurfaceOpacity(cardAlpha) else overlaid
     }
 
     MaterialExpressiveTheme(
@@ -154,3 +130,16 @@ fun MaterialKernelSUTheme(
         }
     )
 }
+
+/** Applies the theme-store card opacity to every Material 3 surface role. */
+private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme = copy(
+    surface = surface.copy(alpha = alpha),
+    surfaceDim = surfaceDim.copy(alpha = alpha),
+    surfaceBright = surfaceBright.copy(alpha = alpha),
+    surfaceVariant = surfaceVariant.copy(alpha = alpha),
+    surfaceContainerLowest = surfaceContainerLowest.copy(alpha = alpha),
+    surfaceContainerLow = surfaceContainerLow.copy(alpha = alpha),
+    surfaceContainer = surfaceContainer.copy(alpha = alpha),
+    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = alpha),
+    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = alpha),
+)

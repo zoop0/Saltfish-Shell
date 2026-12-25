@@ -1,5 +1,7 @@
 package com.sukisu.nova.ui.screen.scripts
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,11 @@ import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbClient
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellUptime
+import com.sukisu.nova.ui.util.AllFilesAccess
+import com.sukisu.nova.ui.util.AllFilesAccessCard
 import com.sukisu.nova.ui.util.TerminalCommandHistory
+import com.sukisu.nova.ui.util.rememberAllFilesAccessGranted
+import com.sukisu.nova.ui.util.rememberAllFilesAccessRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import com.sukisu.nova.ui.component.material.TopBarBackButton
@@ -81,6 +87,13 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         }
     }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
+    val allFilesGranted = rememberAllFilesAccessGranted()
+    val requestAllFiles = rememberAllFilesAccessRequester()
+    LaunchedEffect(allFilesGranted, shellConnected, runStartupCheck) {
+        if (!runStartupCheck && !allFilesGranted && shellConnected) {
+            AllFilesAccess.tryGrantViaShell(context)
+        }
+    }
     val historyPrefs = remember(context) { context.getSharedPreferences("saltfish_terminal", 0) }
     val commandHistory = remember(historyPrefs) {
         mutableStateListOf<String>().apply {
@@ -152,6 +165,12 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     fun executeConfirmed() {
         val input = pendingCommand.trim()
         if (input.isEmpty()) return
+        if (!runStartupCheck && !AllFilesAccess.isGranted(context)) {
+            confirmVisible = false
+            running = false
+            output = "需要先授予“管理所有文件”权限，再执行终端命令。"
+            return
+        }
         confirmVisible = false
         if (runStartupCheck || !shellConnected) {
             output = context.getString(R.string.terminal_backend_missing)
@@ -222,7 +241,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         runStartupCheck -> stringResource(R.string.terminal_backend_missing)
         else -> stringResource(R.string.terminal_backend_missing)
     }
-    val commandEntryAllowed = !runStartupCheck && shellConnected
+    val commandEntryAllowed = !runStartupCheck && shellConnected && allFilesGranted
 
     if (confirmVisible) {
         AlertDialog(
@@ -284,6 +303,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     Text(stringResource(R.string.terminal_backend_missing),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
+                AllFilesAccessCard(granted = allFilesGranted, onRequest = requestAllFiles)
                 OutlinedTextField(
                     value = command,
                     onValueChange = { command = it },
@@ -292,6 +312,14 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                     minLines = 2,
                     maxLines = 4,
                     enabled = !running && commandEntryAllowed,
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)?.coerceToText(context)?.toString()
+                            if (!pasted.isNullOrEmpty()) command = pasted
+                        }) { Text("粘贴") }
+                    },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     if (running) {

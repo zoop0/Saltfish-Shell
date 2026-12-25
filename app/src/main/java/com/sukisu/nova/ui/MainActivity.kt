@@ -717,8 +717,10 @@ fun MainScreen(
     }
     // Shell 权限 is unreachable while Shell is inactive: both the bottom tab and any
     // swipe/saved-page landing are sent back to Home instead of exposing permission controls.
-    LaunchedEffect(currentPage, shellActive) {
-        if (currentPage == 1 && !shellActive) {
+    // Use settledPage (not the transient currentPage) — animating from Home to Status/Settings
+    // passes over page 1, and reading currentPage there incorrectly bounced those tabs back.
+    LaunchedEffect(settledPage, shellActive) {
+        if (settledPage == 1 && !shellActive) {
             mainPagerState.animateToPage(0)
         }
     }

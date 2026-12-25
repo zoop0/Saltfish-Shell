@@ -1,13 +1,14 @@
 package com.sukisu.nova.ui.screen.activation
 
 import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,9 +62,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.adb.AdbPairingService
-import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.PairingCodeAccessibilityService
 import com.sukisu.nova.R
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
@@ -84,20 +89,8 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     var selected by remember { mutableStateOf(initialMethod) }
     var methodsExpanded by remember { mutableStateOf(true) }
-    fun hasCurrentActivation(): Boolean {
-        val started = prefs.getLong("activated_elapsed_realtime", 0L)
-        val savedBoot = prefs.getInt("activation_boot_count", -1)
-        val currentBoot = runCatching {
-            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
-        }.getOrDefault(-1)
-        val backendAlive = when (prefs.getString("backend", null)) {
-            "adb_shell" -> AdbSessionManager.isConnected()
-            else -> false
-        }
-        return prefs.getBoolean("activated", false) && backendAlive &&
-            started > 0L && started <= SystemClock.elapsedRealtime() &&
-            ((currentBoot < 0 && savedBoot < 0) || savedBoot == currentBoot)
-    }
+    val shellActive = rememberShellActivationActive()
+    fun hasCurrentActivation(): Boolean = ShellActivation.isActive(context)
     var status by remember {
         mutableStateOf(
             if (hasCurrentActivation()) context.getString(R.string.activation_connected)
@@ -108,6 +101,15 @@ fun ActivationScreen(onBack: () -> Unit) {
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
     var pairingError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(shellActive) {
+        if (shellActive) {
+            isConnecting = false
+            pairingError = null
+            status = context.getString(R.string.activation_connected)
+        } else if (status == context.getString(R.string.activation_connected)) {
+            status = context.getString(R.string.activation_not_activated)
+        }
+    }
     var pairingPortInput by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()) }
     var pairingCodeInput by remember { mutableStateOf("") }
     var pairingInputError by remember { mutableStateOf<String?>(null) }
@@ -187,6 +189,13 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
 
     fun launchPairingFlow(openSettings: Boolean) {
+        if (ShellActivation.isActive(context)) {
+            // Never restart activation for an already verified Shell session.
+            isConnecting = false
+            showPairingDialog = false
+            status = context.getString(R.string.activation_connected)
+            return
+        }
         pendingOpenSettings = openSettings
         pairingError = null
         pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
@@ -258,12 +267,24 @@ fun ActivationScreen(onBack: () -> Unit) {
                         onValueChange = { pairingPortInput = it.filter(Char::isDigit).take(5); pairingInputError = null },
                         label = { Text(stringResource(R.string.pairing_port_label)) },
                         singleLine = true,
+                        trailingIcon = {
+                            TextButton(onClick = {
+                                pairingPortInput = clipboardDigits(context, 5, preferLastSegment = true)
+                                pairingInputError = null
+                            }) { Text("粘贴") }
+                        },
                     )
                     OutlinedTextField(
                         value = pairingCodeInput,
                         onValueChange = { pairingCodeInput = it.filter(Char::isDigit).take(6); pairingInputError = null },
                         label = { Text(stringResource(R.string.pairing_input_hint)) },
                         singleLine = true,
+                        trailingIcon = {
+                            TextButton(onClick = {
+                                pairingCodeInput = clipboardDigits(context, 6)
+                                pairingInputError = null
+                            }) { Text("粘贴") }
+                        },
                     )
                     pairingInputError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -345,7 +366,9 @@ fun ActivationScreen(onBack: () -> Unit) {
     ) { insets ->
         Column(
             modifier = Modifier.fillMaxSize().padding(insets)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Card(
@@ -364,6 +387,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
+                                if (ShellActivation.isActive(context)) {
+                                    // Already activated: keep the verified session instead of
+                                    // launching a fresh activation every click.
+                                    isConnecting = false
+                                    status = context.getString(R.string.activation_connected)
+                                    return@Button
+                                }
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
                                 pairingError = null
@@ -392,8 +422,15 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     }
                                 }
                             },
+                            enabled = !shellActive,
                             modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(if (isConnecting) R.string.activation_continue else R.string.activation_start)) }
+                        ) { Text(stringResource(
+                            when {
+                                shellActive -> R.string.activation_connected
+                                isConnecting -> R.string.activation_continue
+                                else -> R.string.activation_start
+                            }
+                        )) }
                         OutlinedButton(
                             onClick = {
                                 isConnecting = false
@@ -546,4 +583,13 @@ private fun openSelectedDebugSettings(context: android.content.Context, method: 
         if (openedWireless) return
     }
     openDeveloperOptions(context)
+}
+
+/** Reads digits from the clipboard for Shizuku-style pairing paste buttons. */
+private fun clipboardDigits(context: Context, limit: Int, preferLastSegment: Boolean = false): String {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
+    val raw = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+    val source = if (preferLastSegment && raw.contains(':')) raw.substringAfterLast(':') else raw
+    return source.filter(Char::isDigit).take(limit)
 }
