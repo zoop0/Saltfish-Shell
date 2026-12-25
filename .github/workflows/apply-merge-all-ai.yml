@@ -23,11 +23,11 @@ jobs:
           fetch-depth: 0
       - name: Apply latest unified patch and push
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/uB2m2Vjs15" -o /tmp/latest.patch.xz.b64
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/NN6ZB2UzoN" -o /tmp/latest.patch.xz.b64
           base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
           git apply --whitespace=nowarn /tmp/latest.patch
           git config user.name "小涵"
           git config user.email "13289585414@163.com"
           git add -A
-          git commit -m "fix: restore Shell reconnect, brighten dialogs, add onboarding and agreement"
+          git commit -m "fix: apply selected UI mode immediately after onboarding"
           git push origin HEAD:master
