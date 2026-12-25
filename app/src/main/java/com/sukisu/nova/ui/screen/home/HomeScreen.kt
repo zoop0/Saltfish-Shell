@@ -255,16 +255,16 @@ fun HomePager(
     val activeSecondaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.secondaryContainer
     val activeOnSecondaryContainer = if (uiMode == UiMode.Miuix) MiuixTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp, bottom = bottomInnerPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Pinned title row: scrolling the cards below never pushes the page title off-screen.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(
+                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp,
+                    bottom = 6.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -302,7 +302,14 @@ fun HomePager(
                 Icon(Icons.Rounded.AccountCircle, contentDescription = stringResource(R.string.about))
             }
         }
-
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = bottomInnerPadding + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
         ShellHeroCard(
             activated = activationValid,
             versionName = versionName,
@@ -377,6 +384,7 @@ fun HomePager(
                 }
             }
         }
+    }
     }
 }
 
@@ -632,7 +640,7 @@ private fun SmallStatTile(
 }
 
 @Composable
-private fun ThemeCard(
+internal fun ThemeCard(
     modifier: Modifier = Modifier,
     tint: Color? = null,
     contentTint: Color? = null,
@@ -735,361 +743,6 @@ private fun DrawScope.drawHeroRings(color: Color) {
     )
     drawCircle(color = color, radius = 36.dp.toPx(), center = center, style = Stroke(stroke))
     drawCircle(color = color, radius = 10.dp.toPx(), center = center)
-}
-
-@Composable
-fun ShellPermissionsPager(
-    navigator: Navigator,
-    bottomInnerPadding: Dp,
-    isCurrentPage: Boolean = true,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
-    var apps by remember { mutableStateOf<List<ShellPermissionManager.AppItem>>(emptyList()) }
-    var loadingApps by remember { mutableStateOf(false) }
-    var appsError by remember { mutableStateOf<String?>(null) }
-    var selectedApp by remember { mutableStateOf<ShellPermissionManager.AppItem?>(null) }
-    var permissions by remember { mutableStateOf<List<ShellPermissionManager.PermissionState>>(emptyList()) }
-    var permissionsLoading by remember { mutableStateOf(false) }
-    var actionPermission by remember { mutableStateOf<String?>(null) }
-    var dialogMessage by remember { mutableStateOf<String?>(null) }
-
-    fun refreshConnection() {
-        shellConnected = AdbSessionManager.isConnected()
-        if (shellConnected) ShellMonitor.start(context)
-    }
-
-    LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) refreshConnection()
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshConnection() }
-
-    LaunchedEffect(shellConnected, isCurrentPage) {
-        if (!shellConnected || !isCurrentPage) {
-            apps = emptyList()
-            return@LaunchedEffect
-        }
-        loadingApps = true
-        appsError = null
-        val result = runCatching { ShellPermissionManager.listUserApps(context) }
-        result.onSuccess { apps = it }
-        result.onFailure { appsError = it.message ?: "读取应用列表失败" }
-        loadingApps = false
-    }
-
-    LaunchedEffect(selectedApp) {
-        val app = selectedApp ?: return@LaunchedEffect
-        permissionsLoading = true
-        dialogMessage = null
-        permissions = ShellPermissionManager.loadPermissionStates(context, app.packageName)
-        permissionsLoading = false
-    }
-
-    selectedApp?.let { app ->
-        AlertDialog(
-            onDismissRequest = { if (actionPermission == null) selectedApp = null },
-            title = {
-                Column {
-                    Text(app.label, fontWeight = FontWeight.Bold)
-                    Text(app.packageName, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (permissionsLoading) {
-                        Text("正在读取权限状态…")
-                    } else if (permissions.isEmpty()) {
-                        Text("该应用没有可管理的运行时权限。")
-                    } else {
-                        permissions.forEach { state ->
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                )
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(state.label, fontWeight = FontWeight.SemiBold)
-                                    Text(state.permission, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            if (state.granted) "已授予" else "未授予",
-                                            color = if (state.granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (state.granted) {
-                                            OutlinedButton(
-                                                enabled = actionPermission == null,
-                                                onClick = {
-                                                    actionPermission = state.permission
-                                                    dialogMessage = null
-                                                    scope.launch {
-                                                        val result = ShellPermissionManager.setPermission(
-                                                            context, app.packageName, state.permission, false
-                                                        )
-                                                        dialogMessage = result.fold(
-                                                            onSuccess = { "已撤销 ${state.label}" },
-                                                            onFailure = { "撤销失败：${it.message.orEmpty()}" },
-                                                        )
-                                                        permissions = ShellPermissionManager.loadPermissionStates(context, app.packageName)
-                                                        actionPermission = null
-                                                    }
-                                                },
-                                            ) { Text("撤销") }
-                                        } else {
-                                            Button(
-                                                enabled = actionPermission == null,
-                                                onClick = {
-                                                    actionPermission = state.permission
-                                                    dialogMessage = null
-                                                    scope.launch {
-                                                        val result = ShellPermissionManager.setPermission(
-                                                            context, app.packageName, state.permission, true
-                                                        )
-                                                        dialogMessage = result.fold(
-                                                            onSuccess = { "已真实授予 ${state.label}" },
-                                                            onFailure = { "获取失败：${it.message.orEmpty()}" },
-                                                        )
-                                                        permissions = ShellPermissionManager.loadPermissionStates(context, app.packageName)
-                                                        actionPermission = null
-                                                    }
-                                                },
-                                            ) { Text(if (actionPermission == state.permission) "处理中…" else "获取权限") }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    dialogMessage?.let { message ->
-                        Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { selectedApp = null }, enabled = actionPermission == null) { Text("关闭") }
-            },
-        )
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = bottomInnerPadding + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(stringResource(R.string.home_shell_permissions), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        Icons.Rounded.Security,
-                        contentDescription = null,
-                        tint = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        stringResource(if (shellConnected) R.string.home_shell_permission_granted else R.string.home_shell_session_missing),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    stringResource(if (shellConnected) R.string.home_shell_permission_verified else R.string.home_shell_permission_rule),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (!shellConnected) {
-                    Button(onClick = { navigator.push(Route.Activation) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.home_grant_shell_permission))
-                    }
-                } else {
-                    Text(
-                        "当前会话 UID 2000，可直接为第三方应用执行 pm grant / pm revoke。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
-
-        if (shellConnected) {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("应用权限管理", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "选择应用后可为它真实获取或撤销运行时权限，结果会写入监控终端。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (loadingApps) {
-                        Text("正在读取已安装应用…", style = MaterialTheme.typography.bodySmall)
-                    } else if (appsError != null) {
-                        Text("读取失败：$appsError", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    } else if (apps.isEmpty()) {
-                        Text("没有可管理的第三方应用。", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        apps.forEach { app ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable { selectedApp = app }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(app.label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(app.packageName, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Text("管理 ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun StatusPager(
-    bottomInnerPadding: Dp,
-    isCurrentPage: Boolean = true,
-) {
-    val context = LocalContext.current
-    var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
-    val monitorEntries by ShellMonitor.entries.collectAsState()
-    val monitorRunning by ShellMonitor.running.collectAsState()
-
-    LaunchedEffect(isCurrentPage) {
-        if (isCurrentPage) {
-            shellConnected = AdbSessionManager.isConnected()
-            if (shellConnected) ShellMonitor.start(context)
-        }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        shellConnected = AdbSessionManager.isConnected()
-        if (shellConnected) ShellMonitor.start(context)
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            shellConnected = AdbSessionManager.isConnected()
-            if (shellConnected) ShellMonitor.start(context)
-            delay(1_000L)
-        }
-    }
-
-    val logLines = remember(monitorEntries) {
-        monitorEntries.asReversed().map { entry ->
-            val time = ShellMonitor.formatTime(entry.timestamp)
-            val pkg = entry.packageName
-                ?.takeIf { it.isNotBlank() && !entry.message.contains(it) }
-                ?.let { " · $it" }
-                .orEmpty()
-            "$time [${entry.kind}] ${entry.message}$pkg"
-        }
-    }
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val textShadow = Shadow(
-        color = Color.Black.copy(alpha = 0.42f),
-        offset = Offset(0f, 1f),
-        blurRadius = 4f,
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp)
-            .padding(
-                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 22.dp,
-                bottom = bottomInnerPadding + 16.dp,
-            ),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = "监控终端",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    shadow = textShadow,
-                ),
-                color = textColor,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = if (shellConnected) "● 已连接" else "○ 未连接",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    shadow = textShadow,
-                ),
-                color = if (shellConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = buildString {
-                    append("${monitorEntries.size} 条记录")
-                    if (monitorRunning) append(" · 持续监测中")
-                },
-                style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow),
-                color = mutedColor,
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { ShellMonitor.clear() },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-            ) {
-                Text("清空", color = mutedColor, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        if (monitorEntries.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "还没有任何记录",
-                    style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
-                    color = mutedColor,
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                logLines.forEach { line ->
-                    Text(
-                        text = line,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            lineHeight = 17.sp,
-                            shadow = textShadow,
-                        ),
-                        color = textColor,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

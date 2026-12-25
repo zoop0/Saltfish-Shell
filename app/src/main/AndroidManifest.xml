@@ -17,6 +17,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Shell permission manager must enumerate every installed app on Android 11+
+         (and OEM package-visibility variants) to filter apps that declare runtime
+         permissions. This is a local device-management tool, not a Play Store listing. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- AndroidX needs this permission below API 33; newer versions use the
          platform's RECEIVER_NOT_EXPORTED flag. Replace the library request so

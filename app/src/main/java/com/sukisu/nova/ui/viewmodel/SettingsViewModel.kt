@@ -1681,9 +1681,10 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
         // The icon group has no always-on switch in the import dialog, so treat a package that
         // carries no icon data as "no icons": clear the previous custom icons either way, and
         // let the apply step import the package icons when it has them.
-        val packageHasBottomBarIcons =
-            imported.data.bottomBarIcons != null || imported.bottomBarIconPaths.isNotEmpty()
-        if (options.bottomBarIcons || !packageHasBottomBarIcons) {
+        // Bottom bar icons are user-owned by default: only replace/clear them when the
+        // theme package actually carries an icon group selected for import. Packages
+        // without bottom-bar icons must leave the user's current icons untouched.
+        if (options.bottomBarIcons) {
             ImageStorage.clearBottomBarIcons(context)
             repo.bottomBarIcons = emptyMap()
             updated = updated.copy(bottomBarIcons = emptyMap())
@@ -2004,7 +2005,7 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 bottomBarIcons = imported.bottomBarIconPaths.mapNotNull { (slotKey, path) ->
                     val slot = BottomBarIconSlot.fromKey(slotKey) ?: return@mapNotNull null
                     ImageStorage.importBottomBarIcon(context, slot, File(path))
-                        ?.let { slotKey to it }
+                        ?.let { slot.key to it }
                 }.toMap()
                 repo.bottomBarIcons = bottomBarIcons
             }

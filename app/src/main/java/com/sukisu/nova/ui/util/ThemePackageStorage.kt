@@ -754,8 +754,9 @@ object ThemePackageStorage {
                     }
 
                     name.startsWith(BOTTOM_BAR_ICON_ENTRY_PREFIX) -> {
-                        val slot = name.removePrefix(BOTTOM_BAR_ICON_ENTRY_PREFIX)
-                        if (BottomBarIconSlot.fromKey(slot) != null) {
+                        val rawSlot = name.removePrefix(BOTTOM_BAR_ICON_ENTRY_PREFIX)
+                        val slot = BottomBarIconSlot.fromKey(rawSlot)?.key
+                        if (slot != null) {
                             if (bottomBarIconPaths.containsKey(slot)) {
                                 error("Duplicate bottom bar icon entry")
                             }
@@ -796,10 +797,9 @@ object ThemePackageStorage {
             val text = themeText ?: error("theme.json is missing")
             val data = json.decodeFromString(ThemePackageData.serializer(), text)
             validateVersionedData(data)
-            data.bottomBarIcons?.forEach { slot ->
-                if (BottomBarIconSlot.fromKey(slot) != null &&
-                    !bottomBarIconPaths.containsKey(slot)
-                ) {
+            data.bottomBarIcons?.forEach { rawSlot ->
+                val slot = BottomBarIconSlot.fromKey(rawSlot)?.key
+                if (slot != null && !bottomBarIconPaths.containsKey(slot)) {
                     error("Bottom bar icon entry is missing")
                 }
             }

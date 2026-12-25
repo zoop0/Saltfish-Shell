@@ -100,7 +100,20 @@ fun MiuixKernelSUTheme(
             }
             // Overlay after the background-aware contrast tweak: an explicit theme/user colour
             // always wins. The tokens are resolved once per theme change, not per frame.
-            val overlaidColors = readableColors.withAppearance(appSettings.appearance?.colorsFor(darkTheme))
+            val rawOverlaidColors = readableColors.withAppearance(appSettings.appearance?.colorsFor(darkTheme))
+            // Apply the theme package's card opacity to the shared Miuix surface roles so every
+            // stock Miuix Card/Preference follows it, not only components that call
+            // backgroundAwareColor() manually.
+            val cardAlpha = LocalCardBackgroundAlpha.current
+            val overlaidColors = if (hasCustomBackground) {
+                rawOverlaidColors.copy(
+                    surface = rawOverlaidColors.surface.copy(alpha = cardAlpha),
+                    surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
+                    surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(alpha = cardAlpha),
+                )
+            } else {
+                rawOverlaidColors
+            }
             MiuixTheme(overlaidColors) {
                 MonetColorsProvider.UpdateCss()
                 // Material 3 pages rendered inside the Miuix shell (home, shell permissions,

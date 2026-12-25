@@ -65,7 +65,10 @@ fun MaterialExpressivePalette(
             overlaidScheme
         } else {
             overlaidScheme.copy(
+                surface = overlaidScheme.surface.copy(alpha = cardAlpha),
+                surfaceDim = overlaidScheme.surfaceDim.copy(alpha = cardAlpha),
                 surfaceBright = overlaidScheme.surfaceBright.copy(alpha = cardAlpha),
+                surfaceVariant = overlaidScheme.surfaceVariant.copy(alpha = cardAlpha),
                 surfaceContainerLowest = overlaidScheme.surfaceContainerLowest.copy(alpha = cardAlpha),
                 surfaceContainerLow = overlaidScheme.surfaceContainerLow.copy(alpha = cardAlpha),
                 surfaceContainer = overlaidScheme.surfaceContainer.copy(alpha = cardAlpha),
@@ -114,17 +117,23 @@ fun MaterialKernelSUTheme(
 
     val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
     val cardAlpha = LocalCardBackgroundAlpha.current
-    // Default Card/Surface containers bypass backgroundAwareColor(), so apply the card opacity
-    // to the card surface roles themselves. Menu/dialog/sheet tokens stay opaque: making them
-    // translucent lets their elevation shadow show through (a dark rectangular halo behind the
-    // rounded popup).
+    // Theme store opacity must reach every Material 3 surface role, not only the
+    // three containers used by the home screen. All surface* tokens share the
+    // theme's card opacity when a custom background is active, so cards, sheets,
+    // search bars and our themed dialogs follow the same transparency.
     val surfaceAwareColorScheme = remember(animatedColorScheme, hasCustomBackground, cardAlpha) {
         if (!hasCustomBackground) {
             animatedColorScheme
         } else {
             animatedColorScheme.copy(
+                surface = animatedColorScheme.surface.copy(alpha = cardAlpha),
+                surfaceDim = animatedColorScheme.surfaceDim.copy(alpha = cardAlpha),
                 surfaceBright = animatedColorScheme.surfaceBright.copy(alpha = cardAlpha),
+                surfaceVariant = animatedColorScheme.surfaceVariant.copy(alpha = cardAlpha),
                 surfaceContainerLowest = animatedColorScheme.surfaceContainerLowest.copy(alpha = cardAlpha),
+                surfaceContainerLow = animatedColorScheme.surfaceContainerLow.copy(alpha = cardAlpha),
+                surfaceContainer = animatedColorScheme.surfaceContainer.copy(alpha = cardAlpha),
+                surfaceContainerHigh = animatedColorScheme.surfaceContainerHigh.copy(alpha = cardAlpha),
                 surfaceContainerHighest = animatedColorScheme.surfaceContainerHighest.copy(alpha = cardAlpha),
             )
         }

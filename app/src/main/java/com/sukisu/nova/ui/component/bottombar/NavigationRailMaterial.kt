@@ -47,6 +47,7 @@ import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.customText
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 
 @Composable
 fun NavigationRailMaterial(
@@ -57,6 +58,7 @@ fun NavigationRailMaterial(
     if (!fullFeatured) return
 
     val mainPagerState = LocalMainPagerState.current
+    val shellPermissionsEnabled = rememberShellActivationActive()
 
     val items = listOf(
         Triple(CustomTextKey.PAGE_HOME, Icons.Filled.Home, Icons.Outlined.Home),
@@ -116,7 +118,8 @@ fun NavigationRailMaterial(
                 railExpanded = expanded,
                 selected = selected,
                 onClick = {
-                    if (!selected) {
+                    val enabled = index != 1 || shellPermissionsEnabled
+                    if (enabled && !selected) {
                         mainPagerState.animateToPage(index)
                     }
                 },

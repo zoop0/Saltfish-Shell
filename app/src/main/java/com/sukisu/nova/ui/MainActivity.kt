@@ -164,6 +164,7 @@ import com.sukisu.nova.ui.util.getSuperuserCount
 import com.sukisu.nova.ui.util.install
 import com.sukisu.nova.ui.util.rememberBlurBackdrop
 import com.sukisu.nova.ui.util.rememberContentReady
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.viewmodel.MainActivityViewModel
 import com.sukisu.nova.ui.viewmodel.MainPagerConfig
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
@@ -710,8 +711,16 @@ fun MainScreen(
     }
 
     val currentPage = mainPagerState.pagerState.currentPage
+    val shellActive = rememberShellActivationActive()
     LaunchedEffect(currentPage) {
         mainPagerState.syncPage()
+    }
+    // Shell 权限 is unreachable while Shell is inactive: both the bottom tab and any
+    // swipe/saved-page landing are sent back to Home instead of exposing permission controls.
+    LaunchedEffect(currentPage, shellActive) {
+        if (currentPage == 1 && !shellActive) {
+            mainPagerState.animateToPage(0)
+        }
     }
 
     MainScreenBackHandler(mainPagerState, navController)
@@ -752,7 +761,7 @@ fun MainScreen(
                     when (page) {
                         0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
                         1 -> if (contentReady || isCurrentPage) ShellPermissionsPager(navController, bottomInnerPadding, isCurrentPage)
-                        2 -> if (contentReady || isCurrentPage) StatusPager(bottomInnerPadding, isCurrentPage)
+                        2 -> if (contentReady || isCurrentPage) StatusPager(navController, bottomInnerPadding, isCurrentPage)
                         3 -> if (contentReady || isCurrentPage) {
                             if (uiMode == UiMode.Miuix) {
                                 SettingPagerMiuix(settingsUiState, settingsActions, bottomInnerPadding)

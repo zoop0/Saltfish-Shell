@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +39,7 @@ import com.sukisu.nova.ui.theme.LocalEnableProgressiveBlur
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.BlurredBar
 import com.sukisu.nova.ui.util.CustomTextKey
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.util.customText
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
@@ -66,6 +68,7 @@ fun BottomBarMiuix(
     val progressiveBlur = LocalEnableProgressiveBlur.current && isRuntimeShaderSupported()
 
     val bottomBarIcons = rememberBottomBarIconPaths()
+    val shellPermissionsEnabled = rememberShellActivationActive()
     val items = BottomBarDestination.entries.map { destination ->
         Triple(
             destination,
@@ -81,21 +84,23 @@ fun BottomBarMiuix(
                 content = {
                     items.forEachIndexed { index, (destination, label, iconPath) ->
                         val selected = mainState.selectedPage == index
+                        val enabled = index != 1 || shellPermissionsEnabled
                         if (iconPath.isNullOrBlank()) {
                             NavigationBarItem(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).alpha(if (enabled) 1f else 0.38f),
                                 icon = destination.icon,
                                 label = label,
                                 selected = selected,
                                 onClick = {
-                                    mainState.animateToPage(index)
+                                    if (enabled) mainState.animateToPage(index)
                                 },
                                 badge = navigationBadgeFor(index, navigationBadge),
                             )
                         } else {
                             MiuixCustomNavigationBarItem(
                                 selected = selected,
-                                onClick = { mainState.animateToPage(index) },
+                                enabled = enabled,
+                                onClick = { if (enabled) mainState.animateToPage(index) },
                                 icon = destination.icon,
                                 iconPath = iconPath,
                                 label = label,
@@ -116,19 +121,20 @@ fun BottomBarMiuix(
                 }
                 .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
             selectedIndex = mainState.selectedPage,
-            onSelected = { mainState.animateToPage(it) },
+            onSelected = { if (it != 1 || shellPermissionsEnabled) mainState.animateToPage(it) },
             backdrop = backdrop,
             tabsCount = items.size,
             isBlurEnabled = enableFloatingBottomBarBlur,
             progressiveBlur = progressiveBlur,
         ) { activateTab ->
             items.forEachIndexed { index, (destination, label, iconPath) ->
+                val enabled = index != 1 || shellPermissionsEnabled
                 FloatingBottomBarItem(
                     selected = mainState.selectedPage == index,
                     onClick = {
-                        activateTab(index)
+                        if (enabled) activateTab(index)
                     },
-                    modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 76.dp).alpha(if (enabled) 1f else 0.38f)
                 ) {
                     // Icon and label take LocalContentColor so the FloatingBottomBar backdrop copy
                     // can recolor them to the accent tone inside the indicator pill.
@@ -163,6 +169,7 @@ fun BottomBarMiuix(
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.MiuixCustomNavigationBarItem(
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     icon: ImageVector,
     iconPath: String,
@@ -181,6 +188,7 @@ private fun androidx.compose.foundation.layout.RowScope.MiuixCustomNavigationBar
                 selected = selected,
                 interactionSource = interactionSource,
                 indication = null,
+                enabled = enabled,
                 role = Role.Tab,
                 onClick = onClick,
             ),
@@ -224,8 +232,8 @@ enum class BottomBarDestination(
     val key: String,
 ) {
     Home(CustomTextKey.PAGE_HOME, Icons.Rounded.Cottage, "home"),
-    ShellPermissions(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Security, "shell"),
-    Status(CustomTextKey.PAGE_MODULES, Icons.Rounded.Terminal, "status"),
+    ShellPermissions(CustomTextKey.PAGE_SUPERUSER, Icons.Rounded.Security, "superuser"),
+    Status(CustomTextKey.PAGE_MODULES, Icons.Rounded.Terminal, "module"),
     Setting(CustomTextKey.PAGE_SETTINGS, Icons.Rounded.Settings, "setting")
 }
 

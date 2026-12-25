@@ -1,7 +1,9 @@
 package com.sukisu.nova.ui.component.bottombar
 
 import androidx.compose.foundation.pager.PagerState
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,9 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sukisu.nova.ui.viewmodel.SettingsViewModel
+import androidx.compose.ui.platform.LocalContext
+import com.sukisu.nova.data.repository.SettingsRepositoryImpl
+import com.sukisu.nova.data.repository.KEY_BOTTOM_BAR_ICONS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
@@ -103,8 +105,20 @@ fun useNavigationRail(enableFloatingBottomBar: Boolean): Boolean {
 
 @Composable
 internal fun rememberBottomBarIconPaths(): Map<String, String> {
-    val state by viewModel<SettingsViewModel>().uiState.collectAsStateWithLifecycle()
-    return state.bottomBarIcons
+    val context = LocalContext.current
+    val repo = remember { SettingsRepositoryImpl() }
+    val prefs = remember(context) { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
+    var icons by remember { mutableStateOf(repo.bottomBarIcons) }
+    DisposableEffect(prefs, repo) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_BOTTOM_BAR_ICONS) {
+                icons = repo.bottomBarIcons
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return icons
 }
 
 @Composable

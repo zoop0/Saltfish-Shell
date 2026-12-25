@@ -11,6 +11,7 @@ import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.customText
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
@@ -26,6 +27,7 @@ fun NavigationRailMiuix(
     if (!fullFeatured) return
 
     val mainState = LocalMainPagerState.current
+    val shellPermissionsEnabled = rememberShellActivationActive()
 
     val items = BottomBarDestination.entries.map { destination ->
         Pair(customText(destination.textKey), destination.icon)
@@ -53,7 +55,7 @@ fun NavigationRailMiuix(
             NavigationRailItem(
                 selected = mainState.selectedPage == index,
                 onClick = {
-                    mainState.animateToPage(index)
+                    if (index != 1 || shellPermissionsEnabled) mainState.animateToPage(index)
                 },
                 icon = icon,
                 label = label,

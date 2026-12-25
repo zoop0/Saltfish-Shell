@@ -14,7 +14,17 @@ enum class BottomBarIconSlot(val key: String) {
     ;
 
     companion object {
-        fun fromKey(key: String): BottomBarIconSlot? =
-            entries.firstOrNull { it.key == key }
+        /**
+         * `shell` / `status` are accepted as legacy aliases used by older theme packages
+         * and by the previous Miuix destination keys; everything is stored canonically
+         * under [key] so Material, Miuix and theme exports all read the same slot.
+         */
+        fun fromKey(key: String): BottomBarIconSlot? = when (key) {
+            "home" -> Home
+            "superuser", "shell" -> SuperUser
+            "module", "status" -> Module
+            "setting" -> Setting
+            else -> null
+        }
     }
 }

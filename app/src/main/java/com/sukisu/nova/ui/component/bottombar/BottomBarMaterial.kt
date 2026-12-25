@@ -60,6 +60,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.CustomTextKey
+import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.util.rememberProgressiveBarBlurModifier
 
@@ -82,6 +84,7 @@ fun BottomBarMaterial(
 
     val mainPagerState = LocalMainPagerState.current
     val bottomBarIcons = rememberBottomBarIconPaths()
+    val shellPermissionsEnabled = rememberShellActivationActive()
     val progressiveBlur = LocalEnableProgressiveBlur.current && isRuntimeShaderSupported()
 
     val items = listOf(
@@ -145,15 +148,17 @@ fun BottomBarMaterial(
             ) {
                 items.forEachIndexed { index, item ->
                     val selected = mainPagerState.selectedPage == index
+                    val enabled = index != 1 || shellPermissionsEnabled
                     FloatingNavItem(
                         selected = selected,
+                        enabled = enabled,
                         label = customText(item.label),
                         icon = if (selected) item.selectedIcon else item.unselectedIcon,
                         iconPath = item.iconPath,
                         badge = badgeFor(index, navigationBadge),
                         progressiveBlur = progressiveBlur,
                         onClick = {
-                            if (!selected) {
+                            if (enabled && !selected) {
                                 mainPagerState.animateToPage(index)
                             }
                         },
@@ -175,6 +180,7 @@ private fun LiquidBottomBarMaterial(
     progressiveBlur: Boolean = false,
 ) {
     val mainPagerState = LocalMainPagerState.current
+    val shellPermissionsEnabled = rememberShellActivationActive()
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
 
@@ -185,7 +191,7 @@ private fun LiquidBottomBarMaterial(
             }
             .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
         selectedIndex = mainPagerState.selectedPage,
-        onSelected = { mainPagerState.animateToPage(it) },
+        onSelected = { if (it != 1 || shellPermissionsEnabled) mainPagerState.animateToPage(it) },
         backdrop = backdrop,
         tabsCount = items.size,
         isBlurEnabled = true,
@@ -196,10 +202,11 @@ private fun LiquidBottomBarMaterial(
     ) { activateTab ->
         items.forEachIndexed { index, item ->
             val selected = mainPagerState.selectedPage == index
+            val enabled = index != 1 || shellPermissionsEnabled
             FloatingBottomBarItem(
                 selected = selected,
-                onClick = { activateTab(index) },
-                modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                onClick = { if (enabled) activateTab(index) },
+                modifier = Modifier.defaultMinSize(minWidth = 76.dp).alpha(if (enabled) 1f else 0.38f)
             ) {
                 // The bar recolors its indicator copy through the Miuix content color; forward it to Material.
                 CompositionLocalProvider(LocalContentColor provides MiuixLocalContentColor.current) {
@@ -233,6 +240,7 @@ private data class MaterialNavItem(
 @Composable
 private fun FloatingNavItem(
     selected: Boolean,
+    enabled: Boolean = true,
     label: String,
     icon: ImageVector,
     iconPath: String?,
@@ -261,7 +269,13 @@ private fun FloatingNavItem(
                 .height(48.dp)
                 .clip(CircleShape)
                 .background(containerColor)
-                .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                .selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = Role.Tab,
+                    onClick = onClick,
+                )
+                .alpha(if (enabled) 1f else 0.38f)
                 .animateContentSize()
                 .padding(horizontal = if (selected) 16.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
