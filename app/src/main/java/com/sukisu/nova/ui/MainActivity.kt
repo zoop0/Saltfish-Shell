@@ -217,7 +217,8 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
-            val uiMode = uiState.uiMode
+            var localUiMode by remember { mutableStateOf<UiMode?>(null) }
+            val uiMode = localUiMode ?: uiState.uiMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
             val hostContext = LocalContext.current
             var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(hostContext)) }
@@ -321,6 +322,7 @@ class MainActivity : ComponentActivity() {
                                         .edit().putString("dismissed_announcement_id", announcementId).apply()
                                 }
                                 settingsViewModel.setUiMode(selectedUiMode)
+                                localUiMode = UiMode.fromValue(selectedUiMode)
                                 OnboardingStore.markCompleted(hostContext)
                                 onboardingCompleted = true
                                 val languageChanged = language != previousLanguage
