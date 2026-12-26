@@ -21,16 +21,18 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Apply 42652 update, publish APK and manifest
+      - name: Apply 42654 update, publish APK and manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/qxKfF0dB9F" -o /tmp/latest.patch.xz.b64
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/QuwRiaOyV1" -o /tmp/latest.patch.xz.b64
           base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
           git apply --whitespace=nowarn /tmp/latest.patch
           mkdir -p docs/admin/apk
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/Q77aUWnpeM" -o docs/admin/apk/Saltfish_Shell_1.0_42652.apk
-          test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42652.apk | awk '{print $1}')" = "d2990d834dcacd86fbdd381df987c90ad1c8d4845213cf89dfab4b086692ead8"
+          rm -f docs/admin/apk/Saltfish_Shell_1.0_42652.apk
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/bz9db8RwoK" -o docs/admin/apk/Saltfish_Shell_1.0_42654.apk
+          test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42654.apk | awk '{print $1}')" = "41a8b86926c238ccd26f5e13eda0c73a29f56e1a206c39ceee4076780aadbaea"
+          test "$(stat -c %s docs/admin/apk/Saltfish_Shell_1.0_42654.apk)" = "37853017"
           cat > docs/app-update.json <<'JSON'
           {
             "schema": 1,
@@ -39,25 +41,25 @@ jobs:
             "forceUpdate": false,
             "packageName": "com.sukisu.nova",
             "versionName": "1.0",
-            "versionCode": 42652,
-            "title": "Saltfish Shell 1.0 (42652)",
-            "changelog": "修复与更新：\n1. 无线调试配对成功后不再重复配对，自动获取 Shell 权限并进入「已激活 · 工作中」。\n2. 激活页重排为「无线调试 · 手机端 / 电脑激活」分组，底部改为紧凑的「连接信息」小板块，长按可忘记记录。\n3. 终端调试改为本地脚本终端，只需「允许修改系统设置」即可在应用内执行脚本，无需额外 Shell 权限。\n4. 更新弹窗改为板块式弹窗：正式版支持「跳过 / 下载」，强制更新仅显示下载，测试版显示「测试版更新」且永不强制。\n5. 通知栏小图标改为 Saltfish Shell 应用图标剪影。\n6. 底部导航升级为液态玻璃融合动效，透明玻璃质感、拉伸液桥与弹簧回弹。\n7. 后台发布页改版为透明玻璃风格，只需选 APK、确认更新版本并填写更新公告，其余版本信息自动生成。",
-            "publishedAt": "2026-12-26T06:10:00.000Z",
+            "versionCode": 42654,
+            "title": "Saltfish Shell 1.0 (42654)",
+            "changelog": "无线调试激活重做：\n1. 按 Shizuku 思路直接复用配对密钥，配对成功后不再重新生成密钥、不再要求重复配对。\n2. 配对完成后后台自动运行连接代码，页面只显示等待动画；验证到真实 UID 2000 权限后自动关闭等待并进入「已激活 · 工作中」。\n3. 连接不再 45 秒超时放弃：mDNS 被系统或 VPN 拦截时，自动读取系统端口、/proc/net/tcp 监听端口并兜底扫描本机 30000-50000 端口，持续自动重试直到连上。\n4. 修复激活页切回前台把等待状态覆盖成「未激活」的问题。\n5. 移除会占用 ADB 命令锁的 Shizuku 启动脚本，激活后不再卡住其他 Shell 操作。",
+            "publishedAt": "2026-12-26T06:38:37.000Z",
             "apk": {
-              "fileName": "Saltfish_Shell_1.0_42652.apk",
-              "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42652/Saltfish_Shell_1.0_42652.apk",
-              "sha256": "d2990d834dcacd86fbdd381df987c90ad1c8d4845213cf89dfab4b086692ead8",
-              "sizeBytes": 37837897
+              "fileName": "Saltfish_Shell_1.0_42654.apk",
+              "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42654/Saltfish_Shell_1.0_42654.apk",
+              "sha256": "41a8b86926c238ccd26f5e13eda0c73a29f56e1a206c39ceee4076780aadbaea",
+              "sizeBytes": 37853017
             }
           }
           JSON
           git config user.name "小涵"
           git config user.email "13289585414@163.com"
           git add -A
-          git commit -m "release(admin): Saltfish Shell 1.0 (42652) update, glass UI, wireless & terminal fixes"
+          git commit -m "release(admin): Saltfish Shell 1.0 (42654) seamless wireless activation"
           git push origin HEAD:master
-          if gh release view v1.0-42652 >/dev/null 2>&1; then
-            gh release upload v1.0-42652 docs/admin/apk/Saltfish_Shell_1.0_42652.apk --clobber
+          if gh release view v1.0-42654 >/dev/null 2>&1; then
+            gh release upload v1.0-42654 docs/admin/apk/Saltfish_Shell_1.0_42654.apk --clobber
           else
-            gh release create v1.0-42652 docs/admin/apk/Saltfish_Shell_1.0_42652.apk --title "Saltfish Shell 1.0 (42652)" --notes "板块式更新弹窗、液态玻璃底栏、无线配对后自动连接、终端本地脚本与玻璃后台；修复无线调试重复配对。"
+            gh release create v1.0-42654 docs/admin/apk/Saltfish_Shell_1.0_42654.apk --title "Saltfish Shell 1.0 (42654)" --notes "配对成功后后台自动获取 Shell 权限：复用同一把 ADB 密钥、不超时持续重试、自动发现连接端口（系统属性 / procfs / 本地端口扫描），等待页验证通过后自动进入工作中。"
           fi
