@@ -108,21 +108,27 @@ jobs:
                   if status == "published":
                       if not manifest["versionName"] or version_code <= 0:
                           raise ValueError("发布更新需要 versionName 和大于 0 的 versionCode")
-                      if not manifest["apk"]["downloadUrl"].startswith("https://github.com/zoop0/Saltfish-Shell/releases/download/"):
-                          raise ValueError("APK 下载地址必须位于本仓库 Releases")
+                      allowed_apk_prefixes = (
+                          "https://github.com/zoop0/Saltfish-Shell/releases/download/",
+                          "https://zoop0.github.io/Saltfish-Shell/apk/",
+                      )
+                      if not manifest["apk"]["downloadUrl"].startswith(allowed_apk_prefixes):
+                          raise ValueError("APK 下载地址必须位于本仓库 Releases 或 Pages 后台文件目录")
                       if not re.fullmatch(r"[0-9a-f]{64}", manifest["apk"]["sha256"]):
                           raise ValueError("SHA-256 必须是 64 位十六进制")
                   write_json("docs/app-update-beta.json" if channel == "beta" else "docs/app-update.json", manifest)
 
               elif action == "reserved":
                   rel = "docs/community/admin-config.json"
-                  current = {"schema": 1, "featureFlags": {}, "instructionStore": [], "stateEngine": {}}
+                  current = {"schema": 1, "featureFlags": {}, "instructionStore": [], "codeStore": {"schema": 1, "status": "reserved", "reviewMode": "manual", "notice": "", "entries": []}, "stateEngine": {}}
                   if Path(rel).exists():
                       current = json.loads(Path(rel).read_text(encoding="utf-8"))
                   if isinstance(data.get("featureFlags"), dict):
                       current["featureFlags"] = data["featureFlags"]
                   if isinstance(data.get("instructionStore"), list):
                       current["instructionStore"] = data["instructionStore"]
+                  if isinstance(data.get("codeStore"), dict):
+                      current["codeStore"] = data["codeStore"]
                   if isinstance(data.get("stateEngine"), dict):
                       current["stateEngine"] = data["stateEngine"]
                   current["updatedAt"] = now
