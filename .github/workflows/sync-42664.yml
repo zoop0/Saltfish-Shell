@@ -1,4 +1,4 @@
-# retry 2
+# retry 3
 name: Sync Saltfish 42664
 
 on:
@@ -28,10 +28,11 @@ jobs:
       - name: Download 42664 APK parts and verify
         run: |
           mkdir -p /tmp/apk  docs/admin/apk
+          : > /tmp/Saltfish_Shell_1.0_42664.apk
           for i in $(seq 0 12); do
             curl -fsSL --max-time 120 --retry 5 -H "Authorization: Bearer $TOKEN" "$BASE/apk/Saltfish_Shell_1.0_42664.apk?part=$i" -o /tmp/apk/part$i
+            cat /tmp/apk/part$i >> /tmp/Saltfish_Shell_1.0_42664.apk
           done
-          cat /tmp/apk/part* > /tmp/Saltfish_Shell_1.0_42664.apk
           echo "9f77cb81d1f0f772d552b0a53087ff4c44032afdce52358614824ef68057dc4f  /tmp/Saltfish_Shell_1.0_42664.apk" | sha256sum -c -
           cp /tmp/Saltfish_Shell_1.0_42664.apk docs/admin/apk/Saltfish_Shell_1.0_42664.apk
       - name: Write legacy GitHub manifest
