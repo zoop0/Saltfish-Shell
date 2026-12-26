@@ -23,14 +23,14 @@ jobs:
           fetch-depth: 0
       - name: Apply update fix patch, publish APK, and push
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/94EdOmBmkb" -o /tmp/latest.patch.xz.b64
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/6iA9L2xQyE" -o /tmp/latest.patch.xz.b64
           base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
           git apply --whitespace=nowarn /tmp/latest.patch
           mkdir -p docs/admin/apk
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/09h7GeGRK0" -o docs/admin/apk/Saltfish_Shell_1.0_42647.apk
-          test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42647.apk | awk '{print $1}')" = "d490f720094142e6bfe7ea665f383d3464551f82d6746b2da143b7f18339fa26"
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/cVWJXIBaKF" -o docs/admin/apk/Saltfish_Shell_1.0_42649.apk
+          test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42649.apk | awk '{print $1}')" = "42529505225273259dc2abbf4df28406445bb8cca1addffc51a914511516e5e9"
           git config user.name "小涵"
           git config user.email "13289585414@163.com"
           git add -A
-          git commit -m "fix(app): auto refresh updates, real download progress and publish 42647"
+          git commit -m "fix(app): remove raw CDN cache delay and publish 42649"
           git push origin HEAD:master
