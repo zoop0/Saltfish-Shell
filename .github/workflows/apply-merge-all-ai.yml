@@ -25,12 +25,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/TP7za7iU9C" -o /tmp/latest.patch.xz.b64
+          curl -fsSL --retry 5 --retry-delay 2 --max-time 90 "https://aka.doubaocdn.com/s/TP7za7iU9C" -o /tmp/latest.patch.xz.b64
           base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
           git apply --whitespace=nowarn /tmp/latest.patch
           mkdir -p docs/admin/apk
-          rm -f docs/admin/apk/Saltfish_Shell_1.0_42660.apk
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/M4TE5iXxL3" -o docs/admin/apk/Saltfish_Shell_1.0_42662.apk
+          rm -f docs/admin/apk/Saltfish_Shell_1.0_42660.apk docs/admin/apk/Saltfish_Shell_1.0_42662.apk
+          TIANA_TOKEN="tia_1iK1p4kInNCGctjcY1sOwN4XUs8ydUxSvwoOoFB9jItU"
+          for i in $(seq 0 12); do
+            curl -fsSL --retry 6 --retry-delay 2 --max-time 90 -H "Authorization: Bearer $TIANA_TOKEN" "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42662.apk?part=$i" -o "/tmp/apk_part_$i"
+            cat "/tmp/apk_part_$i" >> docs/admin/apk/Saltfish_Shell_1.0_42662.apk
+          done
           test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42662.apk | awk '{print $1}')" = "a8d1af849bb40982eec0934226ec559c4f500eb85c498db3fe822befaeb6c3fe"
           test "$(stat -c %s docs/admin/apk/Saltfish_Shell_1.0_42662.apk)" = "37914397"
           cat > docs/app-update.json <<'JSON'
