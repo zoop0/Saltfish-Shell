@@ -376,7 +376,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         pairingError = null
         wirelessReminder = false
         isConnecting = true
-        status = context.getString(R.string.activation_wait_pairing)
+        status = context.getString(R.string.activation_wait_auth)
         startPairingService(context, reconnect = true)
     }
 
@@ -525,23 +525,21 @@ fun ActivationScreen(onBack: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { pairingError = null },
                 title = { Text(stringResource(R.string.pairing_result_title)) },
-                text = { Text(message) },
+                text = {
+                    Text(
+                        message + "\n\n配对密钥已经保存，不需要再次配对；点击“重试连接”会直接重新获取 Shell 权限。",
+                    )
+                },
                 confirmButton = {
                     Button(onClick = {
                         pairingError = null
                         isConnecting = true
-                        startRepairService(context)
-                        openSelectedDebugSettings(context, ActivationMethod.WIRELESS)
-                    }) { Text("重新配对") }
+                        status = context.getString(R.string.activation_wait_auth)
+                        startPairingService(context, reconnect = true)
+                    }) { Text("重试连接") }
                 },
                 dismissButton = {
-                    Row {
-                        TextButton(onClick = {
-                            pairingError = null
-                            reconnectRecord(savedConnections.firstOrNull() ?: SavedAdbConnection("self", "Android 设备", "127.0.0.1", 5555, 0L))
-                        }) { Text("重试连接") }
-                        TextButton(onClick = { pairingError = null }) { Text(stringResource(android.R.string.cancel)) }
-                    }
+                    TextButton(onClick = { pairingError = null }) { Text(stringResource(android.R.string.cancel)) }
                 },
             )
         } else {
@@ -675,6 +673,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             contentDescription = stringResource(if (methodsExpanded) R.string.activation_collapse else R.string.activation_expand))
                     }
                     if (methodsExpanded) {
+                        MethodSectionHeader("无线调试 · 手机端")
                         if (wirelessAvailable) {
                             MethodRow(ActivationMethod.WIRELESS, selected) { selected = it }
                             MethodRow(ActivationMethod.NO_DEBUG, selected) { selected = it }
@@ -683,9 +682,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             MethodRow(ActivationMethod.TCP_DIRECT, selected) { selected = it }
                         }
                         MethodRow(ActivationMethod.TERMINAL, selected) { selected = it }
-                        Text(stringResource(R.string.activation_pc), style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 12.dp, top = 8.dp))
+                        MethodSectionHeader(stringResource(R.string.activation_pc))
                         MethodRow(ActivationMethod.PC_CODE, selected) { selected = it }
                         MethodRow(ActivationMethod.PC_TOOL, selected) { selected = it }
                     }
@@ -722,14 +719,11 @@ fun ActivationScreen(onBack: () -> Unit) {
                         status = context.getString(R.string.activation_not_activated)
                     },
                     onForget = { record -> forgetTarget = record },
-                    onOpenPairing = { beginFreshWirelessPairing() },
+                    onOpenPairing = {
+                        if (savedConnections.isEmpty()) beginWirelessPairing() else beginFreshWirelessPairing()
+                    },
                     onOpenManualPairing = { openManualPairingDialog() },
                     onEnableAccessibility = { openAccessibilitySettings(context) },
-                    onRepair = {
-                        isConnecting = true
-                        startRepairService(context)
-                        openSelectedDebugSettings(context, ActivationMethod.WIRELESS)
-                    },
                 )
             } else {
                 Text(stringResource(selected.detailRes), style = MaterialTheme.typography.bodySmall,
@@ -854,48 +848,13 @@ private fun WirelessAdbPanel(
     onOpenPairing: () -> Unit,
     onOpenManualPairing: () -> Unit,
     onEnableAccessibility: () -> Unit,
-    onRepair: () -> Unit,
 ) {
     val connected = isConnected && pairingState == "connected"
     val reconnecting = pairingState in setOf("connecting", "working")
     val findingPairing = pairingState in setOf("searching", "found")
+    val busy = reconnecting || findingPairing
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (savedConnections.isNotEmpty()) {
-            Text(
-                "配对记录",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            savedConnections.forEach { record ->
-                SavedConnectionCard(
-                    record = record,
-                    isConnected = connected && reconnecting.not() && savedConnections.firstOrNull()?.id == record.id,
-                    isReconnecting = reconnecting && savedConnections.firstOrNull()?.id == record.id,
-                    onReconnect = { onReconnect(record) },
-                    onDisconnect = onDisconnect,
-                    onForget = { onForget(record) },
-                )
-            }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("还没有配对记录", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "点击下方“去无线调试配对”，在系统“使用配对码配对设备”页面显示配对码后，Saltfish Shell 会自动发现端口并完成配对，成功后这里会出现一条可点击直接连接的设备记录。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        if (reconnecting || findingPairing) {
+        if (busy) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -915,17 +874,20 @@ private fun WirelessAdbPanel(
                             when (pairingState) {
                                 "searching" -> "正在查找配对服务…"
                                 "found" -> "已发现配对服务，等待配对码"
-                                "working" -> "正在配对…"
-                                else -> "正在连接无线调试…"
+                                "working" -> "正在验证配对码…"
+                                else -> if (accessibilityEnabled) "已配对，正在自动获取 Shell 权限…"
+                                else "正在获取 Shell 权限…"
                             },
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Text(
                             pairingMessage.ifBlank {
-                                if (pairingState == "found") "请在系统页面打开配对码弹窗，或返回本页点击“输入配对码”。"
-                                else if (pairingState == "connecting") "会自动发现 adbd 的新端口，无需重新配对。"
-                                else "保持系统“无线调试”开启，完成配对后会自动连接。"
+                                when (pairingState) {
+                                    "found" -> "请查看系统配对码弹窗，或点下方“输入配对码”。"
+                                    "connecting", "working" -> "配对密钥已保存，不再重复配对；成功后自动显示“已激活 · 工作中”。"
+                                    else -> "保持系统“无线调试”开启，配对成功后会自动连接。"
+                                }
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -935,70 +897,111 @@ private fun WirelessAdbPanel(
             }
         }
 
-        Card(
+        Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.activation_wireless_title),
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "1. 点击“去无线调试配对”，打开系统无线调试页面。\n2. 点“使用配对码配对设备”，系统会显示六位配对码。\n3. 已开启无障碍时自动读取并提交；否则回到本页点“输入配对码”，端口会自动填好。\n4. 配对成功后自动连接并保存记录，之后点击记录即可自动重连。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(onClick = onOpenPairing, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("去无线调试配对")
+                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Text("连接信息", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    val statusText = when {
+                        connected -> "工作中"
+                        busy -> "连接中"
+                        savedConnections.isNotEmpty() -> "未连接"
+                        else -> "待配对"
                     }
-                    OutlinedButton(onClick = onOpenManualPairing) {
-                        Text(if (pairingState == "found") "输入配对码" else "手动配对")
+                    val statusColor = when {
+                        connected -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                        busy -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = statusColor.first) {
+                        Text(
+                            statusText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor.second,
+                        )
                     }
                 }
+
+                if (savedConnections.isEmpty()) {
+                    Text(
+                        "还没有连接记录。点击下方“无线调试配对”开始；配对成功后会自动连接，并在这里记录设备与端口。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    savedConnections.forEachIndexed { index, record ->
+                        ConnectionInfoRow(
+                            record = record,
+                            isConnected = connected && index == 0,
+                            isReconnecting = reconnecting && index == 0 && !connected,
+                            onReconnect = { onReconnect(record) },
+                            onDisconnect = onDisconnect,
+                            onForget = { onForget(record) },
+                        )
+                    }
+                }
+
+                if (!connected) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(onClick = onOpenPairing, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(if (savedConnections.isEmpty()) "无线调试配对" else "重新配对")
+                        }
+                        OutlinedButton(onClick = onOpenManualPairing) {
+                            Text("输入配对码")
+                        }
+                    }
+                } else {
+                    Text(
+                        "已激活 · 工作中，无需重复配对。",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (accessibilityEnabled) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                         Text(
                             "无障碍自动读取配对码已开启",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     } else {
-                        TextButton(onClick = onEnableAccessibility, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                            Text("开启无障碍自动读取配对码")
+                        TextButton(
+                            onClick = onEnableAccessibility,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        ) {
+                            Text("开启无障碍自动读取配对码", style = MaterialTheme.typography.labelSmall)
                         }
+                    }
+                    if (savedConnections.isNotEmpty()) {
                         Text(
-                            "未开启时可返回本页手动输入",
-                            style = MaterialTheme.typography.bodySmall,
+                            "· 长按记录可忘记",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                if (savedConnections.isNotEmpty()) {
-                    TextButton(
-                        onClick = onRepair,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) {
-                        Text("重新配对（清除配对记录并重新生成配对码）")
-                    }
-                }
-                Text(
-                    "长按配对记录可以“忘记此设备”。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -1006,7 +1009,7 @@ private fun WirelessAdbPanel(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SavedConnectionCard(
+private fun ConnectionInfoRow(
     record: SavedAdbConnection,
     isConnected: Boolean,
     isReconnecting: Boolean,
@@ -1018,118 +1021,86 @@ private fun SavedConnectionCard(
     val lastConnected = remember(record.lastConnectedAt) {
         if (record.lastConnectedAt > 0L) timeFormat.format(Date(record.lastConnectedAt)) else "刚刚"
     }
-    val cardClick = {
+    val click = {
         if (!isConnected && !isReconnecting) onReconnect()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = cardClick,
-                    onLongClick = onForget,
-                ),
-            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    Surface(
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = click, onLongClick = onForget),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    Icons.Rounded.Wifi,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(record.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (record.isOwnDevice) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(
+                                "本机",
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                    if (isConnected) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Text(
+                                "已激活",
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
                 Text(
-                    record.name,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    "${record.host}:${record.port} · 上次连接 $lastConnected${if (isReconnecting) " · 正在重连…" else ""}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
-                if (record.isOwnDevice) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Text(
-                            "本机",
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
+            }
+            when {
+                isReconnecting -> TextButton(onClick = onDisconnect, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                    Text("取消")
                 }
-                if (isConnected) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Text(
-                            "已连接",
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
+                isConnected -> OutlinedButton(
+                    onClick = onDisconnect,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) { Text("断开") }
+                else -> Button(
+                    onClick = onReconnect,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.size(4.dp))
+                    Text("重连")
                 }
             }
         }
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = cardClick,
-                    onLongClick = onForget,
-                ),
-            shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "${record.host}:${record.port}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        "上次连接 $lastConnected${if (isReconnecting) " · 正在重连…" else ""}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                when {
-                    isReconnecting -> OutlinedButton(
-                        onClick = onDisconnect,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Text("取消")
-                    }
-                    isConnected -> OutlinedButton(
-                        onClick = onDisconnect,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Text("断开")
-                    }
-                    else -> Button(
-                        onClick = onReconnect,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("重连")
-                    }
-                }
-            }
-        }
+    }
+}
+
+@Composable
+private fun MethodSectionHeader(title: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        Text(
+            title,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 

@@ -327,7 +327,7 @@ class DownloadService : Service() {
     ) = NotificationCompat.Builder(this, CHANNEL_ID)
         .setContentTitle(getString(R.string.download_progress_title, fileName))
         .setContentText("$progress%")
-        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setSmallIcon(R.drawable.ic_stat_saltfish)
         .setProgress(100, progress, progress == 0)
         .setOngoing(true)
         .setSilent(true)
@@ -348,7 +348,7 @@ class DownloadService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.download_complete_title))
             .setContentText(getString(R.string.download_complete_content, fileName))
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setAutoCancel(true)
 
         val primaryPendingIntent = when (completionAction) {
@@ -406,7 +406,7 @@ class DownloadService : Service() {
                     getString(R.string.module_repo_download_verify_failed, fileName)
             }
         )
-        .setSmallIcon(android.R.drawable.stat_notify_error)
+        .setSmallIcon(R.drawable.ic_stat_saltfish)
         .setAutoCancel(true)
         .build()
 

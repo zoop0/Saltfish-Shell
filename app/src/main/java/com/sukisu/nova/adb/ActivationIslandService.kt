@@ -1,5 +1,6 @@
 package com.sukisu.nova.adb
 
+import com.sukisu.nova.R
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -85,7 +86,7 @@ class ActivationIslandService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle("正在引导免调试激活")
             .setContentText("请按顶部灵动岛提示操作，配对将自动完成。")
             .setOngoing(true)

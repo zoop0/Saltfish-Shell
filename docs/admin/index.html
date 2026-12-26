@@ -2,61 +2,218 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Saltfish Shell 后台 · 免密钥</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saltfish Shell 后台</title>
 <style>
-:root{color-scheme:light dark;--bg:#f4f8ff;--card:#fff;--text:#172033;--muted:#667085;--primary:#1f6fb2;--ok:#1e8e5a;--warn:#b54708;--border:#d7e3f2}
-@media(prefers-color-scheme:dark){:root{--bg:#101722;--card:#182231;--text:#eef4ff;--muted:#9db0c8;--border:#2b3b52}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-header{padding:22px 18px 8px;max-width:860px;margin:auto}h1{margin:0;font-size:25px}header p{margin:8px 0 0;color:var(--muted);line-height:1.55}
-main{max-width:860px;margin:auto;padding:12px 18px 48px}.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 16px rgba(20,50,90,.06)}
-.tabs{display:flex;gap:8px;overflow:auto;padding-bottom:4px}.tabs button{border:1px solid var(--border);background:var(--card);color:var(--text);padding:10px 14px;border-radius:999px;font-weight:600;white-space:nowrap}.tabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
-label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,textarea,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit}textarea{min-height:86px;resize:vertical}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:150px}.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button.primary,button.secondary{padding:11px 16px;border-radius:14px;border:0;font-weight:700;font-size:15px}button.primary{background:var(--primary);color:#fff}button.secondary{background:transparent;border:1px solid var(--border);color:var(--text)}
-.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#e8f1fb;color:var(--primary)}.muted{color:var(--muted);font-size:13px;line-height:1.5}.hidden{display:none!important}.ok{color:var(--ok)}.warn{color:var(--warn)}code{word-break:break-all}
+:root{
+  color-scheme:light dark;
+  --text:#132038;--muted:#4f617c;--primary:#1776b8;--primary-2:#33a6d8;
+  --ok:#15835a;--warn:#b54708;--danger:#b42318;
+  --glass:rgba(255,255,255,.34);--glass-strong:rgba(255,255,255,.50);
+  --glass-soft:rgba(255,255,255,.18);--border:rgba(255,255,255,.62);
+  --field:rgba(255,255,255,.34);--shadow:0 18px 50px rgba(38,68,110,.14);
+  --shine:rgba(255,255,255,.78);--code-bg:rgba(16,32,56,.07);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --text:#eef5ff;--muted:#a9bdd7;--primary:#6cc6ff;--primary-2:#3c97d8;
+    --ok:#55d39a;--warn:#ffb86b;--danger:#ff8f85;
+    --glass:rgba(22,32,50,.42);--glass-strong:rgba(34,48,72,.58);
+    --glass-soft:rgba(20,30,48,.24);--border:rgba(255,255,255,.19);
+    --field:rgba(12,20,34,.34);--shadow:0 22px 60px rgba(0,0,0,.36);
+    --shine:rgba(255,255,255,.42);--code-bg:rgba(0,0,0,.22);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{min-height:100%}
+body{
+  margin:0;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:#eef5ff;min-height:100vh;overflow-x:hidden;line-height:1.5;
+}
+body::before,body::after{
+  content:"";position:fixed;z-index:-2;border-radius:50%;filter:blur(18px);pointer-events:none;
+  animation:float 16s ease-in-out infinite alternate;
+}
+body::before{width:62vw;height:62vw;left:-22vw;top:-16vw;background:radial-gradient(circle at 35% 35%,rgba(71,170,255,.62),rgba(85,214,255,.16) 55%,transparent 72%)}
+body::after{width:70vw;height:70vw;right:-28vw;top:18vh;background:radial-gradient(circle at 55% 45%,rgba(255,151,191,.46),rgba(173,151,255,.18) 55%,transparent 72%);animation-delay:-6s}
+.bg-extra{position:fixed;z-index:-2;width:58vw;height:58vw;left:20vw;bottom:-28vw;border-radius:50%;pointer-events:none;filter:blur(22px);
+  background:radial-gradient(circle,rgba(112,235,210,.42),rgba(112,235,210,.08) 55%,transparent 72%);animation:float 19s ease-in-out infinite alternate-reverse}
+@media(prefers-color-scheme:dark){
+  body{background:#0b1220}
+  body::before{background:radial-gradient(circle at 35% 35%,rgba(30,118,210,.52),rgba(30,118,210,.08) 58%,transparent 74%)}
+  body::after{background:radial-gradient(circle at 55% 45%,rgba(145,80,190,.38),rgba(145,80,190,.08) 58%,transparent 74%)}
+  .bg-extra{background:radial-gradient(circle,rgba(25,160,150,.32),rgba(25,160,150,.06) 55%,transparent 72%)}
+}
+@keyframes float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(4vw,3vh,0) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){body::before,body::after,.bg-extra{animation:none}}
+header{max-width:900px;margin:0 auto;padding:26px 16px 8px}
+.hero{
+  position:relative;overflow:hidden;border-radius:30px;padding:22px 22px 20px;
+  background:linear-gradient(135deg,var(--glass-strong),var(--glass-soft));
+  border:1px solid var(--border);backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--shine);
+}
+.hero::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(112deg,rgba(255,255,255,.34),transparent 24%,transparent 72%,rgba(255,255,255,.16));mix-blend-mode:screen}
+.hero-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hero-logo{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:23px;
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.18));border:1px solid var(--border);
+  box-shadow:inset 0 1px 0 var(--shine),0 8px 20px rgba(30,80,130,.18)}
+h1{margin:0;font-size:25px;letter-spacing:-.4px;line-height:1.15}
+.hero p{margin:7px 0 0;color:var(--muted);font-size:13px;line-height:1.65;max-width:700px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;
+  background:rgba(255,255,255,.42);border:1px solid var(--border);color:var(--primary);backdrop-filter:blur(12px)}
+@media(prefers-color-scheme:dark){.badge{background:rgba(20,32,52,.46)}}
+#backendSummary{font-size:12px}
+main{max-width:900px;margin:0 auto;padding:10px 16px 58px}
+.tabs{
+  position:sticky;top:10px;z-index:10;display:flex;gap:7px;overflow:auto;padding:8px;margin:12px 0 4px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--border);backdrop-filter:blur(24px) saturate(160%);-webkit-backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:0 10px 28px rgba(30,60,100,.10),inset 0 1px 0 var(--shine);scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:9px 14px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer;transition:all .2s ease}
+.tabs button.on{background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.28));color:var(--primary);box-shadow:inset 0 1px 0 var(--shine),0 4px 14px rgba(40,90,140,.14)}
+@media(prefers-color-scheme:dark){.tabs button.on{background:linear-gradient(145deg,rgba(80,130,190,.48),rgba(40,68,110,.34))}}
+.card{
+  position:relative;background:linear-gradient(145deg,var(--glass-strong),var(--glass-soft));
+  border:1px solid var(--border);border-radius:26px;padding:20px;margin:14px 0;
+  backdrop-filter:blur(26px) saturate(165%);-webkit-backdrop-filter:blur(26px) saturate(165%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--shine);
+}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(120deg,rgba(255,255,255,.24),transparent 28%,transparent 75%,rgba(255,255,255,.10))}
+.card>*{position:relative}
+.card h2{margin:0 0 6px;font-size:19px;letter-spacing:-.2px}
+.card p.lead{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.65}
+label{display:block;margin:13px 0 6px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+input,textarea,select{
+  width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--border);background:var(--field);color:var(--text);
+  font:inherit;font-size:14px;outline:none;backdrop-filter:blur(14px);transition:border-color .2s,box-shadow .2s,background .2s;
+}
+input:focus,textarea:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 20%,transparent);background:var(--glass-strong)}
+textarea{min-height:100px;resize:vertical}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 19px) 50%,calc(100% - 13px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:38px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:150px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button.primary,button.secondary{padding:12px 18px;border-radius:16px;border:0;font-weight:800;font-size:15px;cursor:pointer;transition:transform .12s ease,box-shadow .2s ease,opacity .2s}
+button.primary{background:linear-gradient(145deg,var(--primary-2),var(--primary));color:#fff;box-shadow:0 10px 24px color-mix(in srgb,var(--primary) 32%,transparent),inset 0 1px 0 rgba(255,255,255,.38)}
+button.primary:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+button.secondary{background:var(--glass-soft);border:1px solid var(--border);color:var(--text);backdrop-filter:blur(12px)}
+button.primary:active:not(:disabled),button.secondary:active{transform:scale(.98)}
+.badge-soft{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:var(--glass-soft);border:1px solid var(--border);color:var(--primary)}
+.muted{color:var(--muted);font-size:13px;line-height:1.6}.hidden,[hidden]{display:none!important}.ok{color:var(--ok)}.warn{color:var(--warn)}code{word-break:break-all;background:var(--code-bg);padding:2px 6px;border-radius:7px;font-size:12px}
+.upload-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;cursor:pointer;
+  padding:22px 16px;border-radius:20px;border:1.5px dashed color-mix(in srgb,var(--primary) 42%,var(--border));
+  background:linear-gradient(145deg,rgba(255,255,255,.24),rgba(255,255,255,.08));transition:all .2s;
+}
+.dropzone:hover{background:var(--glass-strong);border-color:var(--primary)}
+.dropzone input{display:none}
+.dropzone-icon{font-size:25px;line-height:1}
+.dropzone-title{font-size:15px;font-weight:800;color:var(--primary)}
+.dropzone-sub{font-size:12px;color:var(--muted)}
+#uploadFileMeta{margin-top:9px;font-size:12px;color:var(--muted)}
+.auto-card{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.auto-pill{flex:1;min-width:120px;padding:10px 12px;border-radius:14px;background:var(--glass-soft);border:1px solid var(--border);font-size:12px;color:var(--muted)}
+.auto-pill b{display:block;font-size:14px;color:var(--text);margin-top:2px}
+details.cred{border-radius:18px;border:1px solid var(--border);background:var(--glass-soft);padding:0 14px;margin-top:6px}
+details.cred summary{cursor:pointer;list-style:none;padding:12px 0;font-size:13px;font-weight:700;color:var(--text);display:flex;align-items:center;justify-content:space-between}
+details.cred summary::-webkit-details-marker{display:none}
+details.cred summary::after{content:"▾";color:var(--muted);transition:transform .2s}
+details.cred[open] summary::after{transform:rotate(180deg)}
+details.cred .cred-body{padding:0 0 13px}
+.status-box{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--glass-soft);border:1px solid var(--border);font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--muted);min-height:22px}
+.status-box:empty{display:none}
+.status-box.bad{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--border))}
+.status-box.good{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--border))}
+.manual-note{border-radius:18px;background:var(--glass-soft);border:1px solid var(--border);padding:13px 15px;margin-top:14px;font-size:12px;color:var(--muted)}
+dialog.glass-dialog{
+  width:min(420px,calc(100vw - 36px));border:1px solid var(--border);border-radius:26px;padding:0;color:var(--text);
+  background:linear-gradient(145deg,var(--glass-strong),var(--glass));backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);
+  box-shadow:0 24px 70px rgba(20,40,80,.28),inset 0 1px 0 var(--shine);
+}
+dialog.glass-dialog::backdrop{background:rgba(16,28,48,.32);backdrop-filter:blur(5px)}
+.dialog-body{padding:22px}
+.dialog-icon{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;margin-bottom:10px;background:var(--glass-soft);border:1px solid var(--border)}
+.dialog-body h3{margin:0 0 8px;font-size:19px}
+.dialog-body p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.dialog-actions{display:flex;justify-content:flex-end}
+footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font-size:11px;text-align:center}
 </style>
 </head>
 <body>
+<div class="bg-extra"></div>
 <header>
-  <h1>Saltfish Shell 后台</h1>
-  <p>免密钥版：公告、正式更新、测试版（实验版 / CI）更新和预留功能都在这里填写，点击“提交到后台”会打开一个已填好的 GitHub Issue，点一次 <b>Create issue</b> 即自动写入仓库。也可在「上传 APK」栏目填写一次 Token，选择 APK 后一键上传并自动发布上线；代码商店在「代码商店（预留）」栏目。</p>
-</header>
-<main>
-  <div class="card">
-    <div class="badge" id="backendState">正在读取当前线上状态…</div>
+  <div class="hero">
+    <div class="hero-top">
+      <div class="hero-logo">🐟</div>
+      <div style="flex:1;min-width:180px">
+        <h1>Saltfish Shell 后台</h1>
+        <div class="muted" style="font-size:12px;margin-top:2px">发布更新 · 公告 · 代码商店</div>
+      </div>
+      <div class="badge" id="backendState">正在读取线上状态…</div>
+    </div>
+    <p>日常发布只需要：选 APK、填更新公告、点上传。版本号、版本名、包名、SHA-256、大小、下载地址和发布时间全部自动识别并写入线上，不需要再手动填其他字段。</p>
     <div class="muted" id="backendSummary" style="margin-top:8px"></div>
   </div>
-
+</header>
+<main>
   <div class="tabs" id="tabs">
-    <button data-tab="upload">上传 APK</button>
-    <button data-tab="announcement" class="on">公告</button>
-    <button data-tab="stable">正式版更新</button>
-    <button data-tab="beta">测试版（实验版 / CI）</button>
-    <button data-tab="codestore">代码商店（预留）</button>
+    <button data-tab="upload" class="on">发布更新</button>
+    <button data-tab="announcement">公告</button>
+    <button data-tab="stable">正式版（手动）</button>
+    <button data-tab="beta">测试版（手动）</button>
+    <button data-tab="codestore">代码商店</button>
     <button data-tab="reserved">预留功能</button>
   </div>
 
-  <div class="card hidden" id="panel-upload">
-    <p class="muted">选择 APK 文件并点击上传，页面会<b>自动完成全部发布步骤</b>：从 APK 内读取真实 versionCode / versionName、计算 SHA-256、上传 APK 到后台文件目录、等待 GitHub Pages 部署生效，然后直接写入对应的正式版 / 测试版更新清单并上线，无需再点“提交到后台”，也不需要做源码验证。</p>
-    <label>GitHub Token（只保存在当前页面内存，刷新即清除）</label>
-    <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：Resource owner 选 zoop0，仓库选 Saltfish-Shell，Contents 选 Read and write">
-    <label>发布到哪个渠道</label>
-    <select id="uploadChannel"><option value="stable">正式版（普通用户可见）</option><option value="beta">测试版（仅开启测试版抢先体验的用户）</option></select>
-    <label>选择 APK 文件</label>
-    <input id="uploadApkFile" type="file" accept=".apk,application/vnd.android.package-archive">
-    <div class="muted" id="uploadFileMeta" style="margin-top:6px">尚未选择文件</div>
-    <div class="row">
-      <div><label>版本名（自动读取 APK 真实值）</label><input id="uploadVersionName" readonly placeholder="选择 APK 后自动填充"></div>
-      <div><label>versionCode（自动读取 APK 真实值）</label><input id="uploadVersionCode" readonly placeholder="选择 APK 后自动填充"></div>
+  <div class="card" id="panel-upload">
+    <h2>发布更新</h2>
+    <p class="lead">选好 APK 后自动读取真实版本；你只需要确认<b>更新版本</b>（正式版 / 测试版）并填写<b>更新公告</b>。上传完成后自动上线，无需 Issue 或二次提交。</p>
+
+    <label for="uploadChannel">更新版本</label>
+    <select id="uploadChannel">
+      <option value="stable">正式版 · 推送给所有用户</option>
+      <option value="beta">测试版 · 仅测试版抢先体验用户</option>
+    </select>
+
+    <label>APK 文件（自动读取版本）</label>
+    <label class="dropzone" for="uploadApkFile" id="uploadDrop">
+      <span class="dropzone-icon">⬆️</span>
+      <span class="dropzone-title">点击选择新版 APK</span>
+      <span class="dropzone-sub" id="uploadFileMeta">尚未选择文件 · 支持 .apk，最大约 95 MB</span>
+      <input id="uploadApkFile" type="file" accept=".apk,application/vnd.android.package-archive">
+    </label>
+    <div class="auto-card" id="autoInfo" hidden>
+      <div class="auto-pill">包名<b id="autoPackage">com.sukisu.nova</b></div>
+      <div class="auto-pill">版本名<b id="autoVersionName">—</b></div>
+      <div class="auto-pill">versionCode<b id="autoVersionCode">—</b></div>
     </div>
-    <label>更新说明（可留空，默认自动生成）</label>
-    <textarea id="uploadChangelog" placeholder="例如：修复无线调试配对问题。留空则自动写入“上传新版本 APK：文件名”"></textarea>
+    <input id="uploadVersionName" type="hidden" readonly>
+    <input id="uploadVersionCode" type="hidden" readonly>
+
+    <label for="uploadChangelog">更新公告</label>
+    <textarea id="uploadChangelog" placeholder="写下这次更新内容，例如：修复无线调试配对重复问题；优化底栏液态玻璃动效。"></textarea>
+
+    <details class="cred" id="tokenDetails">
+      <summary>发布凭据 · GitHub Token（只保存在当前浏览器会话）</summary>
+      <div class="cred-body">
+        <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：仓库 zoop0/Saltfish-Shell，Contents 设为 Read and write">
+        <div class="muted" style="margin-top:7px;font-size:11px">Token 仅用于本次上传发布，不会写入仓库；当前标签页会话内自动保留，关闭标签页即清除。</div>
+      </div>
+    </details>
+
     <div class="btns"><button class="primary" id="uploadApkBtn" type="button" disabled>上传并自动发布</button></div>
-    <div class="muted" id="uploadApkState" style="margin-top:10px"></div>
-    <p class="muted">Token 仅需本仓库 Contents: Read and write，建议使用 Fine-grained PAT 并只勾选 Saltfish-Shell 仓库。单文件上限约 95 MB；上传过程中请不要关闭页面。</p>
+    <div class="status-box" id="uploadApkState"></div>
+    <div class="manual-note">自动生成：更新标题、包名、versionName、versionCode、SHA-256、文件大小、下载地址、发布时间、强制更新=false。测试版默认不强制更新。</div>
   </div>
 
-  <div class="card" id="panel-announcement">
+  <div class="card hidden" id="panel-announcement">
+    <h2>公告</h2>
+    <p class="lead">发布后 App 下次启动（包括被划掉后台后重新点开）会自动显示。</p>
     <label>状态</label>
     <select id="annStatus"><option value="published">发布中（App 启动时自动显示）</option><option value="disabled">关闭公告</option></select>
     <label>公告 ID</label><input id="annId" placeholder="例如 2026-12-26-welcome">
@@ -66,35 +223,38 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   </div>
 
   <div class="card hidden" id="panel-stable">
+    <h2>正式版（手动）</h2>
+    <p class="lead">仅用于特殊手动发布；常规发布请直接用「发布更新」上传 APK。</p>
     <label>状态</label>
     <select id="stableStatus"><option value="published">推送这个版本</option><option value="disabled">关闭正式版推送</option></select>
     <div class="row"><div><label>版本名</label><input id="stableVersionName" placeholder="1.0.40999"></div><div><label>版本号（versionCode）</label><input id="stableVersionCode" type="number" placeholder="40999"></div></div>
-    <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="stableTitle" placeholder="Saltfish Shell 1.0.40999">
+    <label>新版更新名称（可留空）</label><input id="stableTitle" placeholder="Saltfish Shell 1.0.40999">
     <label>强制更新</label>
     <select id="stableForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
-    <label>APK 下载地址（本仓库 Releases 或上传后的 Pages 后台目录）</label><input id="stableUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app.apk">
+    <label>APK 下载地址</label><input id="stableUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app.apk">
     <label>APK SHA-256</label><input id="stableSha" placeholder="64 位十六进制">
-    <label>更新说明</label><textarea id="stableChangelog"></textarea>
+    <label>更新公告</label><textarea id="stableChangelog"></textarea>
     <div class="btns"><button class="primary" data-submit="stable">提交到后台</button><button class="secondary" data-copy="stable">复制提交内容</button></div>
-    <p class="muted">需要上传 APK？直接使用顶部「上传 APK」栏目，上传后会自动读取 APK 真实版本号并发布；这里也可以手动填写已上传的地址与 SHA-256。</p>
   </div>
 
   <div class="card hidden" id="panel-beta">
+    <h2>测试版（手动）</h2>
+    <p class="lead">测试版即「测试版抢先体验」通道；App 内显示“测试版更新”，不强制更新。</p>
     <label>状态</label>
-    <select id="betaStatus"><option value="published">推送这个测试版（实验版 / CI）</option><option value="disabled">关闭测试版推送</option></select>
+    <select id="betaStatus"><option value="published">推送这个测试版</option><option value="disabled">关闭测试版推送</option></select>
     <div class="row"><div><label>版本名</label><input id="betaVersionName" placeholder="1.1.0-beta1"></div><div><label>版本号（versionCode）</label><input id="betaVersionCode" type="number" placeholder="41000"></div></div>
-    <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="betaTitle" placeholder="Saltfish Shell 1.1.0-beta1">
+    <label>新版更新名称（可留空）</label><input id="betaTitle" placeholder="Saltfish Shell 1.1.0-beta1">
     <label>强制更新</label>
-    <select id="betaForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
-    <label>APK 下载地址（本仓库 Releases 或上传后的 Pages 后台目录）</label><input id="betaUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app-beta.apk">
+    <select id="betaForce"><option value="false">否（测试版永不强制）</option><option value="true">是（App 仍按不强制处理）</option></select>
+    <label>APK 下载地址</label><input id="betaUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app-beta.apk">
     <label>APK SHA-256</label><input id="betaSha" placeholder="64 位十六进制">
-    <label>更新说明</label><textarea id="betaChangelog"></textarea>
+    <label>测试版本的更新内容</label><textarea id="betaChangelog"></textarea>
     <div class="btns"><button class="primary" data-submit="beta">提交到后台</button><button class="secondary" data-copy="beta">复制提交内容</button></div>
-    <p class="muted">测试版即 App 中“检测更新”的“测试版抢先体验（实验版 / CI）”通道，只有开启该开关的用户会收到。</p>
   </div>
 
   <div class="card hidden" id="panel-codestore">
-    <p class="muted">预留栏目：<b>Shell 权限 / 终端代码商店</b>的审核后台。当前只保存商店配置和待审核代码条目，不影响现有 App；后续 App 端代码商店上线后直接读取 <code>docs/community/admin-config.json</code> 的 <code>codeStore</code> 字段。</p>
+    <h2>代码商店（预留）</h2>
+    <p class="lead">Shell 权限 / 终端代码商店的审核后台。当前只保存配置和待审核条目，App 端代码商店上线后读取 <code>docs/community/admin-config.json</code> 的 <code>codeStore</code> 字段。</p>
     <label>商店状态</label>
     <select id="csStatus">
       <option value="reserved">预留（未开放）</option>
@@ -109,7 +269,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     </select>
     <label>商店公告（可留空）</label>
     <input id="csNotice" placeholder="例如：仅收录 Shell 权限 / 终端相关代码，投稿需注明来源与风险">
-    <label>代码条目（JSON 数组：id / name / category / description / code / author / version / status / reviewNote）</label>
+    <label>代码条目（JSON 数组）</label>
     <textarea id="csEntries" style="min-height:190px">[
   {
     "id": "example-uid",
@@ -124,12 +284,12 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   }
 ]</textarea>
     <div class="btns"><button class="primary" data-submit="codestore">提交到后台</button><button class="secondary" data-copy="codestore">复制提交内容</button></div>
-    <p class="muted">category 可选 <code>shell-permission</code>（Shell 权限）或 <code>terminal</code>（终端代码）；status 可选 <code>pending</code> / <code>approved</code> / <code>rejected</code>。审核通过前不会在 App 端展示。</p>
   </div>
 
   <div class="card hidden" id="panel-reserved">
-    <p class="muted">这些是后续版本的预留后台能力，当前只保存配置，不影响现有 App 行为。</p>
-    <label>更多功能（Root / Shell 功能开关，JSON 对象）</label><textarea id="resFeatures">{
+    <h2>预留功能</h2>
+    <p class="lead">后续版本的预留后台配置，当前不影响 App 行为。</p>
+    <label>更多功能（JSON 对象）</label><textarea id="resFeatures">{
   "terminal": true,
   "performanceBoost": true,
   "memoryCleanup": true,
@@ -146,8 +306,8 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   </div>
 
   <div class="card">
-    <label>手动模式（无法打开 GitHub Issue 时）</label>
-    <p class="muted">点击“复制提交内容”得到完整 JSON，然后在仓库新建标题带 <code>[Saltfish Admin]</code> 的 Issue 粘贴提交即可。</p>
+    <h2>手动模式</h2>
+    <p class="lead">无法自动发布时，复制完整 JSON 后在仓库新建标题带 <code>[Saltfish Admin]</code> 的 Issue 粘贴提交。</p>
     <textarea id="payloadPreview" readonly></textarea>
     <form id="issueForm" action="https://github.com/zoop0/Saltfish-Shell/issues/new" method="get">
       <input type="hidden" name="title" id="issueTitle">
@@ -157,11 +317,20 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     </form>
   </div>
 </main>
+<footer>Saltfish Shell · 楠风科技 / NH工作室</footer>
+<dialog class="glass-dialog" id="resultDialog">
+  <div class="dialog-body">
+    <div class="dialog-icon" id="resultIcon">✓</div>
+    <h3 id="resultTitle">已发布</h3>
+    <p id="resultDetail"></p>
+    <div class="dialog-actions"><button class="primary" id="resultClose" type="button">好的</button></div>
+  </div>
+</dialog>
 <script>
 const RAW = "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/";
 const PKG = "com.sukisu.nova";
 const $ = id => document.getElementById(id);
-let currentTab = "announcement";
+let currentTab = "upload";
 let submitting = "";
 
 async function getJson(path, fallback) {
@@ -290,6 +459,10 @@ function switchTab(tab) {
   submitting = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   ["upload", "announcement", "stable", "beta", "codestore", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
+  if (tab === "upload") {
+    const td = $("tokenDetails");
+    if (td) td.open = !$("uploadToken").value.trim();
+  }
   try { updatePreview(); } catch (_) {}
 }
 
@@ -331,7 +504,7 @@ async function loadState() {
       if (Array.isArray(cs.entries)) $("csEntries").value = JSON.stringify(cs.entries, null, 2);
     }
   }
-  $("backendState").textContent = "已读取当前线上状态 · 免密钥操作";
+  $("backendState").textContent = "已同步线上状态";
   $("backendSummary").textContent =
     "公告：" + (ann && ann.status === "published" ? "发布中《" + (ann.title || "") + "》" : "已关闭") +
     " ｜ 正式版：" + (stable && stable.status === "published" ? (stable.versionName || "已发布") : "已关闭") +
@@ -530,12 +703,30 @@ let currentApkFileKey = "";
 function setUploadState(text, bad=false) {
   const el = $("uploadApkState");
   el.textContent = text;
-  el.className = "muted" + (bad ? " warn" : "");
+  el.className = "status-box" + (bad ? " bad" : (String(text).startsWith("✅") ? " good" : ""));
+}
+function showResult(title, detail, ok=true) {
+  const dialog = $("resultDialog");
+  $("resultIcon").textContent = ok ? "✓" : "!";
+  $("resultTitle").textContent = title;
+  $("resultDetail").textContent = detail;
+  if (dialog && typeof dialog.showModal === "function") {
+    if (dialog.open) dialog.close();
+    dialog.showModal();
+  } else {
+    alert(title + "\n\n" + detail);
+  }
 }
 function showNotice(text, bad=false) {
   $("backendState").textContent = bad ? "操作失败" : "操作成功";
   $("backendState").style.color = bad ? "var(--warn)" : "var(--ok)";
   $("backendSummary").textContent = text;
+}
+function resetAutoInfo() {
+  $("autoInfo").hidden = true;
+  $("autoPackage").textContent = PKG;
+  $("autoVersionName").textContent = "—";
+  $("autoVersionCode").textContent = "—";
 }
 async function refreshUploadFileMeta() {
   const input = $("uploadApkFile");
@@ -545,9 +736,10 @@ async function refreshUploadFileMeta() {
   $("uploadVersionName").value = "";
   $("uploadVersionCode").value = "";
   $("uploadApkBtn").disabled = true;
-  if (!file) { $("uploadFileMeta").textContent = "尚未选择文件"; return; }
+  resetAutoInfo();
+  if (!file) { $("uploadFileMeta").textContent = "尚未选择文件 · 支持 .apk，最大约 95 MB"; return; }
   const key = currentApkFileKey;
-  $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) + " · 正在读取 APK 内真实版本…";
+  $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) + " · 正在自动读取 APK 版本…";
   try {
     if (!/\.apk$/i.test(file.name)) throw new Error("只能选择 .apk 文件");
     const info = await readApkManifestInfo(await file.arrayBuffer());
@@ -561,8 +753,11 @@ async function refreshUploadFileMeta() {
     currentApkInfo = info;
     $("uploadVersionName").value = info.versionName;
     $("uploadVersionCode").value = String(info.versionCode);
-    $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) +
-      " · 实际版本 " + info.versionName + " (" + info.versionCode + ") · 包名 " + info.packageName;
+    $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) + " · 已自动识别版本";
+    $("autoInfo").hidden = false;
+    $("autoPackage").textContent = info.packageName;
+    $("autoVersionName").textContent = info.versionName;
+    $("autoVersionCode").textContent = String(info.versionCode);
     $("uploadApkBtn").disabled = false;
   } catch (e) {
     if (currentApkFileKey !== key) return;
@@ -667,7 +862,7 @@ async function uploadApkFile() {
       channel: channel,
       status: "published",
       forceUpdate: false,
-      packageName: "com.sukisu.nova",
+      packageName: currentApkInfo.packageName || "com.sukisu.nova",
       versionName: versionName,
       versionCode: versionCode,
       title: "Saltfish Shell " + versionName + " (" + versionCode + ")",
@@ -697,14 +892,18 @@ async function uploadApkFile() {
     $("uploadApkBtn").disabled = true;
     $("uploadVersionName").value = "";
     $("uploadVersionCode").value = "";
-    $("uploadFileMeta").textContent = "尚未选择文件";
+    $("uploadFileMeta").textContent = "尚未选择文件 · 支持 .apk，最大约 95 MB";
     $("uploadChangelog").value = "";
+    resetAutoInfo();
     try { await loadState(); } catch (_) {}
     setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
     showNotice(doneText + " 下载地址：" + pagesUrl);
+    showResult("更新已发布", doneText + "\n\n版本：" + versionName + " (" + versionCode + ")\n大小：" + formatBytes(file.size) + "\nSHA-256：" + sha256, true);
   } catch (e) {
-    setUploadState("自动发布失败：" + (e.message || String(e)), true);
-    showNotice("自动发布失败：" + (e.message || String(e)), true);
+    const failText = "自动发布失败：" + (e.message || String(e));
+    setUploadState(failText, true);
+    showNotice(failText, true);
+    showResult("发布失败", e.message || String(e), false);
   } finally {
     clearInterval(timer);
     button.disabled = !currentApkInfo;
@@ -712,7 +911,17 @@ async function uploadApkFile() {
 }
 $("uploadApkFile").addEventListener("change", refreshUploadFileMeta);
 $("uploadApkBtn").addEventListener("click", uploadApkFile);
-window.addEventListener("pagehide", () => { $("uploadToken").value = ""; });
+$("resultClose").addEventListener("click", () => $("resultDialog").close());
+$("resultDialog").addEventListener("click", (event) => {
+  if (event.target === $("resultDialog")) $("resultDialog").close();
+});
+try {
+  const rememberedToken = sessionStorage.getItem("saltfish_admin_upload_token");
+  if (rememberedToken) $("uploadToken").value = rememberedToken;
+} catch (_) {}
+$("uploadToken").addEventListener("input", () => {
+  try { sessionStorage.setItem("saltfish_admin_upload_token", $("uploadToken").value.trim()); } catch (_) {}
+});
 loadState();
 </script>
 </body>

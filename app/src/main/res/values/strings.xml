@@ -1843,7 +1843,7 @@
     <string name="activation_device">Device: %1$s</string>
     <string name="activation_android_device">Android device</string>
     <string name="activation_connection_status">Connection status</string>
-    <string name="activation_connected">Connected</string>
+    <string name="activation_connected">Activated · Working</string>
     <string name="activation_not_activated">Not activated</string>
     <string name="activation_connecting">Connecting</string>
     <string name="activation_wait_pairing">Waiting for system pairing</string>
@@ -1866,7 +1866,7 @@
     <string name="activation_wireless_auto_hint">This option only reads the pairing-code screen in Android Settings while this activation is running. If your device hides the code from accessibility, use the regular wireless pairing input. Enabling Wireless debugging and system confirmation remain under your control.</string>
     <string name="pairing_accessibility_service_description">Only during hands-free wireless activation, read visible pairing-code text from Android Settings and submit it to Saltfish Shell. Other app content is ignored.</string>
     <string name="activation_terminal">Terminal activation</string>
-    <string name="activation_terminal_desc">Android-focused terminal activation: execute commands directly in a full-screen terminal panel to verify ADB Shell (UID 2000).</string>
+    <string name="activation_terminal_desc">Local script terminal: no Shell permission needed; only allow “modify system settings”.</string>
     <string name="activation_pc">Computer debugging</string>
     <string name="activation_pc_code">Computer debugging · command line</string>
     <string name="activation_pc_code_desc">Pair and connect by running commands on a computer</string>
@@ -1989,7 +1989,6 @@
     <string name="donation_qr_load_failed">Could not load the reward code. Please try again later.</string>
     <string name="donation_qr_loading">Decrypting and loading the reward code…</string>
     <string name="donation_qr_steps">Open WeChat and scan the reward code. Enter the amount yourself on the reward page and confirm. Both the decision to donate and the amount are entirely yours.</string>
-    <string name="pairing_connecting">Pairing completed. Establishing the ADB Shell connection…</string>
     <string name="pairing_connect_failed">Pairing completed, but the ADB Shell connection failed. Keep Wireless debugging enabled and try again.</string>
     <string name="pairing_unexpected_uid">Connected, but the system returned Shell UID %1$d. Activation was not marked successful to avoid misidentifying privileges.</string>
     <string name="terminal_title">Command terminal</string>
@@ -1998,7 +1997,7 @@
     <string name="terminal_clear">Clear output</string>
     <string name="terminal_stop">Stop command</string>
     <string name="terminal_stopped">Command stopped by user</string>
-    <string name="terminal_warning">Commands in this terminal run only through the active ADB Shell (UID 2000). Root access is not used here.</string>
+    <string name="terminal_warning">Local terminal runs scripts with the app UID and does not elevate privileges. System-level commands require an activated ADB Shell.</string>
     <string name="terminal_backend_missing">No active ADB Shell. Activate Shell before running commands.</string>
     <string name="terminal_no_backend">No active ADB Shell or Root authorization. Activate Shell or grant Root access first.</string>
     <string name="terminal_empty">Enter a command first.</string>
@@ -2109,7 +2108,7 @@
     <string name="app_update_force_notice">This update is required. You must install it before continuing.</string>
     <string name="app_update_optional_notice">You can install this update now or skip it for now.</string>
     <string name="app_update_now">Update now</string>
-    <string name="app_update_skip">Skip for now</string>
+    <string name="app_update_skip">Skip</string>
     <string name="app_update_installing">Preparing update…</string>
     <string name="app_update_install_submitted">The system installer has opened. Complete the installation to continue.</string>
     <string name="app_update_install_failed">Update failed: %1$s</string>
@@ -2174,4 +2173,16 @@
     <string name="adb_tcp_waiting_auth">Connecting… If the phone shows “Allow USB debugging?”, tap Allow.</string>
     <string name="adb_tcp_failed_hint">Port unavailable? Connect the phone to a computer and run “adb tcpip 5555” again, then retry.</string>
     <string name="pairing_connect_timeout">Could not connect to Wireless debugging. Make sure Wireless debugging is on, then retry or pair again.</string>
+    <string name="app_update_sheet_title">Update</string>
+    <string name="app_update_sheet_beta_title">Beta update</string>
+    <string name="app_update_current_label">Current version</string>
+    <string name="app_update_target_label">Update version</string>
+    <string name="app_update_beta_version_label_short">Beta version</string>
+    <string name="app_update_beta_changelog_label">What\'s new in this beta</string>
+    <string name="app_update_force_badge">Required</string>
+    <string name="pairing_post_pair_title">Wireless debugging paired</string>
+    <string name="pairing_post_pair_text">Granting Shell permission, then switching to Working…</string>
+    <string name="pairing_connecting">Paired. Granting ADB Shell permission…</string>
+    <string name="terminal_backend_local">Local terminal · App UID</string>
+    <string name="terminal_local_ready">Local script terminal ready (app UID %1$s). No Shell activation needed; system-level commands still need ADB activation.</string>
 </resources>

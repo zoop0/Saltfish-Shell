@@ -18,7 +18,7 @@
 4. 等待 `Deploy version management admin` 工作流部署，管理页地址为：
    `https://zoop0.github.io/Saltfish-Shell/`
 
-Token 只在当前浏览器页面内存中使用，不写入 localStorage、Cookie 或仓库。刷新页面后需要重新粘贴。不要在公共设备上使用管理员 Token。
+Token 只保存在当前标签页的 sessionStorage 中用于本次发布，关闭标签页即清除，不写入仓库。不要在公共设备上使用管理员 Token。
 
 如果项目还没有正式签名密钥，需要先在自己的安全设备上生成一次，并妥善离线备份。**不要每次发布都重新生成密钥**，否则旧版本无法验证新版本签名。
 
@@ -70,21 +70,11 @@ base64 -w0 saltfish-release.jks
 
 ## 主后台直接上传 APK（一键自动发布）
 
-主管理页“上传 APK”栏目用于管理员上传自己构建的新版本 APK；**上传后自动发布上线，不需要再做验证，也不需要再点“提交到后台”**：
+主管理页默认打开“发布更新”板块，界面为半透明玻璃卡片风格。日常发布只需做三件事：**选 APK、确认更新版本（正式版 / 测试版）、填写更新公告**，其余字段全部自动生成：
 
-1. 填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
-2. 选择发布渠道（正式版 / 测试版）和 `.apk` 文件；页面会直接解析 APK 内 `AndroidManifest.xml` 的真实 versionName / versionCode（并校验包名为 `com.sukisu.nova`），不再只靠文件名猜测，也不会把错误的 versionCode 写进清单。更新说明可留空。
-3. 点击“上传并自动发布”，页面自动执行：读取 APK 真实版本 → 计算 SHA-256 → 上传 APK 到 `docs/admin/apk/` → 等待 GitHub Pages 部署生效 → 直接写入 `docs/app-update.json` 或 `docs/app-update-beta.json`（`status: "published"`、`forceUpdate: false`、真实 `sizeBytes`）并上线。
-4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 启动时会自动拉取后台公告与更新清单（优先用 GitHub Contents API 绕过 raw CDN 缓存，失败时回退 raw）并弹出新版本更新弹窗，弹窗内显示真实下载进度条，校验完成后自动跳转系统安装界面。
+1. 在折叠的“发布凭据”区粘贴仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write）；Token 只保存在当前标签页 sessionStorage，关闭页面即清除。
+2. 选择 APK 后页面直接解析 `AndroidManifest.xml`，自动填入包名、版本名（versionName）和 versionCode（并校验包名为 `com.sukisu.nova`），不再需要手动填写。
+3. 点击“上传并自动发布”后，页面自动执行：计算 SHA-256 → 上传 APK 到 `docs/admin/apk/` → 等待 GitHub Pages 部署生效 → 写入 `docs/app-update.json`（正式版）或 `docs/app-update-beta.json`（测试版），并自动生成标题、包名、versionName、versionCode、SHA-256、文件大小（sizeBytes）、下载地址（downloadUrl）和发布时间；`status` 为 `"published"`、`forceUpdate` 为 `false`（测试版永不强制更新）。
+4. 完成后以玻璃弹窗提示已发布的版本与下载地址，无需再点“提交到后台”。App 冷启动会自动拉取公告与更新清单，弹窗中显示真实下载进度，下载校验完成后自动跳转系统安装。旧版（42649 及以下）仍支持从 GitHub Release 资产地址过渡升级。
 
-该通道为管理员直接发布通道，不执行源码重建或签名一致性验证；强制更新等高级字段仍可在「正式版更新 / 测试版」栏目手动提交，完整验证发布流程仍保留在 `advanced.html`。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
-
-## Shell 权限 / 终端代码商店（预留）
-
-主后台“代码商店（预留）”栏目用于保存后续代码商店的配置与待审核代码，写入 `docs/community/admin-config.json` 的 `codeStore` 字段：
-
-- `status`：`reserved`（预留未开放）/ `review`（内测审核中）/ `open`（已开放）/ `closed`（暂停提交）
-- `reviewMode`：`manual` / `manual_with_scan`
-- `entries`：代码条目数组，字段为 `id`、`name`、`category`（`shell-permission` 或 `terminal`）、`description`、`code`、`author`、`version`、`status`（`pending` / `approved` / `rejected`）、`reviewNote`
-
-当前仅预留后台配置入口，不影响现有 App；后续 App 端代码商店上线后直接读取该字段。审核通过前不会在 App 端展示。
+该通道为管理员直接发布通道，不执行源码重建或签名一致性验证；强制更新等高级字段仍可在「正式版（手动）/ 测试版（手动）」栏目提交，完整验证发布流程保留在 `advanced.html`。单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；同名文件会提示覆盖。

@@ -1825,7 +1825,7 @@
     <string name="activation_device">裝置名稱：%1$s</string>
     <string name="activation_android_device">Android 裝置</string>
     <string name="activation_connection_status">連線狀態</string>
-    <string name="activation_connected">已連線</string>
+    <string name="activation_connected">已啟用 · 工作中</string>
     <string name="activation_not_activated">尚未啟用</string>
     <string name="activation_connecting">正在連線</string>
     <string name="activation_wait_pairing">等待系統配對</string>
@@ -1848,7 +1848,7 @@
     <string name="activation_wireless_auto_hint">此功能僅在本次啟用期間讀取 Android 設定中的配對碼頁面。若裝置不向無障礙服務提供配對碼，請使用一般無線配對輸入方式。開啟無線偵錯及系統確認仍由你操作。</string>
     <string name="pairing_accessibility_service_description">僅在免手動無線啟用期間讀取 Android 設定中可見的配對碼，並提交給 Saltfish Shell；忽略其他應用程式的內容。</string>
     <string name="activation_terminal">終端啟用</string>
-    <string name="activation_terminal_desc">專為 Android 10 打造：點進去直接進入終端並自動執行校驗指令，可繼續輸入 Shell 命令。</string>
+    <string name="activation_terminal_desc">無需 Shell 權限：應用內本機腳本終端，只需允許「修改系統設定」即可直接執行腳本。</string>
     <string name="activation_pc">電腦偵錯</string>
     <string name="activation_pc_code">電腦偵錯 · 指令列</string>
     <string name="activation_pc_code_desc">透過電腦執行配對與連線指令</string>
@@ -1984,7 +1984,6 @@
     <string name="donation_qr_load_failed">贊賞碼載入失敗，請稍後再試。</string>
     <string name="donation_qr_loading">正在安全解密並載入贊賞碼…</string>
     <string name="donation_qr_steps">開啟微信掃描贊賞碼，進入贊賞頁面後由你自行輸入金額並確認。是否贊賞及金額均由你決定。</string>
-    <string name="pairing_connecting">配對完成，正在建立 ADB Shell 連線…</string>
     <string name="pairing_connect_failed">配對已完成，但 ADB Shell 連線失敗。請確認無線偵錯仍保持開啟後重試。</string>
     <string name="pairing_unexpected_uid">已連線，但系統回傳的 Shell UID 為 %1$d；為避免權限誤判，本次不標記為啟用成功。</string>
     <string name="terminal_title">指令終端</string>
@@ -1993,7 +1992,7 @@
     <string name="terminal_clear">清除輸出</string>
     <string name="terminal_stop">停止指令</string>
     <string name="terminal_stopped">已由使用者停止指令</string>
-    <string name="terminal_warning">此終端僅透過已連線的 ADB Shell（UID 2000）執行命令，不會呼叫 Root 權限。</string>
+    <string name="terminal_warning">本機終端以應用程式自身 UID 執行腳本，不會提升權限；涉及系統級命令請先完成無線或電腦 ADB 啟用。</string>
     <string name="terminal_backend_missing">目前沒有可用的 ADB Shell，請先完成 Shell 啟用。</string>
     <string name="terminal_no_backend">目前沒有可用的 ADB Shell 或 Root 授權，請先啟用 Shell 或授予 Root 權限。</string>
     <string name="terminal_empty">請先輸入指令。</string>
@@ -2104,7 +2103,7 @@
     <string name="app_update_force_notice">此版本為強制更新，必須完成安裝後才能繼續使用。</string>
     <string name="app_update_optional_notice">你可以立即更新，也可以暫時略過。</string>
     <string name="app_update_now">立即更新</string>
-    <string name="app_update_skip">暫時略過</string>
+    <string name="app_update_skip">略過</string>
     <string name="app_update_installing">正在準備更新…</string>
     <string name="app_update_install_submitted">系統安裝程式已開啟，請完成安裝後繼續使用。</string>
     <string name="app_update_install_failed">更新失敗：%1$s</string>
@@ -2169,4 +2168,16 @@
     <string name="adb_tcp_waiting_auth">正在連線……如手機跳出「允許 USB 偵錯嗎？」，請點「允許」。</string>
     <string name="adb_tcp_failed_hint">連接埠失效？請重新用電腦執行 adb tcpip 5555 後再點重試。</string>
     <string name="pairing_connect_timeout">未能連線到無線偵錯：請確認已開啟系統「無線偵錯」，然後點擊「重試連線」或「重新配對」。</string>
+    <string name="app_update_sheet_title">更新</string>
+    <string name="app_update_sheet_beta_title">測試版更新</string>
+    <string name="app_update_current_label">目前版本</string>
+    <string name="app_update_target_label">更新版本</string>
+    <string name="app_update_beta_version_label_short">測試版本</string>
+    <string name="app_update_beta_changelog_label">測試版本的更新內容</string>
+    <string name="app_update_force_badge">強制更新</string>
+    <string name="pairing_post_pair_title">無線偵錯已配對</string>
+    <string name="pairing_post_pair_text">正在自動取得 Shell 權限，完成後進入工作中…</string>
+    <string name="pairing_connecting">配對成功，正在自動取得 Shell 權限…</string>
+    <string name="terminal_backend_local">本機腳本終端 · 應用程式 UID</string>
+    <string name="terminal_local_ready">本機腳本終端已就緒（應用程式 UID %1$s），無需 Shell 啟用；系統級指令請先完成 ADB 啟用。</string>
 </resources>

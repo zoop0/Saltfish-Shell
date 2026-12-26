@@ -34,6 +34,7 @@ fun AppUpdateGate(enabled: Boolean) {
     val context = LocalContext.current
     val uiMode = LocalUiMode.current
     var update by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    var updateIsBeta by remember { mutableStateOf(false) }
     var hasCompletedInitialCheck by remember { mutableStateOf(false) }
     var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
@@ -64,8 +65,10 @@ fun AppUpdateGate(enabled: Boolean) {
             // backend manifest and immediately shows a newly published release.
             // "Skip" only suppresses that version for the current process so a
             // later cold start can still detect a newly posted update.
+            val effectiveForce = candidate != null && !betaChannel && candidate.forceUpdate
+            if (candidate != null) updateIsBeta = betaChannel
             update = candidate?.takeIf {
-                it.forceUpdate || manualCheck || it.versionCode != skippedVersionCode
+                effectiveForce || manualCheck || it.versionCode != skippedVersionCode
             }
             if (manualCheck) {
                 AppUpdateRequest.reportResult(
@@ -88,8 +91,9 @@ fun AppUpdateGate(enabled: Boolean) {
         AppUpdateBottomSheet(
             update = currentUpdate,
             forceUpdate = currentUpdate.forceUpdate,
+            isBeta = updateIsBeta,
             onDismiss = {
-                if (!currentUpdate.forceUpdate) skippedVersionCode = currentUpdate.versionCode
+                if (updateIsBeta || !currentUpdate.forceUpdate) skippedVersionCode = currentUpdate.versionCode
                 update = null
             },
             onSkip = {

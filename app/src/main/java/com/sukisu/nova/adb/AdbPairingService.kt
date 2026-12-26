@@ -455,7 +455,7 @@ class AdbPairingService : Service() {
             .putBoolean("auto_capture_submitted", false)
             .putBoolean(KEY_NEEDS_WIRELESS, false)
             .remove("found_host").remove("captured_pair_host").putInt("found_port", -1).apply()
-        startAsForeground(workingNotification())
+        startAsForeground(if (isTcpMode()) workingNotification() else postPairingNotification())
         if (isTcpMode()) {
             // Android 10 / explicit TCP fallback: do not depend on adb_wifi_enabled.
             discoveredConnect = savedTcpEndpoint()
@@ -497,7 +497,10 @@ class AdbPairingService : Service() {
                         .putString("result", "")
                         .putBoolean(KEY_NEEDS_WIRELESS, false)
                         .apply()
-                    startAsForeground(workingNotification())
+                    startAsForeground(
+                        if (!tcpMode && hasPairedKey()) postPairingNotification()
+                        else workingNotification(),
+                    )
                 }
                 if (prefs.getString("state", "idle") != "connecting") {
                     connectingSince = 0L
@@ -641,7 +644,7 @@ class AdbPairingService : Service() {
             if (result.isSuccess && result.getOrDefault(false)) {
                 // The key is now registered with the system adbd. Record it so
                 // future starts skip pairing and reconnect directly.
-                getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).edit().putBoolean("paired", true).apply()
+                getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).edit().putBoolean("paired", true).commit()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(KEY_TRANSPORT, TRANSPORT_WIRELESS)
                     .putString("state", "connecting")
@@ -651,7 +654,7 @@ class AdbPairingService : Service() {
                     .remove("found_host").remove("captured_pair_host").putInt("found_port", -1)
                     .putBoolean("auto_capture_submitted", false)
                     .apply()
-                startAsForeground(workingNotification())
+                startAsForeground(postPairingNotification())
                 // Reuse the connect endpoint found in parallel; otherwise keep the
                 // existing connect mDNS alive / restart it and enter the retry loop.
                 if (connectMdns == null) startConnectMdns()
@@ -881,7 +884,7 @@ class AdbPairingService : Service() {
 
     private fun searchingNotification(): Notification =
         Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle(getString(R.string.pairing_searching_title))
             .setContentText(getString(R.string.pairing_searching_text))
             .setOngoing(true)
@@ -906,7 +909,7 @@ class AdbPairingService : Service() {
             null, getString(R.string.pairing_enter_code), pending,
         ).addRemoteInput(input).build()
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle(getString(R.string.pairing_service_found_title))
             .setContentText(getString(R.string.pairing_service_found_text))
             .addAction(action)
@@ -927,7 +930,7 @@ class AdbPairingService : Service() {
 
     private fun workingNotification(): Notification =
         Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle(getString(R.string.pairing_working_title))
             .setContentText(getString(R.string.pairing_working_text))
             .setOngoing(true)
@@ -935,9 +938,20 @@ class AdbPairingService : Service() {
             .setContentIntent(openAppPendingIntent())
             .build()
 
+    /** Shown after the pairing code was accepted: no more pairing, only Shell grant. */
+    private fun postPairingNotification(): Notification =
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
+            .setContentTitle(getString(R.string.pairing_post_pair_title))
+            .setContentText(getString(R.string.pairing_post_pair_text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppPendingIntent())
+            .build()
+
     private fun waitingWirelessNotification(): Notification =
         Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle("需要打开无线调试")
             .setContentText("打开系统“无线调试”后会自动继续连接，无需重新配对。")
             .setOngoing(true)
@@ -947,7 +961,7 @@ class AdbPairingService : Service() {
 
     private fun connectedNotification(message: String): Notification =
         Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_saltfish)
             .setContentTitle(getString(R.string.activation_connected))
             .setContentText(message)
             .setOngoing(true)
@@ -974,7 +988,7 @@ class AdbPairingService : Service() {
             getSystemService(NotificationManager::class.java).notify(
                 NOTIFICATION_ID,
                 Notification.Builder(this, CHANNEL)
-                    .setSmallIcon(android.R.drawable.stat_sys_warning)
+                    .setSmallIcon(R.drawable.ic_stat_saltfish)
                     .setContentTitle(getString(R.string.pairing_result_title))
                     .setContentText(message)
                     .setAutoCancel(true)
