@@ -2185,4 +2185,8 @@
     <string name="pairing_connecting">Paired. Granting ADB Shell permission…</string>
     <string name="terminal_backend_local">Local terminal · App UID</string>
     <string name="terminal_local_ready">Local script terminal ready (app UID %1$s). No Shell activation needed; system-level commands still need ADB activation.</string>
+    <string name="pairing_waiting_title">Granting Shell permission</string>
+    <string name="pairing_waiting_connect">Paired. Finding the connect port and verifying permission in the background…</string>
+    <string name="pairing_waiting_hint">Keep Wireless debugging on; no need to pair again. The page switches to Working as soon as verification succeeds.</string>
+    <string name="pairing_waiting_cancel">Cancel waiting</string>
 </resources>

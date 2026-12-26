@@ -90,8 +90,8 @@ class AdbClient(
         // the daemon's reply instead of rejecting old systems before talking.
         val raw = Socket()
         raw.tcpNoDelay = true
-        raw.connect(InetSocketAddress(host, port), 8_000)
-        raw.soTimeout = 12_000
+        raw.connect(InetSocketAddress(host, port), HANDSHAKE_CONNECT_TIMEOUT_MS)
+        raw.soTimeout = HANDSHAKE_READ_TIMEOUT_MS
         socket = raw
         plainInput = DataInputStream(raw.getInputStream())
         plainOutput = DataOutputStream(raw.getOutputStream())
@@ -101,7 +101,7 @@ class AdbClient(
         if (message.command == A_STLS) {
             write(A_STLS, A_STLS_VERSION, 0)
             val tls = key.sslContext.socketFactory.createSocket(raw, host, port, true) as SSLSocket
-            tls.soTimeout = 12_000
+            tls.soTimeout = HANDSHAKE_READ_TIMEOUT_MS
             tls.startHandshake()
             tlsSocket = tls
             tlsInput = DataInputStream(tls.inputStream)
@@ -123,12 +123,12 @@ class AdbClient(
             }
         }
         if (message.command != A_CNXN) {
-            runCatching { socket?.soTimeout = 12_000 }
-            runCatching { tlsSocket?.soTimeout = 12_000 }
+            runCatching { socket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
+            runCatching { tlsSocket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
             error("ADB connection handshake was rejected (command=0x${message.command.toString(16)})")
         }
-        runCatching { socket?.soTimeout = 12_000 }
-        runCatching { tlsSocket?.soTimeout = 12_000 }
+        runCatching { socket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
+        runCatching { tlsSocket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
         Log.i(TAG, "ADB connection established to $host:$port (tls=$useTls)")
     }
 
@@ -312,6 +312,8 @@ class AdbClient(
     }
 
     companion object {
+        private const val HANDSHAKE_CONNECT_TIMEOUT_MS = 3_500
+        private const val HANDSHAKE_READ_TIMEOUT_MS = 5_000
         private const val TAG = "SaltfishAdbClient"
 
         // Local ids start at 1 (0 is reserved) and stay inside the positive

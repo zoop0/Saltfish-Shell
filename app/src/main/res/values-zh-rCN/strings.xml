@@ -2179,4 +2179,8 @@
     <string name="pairing_connecting">配对成功，正在自动获取 Shell 权限…</string>
     <string name="terminal_backend_local">本地脚本终端 · 应用 UID</string>
     <string name="terminal_local_ready">本地脚本终端已就绪（应用 UID %1$s），无需 Shell 激活；系统级指令请先完成 ADB 激活。</string>
+    <string name="pairing_waiting_title">正在获取 Shell 权限</string>
+    <string name="pairing_waiting_connect">配对已完成，正在后台自动查找连接端口并验证权限…</string>
+    <string name="pairing_waiting_hint">请保持无线调试开启，无需重复配对。验证通过后会自动进入「已激活 · 工作中」。</string>
+    <string name="pairing_waiting_cancel">取消等待</string>
 </resources>

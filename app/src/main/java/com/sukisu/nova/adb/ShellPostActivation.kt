@@ -11,10 +11,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Runs the two post-activation commands for every activation method:
- * 1. upgrade any installed Shizuku service with its official ADB start script (silently skipped if absent);
- * 2. enable the OEM "Disable permission monitoring" global switch.
- * A bottom toast confirms the Shell permission is ready.
+ * Runs the single fast post-activation command:
+ * enable the OEM "Disable permission monitoring" global switch so ADB Shell
+ * operations are not blocked on ColorOS / Realme UI.
+ *
+ * The old Shizuku `start.sh` step was removed: that script keeps the Shizuku
+ * server process alive, so executing it through our ADB shell held the shared
+ * command lock (and tied Shizuku's lifetime to our session). Saltfish Shell
+ * has its own Shell backend and must never block activation on Shizuku.
  */
 object ShellPostActivation {
     private const val TAG = "ShellPostActivation"
@@ -25,23 +29,10 @@ object ShellPostActivation {
         val appContext = context.applicationContext
         scope.launch {
             val started = runCatching {
-                // 1) Shizuku official ADB start command (v11.2+). Only run when the app is installed.
-                val shizukuInstalled = runCatching {
-                    AdbSessionManager.execute("pm path moe.shizuku.privileged.api")
-                }.getOrDefault("").isNotBlank()
-                if (shizukuInstalled) {
-                    runCatching {
-                        AdbSessionManager.execute(
-                            "sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh",
-                        )
-                    }.onFailure { Log.w(TAG, "Shizuku start command failed", it) }
-                }
-                // 2) ColorOS / Realme UI: disable permission monitoring for ADB operations.
-                runCatching {
-                    AdbSessionManager.execute("settings put global ${PermissionMonitor.GLOBAL_KEY} 1")
-                }.onFailure { Log.w(TAG, "Unable to enable disable_permission_monitor", it) }
+                // ColorOS / Realme UI: disable permission monitoring for ADB operations.
+                AdbSessionManager.execute("settings put global ${PermissionMonitor.GLOBAL_KEY} 1")
                 true
-            }.getOrDefault(false)
+            }.onFailure { Log.w(TAG, "Unable to enable disable_permission_monitor", it) }.getOrDefault(false)
             if (!started) return@launch
             appContext.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
                 .edit()

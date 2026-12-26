@@ -5,14 +5,14 @@
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
   "versionName": "1.0",
-  "versionCode": 42652,
-  "title": "Saltfish Shell 1.0 (42652)",
-  "changelog": "修复与更新：\n1. 无线调试配对成功后不再重复配对，自动获取 Shell 权限并进入「已激活 · 工作中」。\n2. 激活页重排为「无线调试 · 手机端 / 电脑激活」分组，底部改为紧凑的「连接信息」小板块，长按可忘记记录。\n3. 终端调试改为本地脚本终端，只需「允许修改系统设置」即可在应用内执行脚本，无需额外 Shell 权限。\n4. 更新弹窗改为板块式弹窗：正式版支持「跳过 / 下载」，强制更新仅显示下载，测试版显示「测试版更新」且永不强制。\n5. 通知栏小图标改为 Saltfish Shell 应用图标剪影。\n6. 底部导航升级为液态玻璃融合动效，透明玻璃质感、拉伸液桥与弹簧回弹。\n7. 后台发布页改版为透明玻璃风格，只需选 APK、确认更新版本并填写更新公告，其余版本信息自动生成。",
-  "publishedAt": "2026-12-26T06:10:00.000Z",
+  "versionCode": 42654,
+  "title": "Saltfish Shell 1.0 (42654)",
+  "changelog": "无线调试激活重做：\n1. 按 Shizuku 思路直接复用配对密钥，配对成功后不再重新生成密钥、不再要求重复配对。\n2. 配对完成后后台自动运行连接代码，页面只显示等待动画；验证到真实 UID 2000 权限后自动关闭等待并进入「已激活 · 工作中」。\n3. 连接不再 45 秒超时放弃：mDNS 被系统或 VPN 拦截时，自动读取系统端口、/proc/net/tcp 监听端口并兜底扫描本机 30000-50000 端口，持续自动重试直到连上。\n4. 修复激活页切回前台把等待状态覆盖成「未激活」的问题。\n5. 移除会占用 ADB 命令锁的 Shizuku 启动脚本，激活后不再卡住其他 Shell 操作。",
+  "publishedAt": "2026-12-26T06:38:37.000Z",
   "apk": {
-    "fileName": "Saltfish_Shell_1.0_42652.apk",
-    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42652/Saltfish_Shell_1.0_42652.apk",
-    "sha256": "d2990d834dcacd86fbdd381df987c90ad1c8d4845213cf89dfab4b086692ead8",
-    "sizeBytes": 37837897
+    "fileName": "Saltfish_Shell_1.0_42654.apk",
+    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42654/Saltfish_Shell_1.0_42654.apk",
+    "sha256": "41a8b86926c238ccd26f5e13eda0c73a29f56e1a206c39ceee4076780aadbaea",
+    "sizeBytes": 37853017
   }
 }

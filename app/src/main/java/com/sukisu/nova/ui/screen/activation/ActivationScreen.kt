@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -175,6 +176,16 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    fun waitingStatusFor(currentState: String): String = when (currentState) {
+        "working" -> context.getString(R.string.pairing_working_text)
+        "connecting" -> context.getString(R.string.pairing_connecting)
+        "searching", "found" -> context.getString(R.string.activation_wait_pairing)
+        else -> context.getString(R.string.activation_not_activated)
+    }
+
+    fun isWaitingForShellState(currentState: String): Boolean =
+        currentState in setOf("working", "connecting")
+
     LaunchedEffect(shellActive) {
         if (shellActive) {
             isConnecting = false
@@ -212,6 +223,17 @@ fun ActivationScreen(onBack: () -> Unit) {
                             context.getString(R.string.activation_wait_auth)
                         } else {
                             context.getString(R.string.activation_not_activated)
+                        }
+                    } else if (selected == ActivationMethod.WIRELESS &&
+                        currentState in setOf("searching", "found", "working", "connecting")
+                    ) {
+                        // Keep the waiting status while pairing / automatic port
+                        // discovery runs in the background instead of flashing
+                        // "not activated" on every preferences update.
+                        status = waitingStatusFor(currentState)
+                        if (currentState in setOf("working", "connecting")) {
+                            wirelessReminder = false
+                            pairingError = null
                         }
                     } else if ((currentState == "failed" || currentState == "waiting_wireless") && needsWireless) {
                         pairingError = null
@@ -257,6 +279,20 @@ fun ActivationScreen(onBack: () -> Unit) {
             if (selected == ActivationMethod.TCP_DIRECT) {
                 pairingError = null
                 wirelessReminder = false
+                if (pairingState in setOf("connecting", "working")) {
+                    status = context.getString(R.string.activation_wait_auth)
+                }
+            } else if (selected == ActivationMethod.WIRELESS &&
+                pairingState in setOf("searching", "found", "working", "connecting")
+            ) {
+                // Returning from system settings / notification shade must not
+                // reset the page to "not activated" while the background
+                // connection loop is still working.
+                status = waitingStatusFor(pairingState)
+                if (pairingState in setOf("working", "connecting")) {
+                    pairingError = null
+                    wirelessReminder = false
+                }
             } else if (pairingState == "failed" || pairingState == "waiting_wireless") {
                 if (pairingPrefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)) {
                     pairingError = null
@@ -391,6 +427,55 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
+    // Dedicated waiting state after the pairing code is accepted: the page
+    // locks onto a spinner while the foreground service discovers the connect
+    // port and verifies UID 2000. It disappears by itself the moment the Shell
+    // session becomes active, revealing "已激活 · 工作中".
+    val waitingForShell = !legacyTcpOnly && selected == ActivationMethod.WIRELESS &&
+        !shellActive && isWaitingForShellState(pairingState) &&
+        !showPairingDialog && !wirelessReminder && pairingError == null
+    if (waitingForShell) {
+        AlertDialog(
+            onDismissRequest = { },
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
+            title = { Text(stringResource(R.string.pairing_waiting_title)) },
+            text = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            stringResource(
+                                if (pairingState == "working") R.string.pairing_working_text
+                                else R.string.pairing_waiting_connect
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            stringResource(R.string.pairing_waiting_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            confirmButton = { },
+            dismissButton = {
+                TextButton(onClick = {
+                    runCatching { context.startService(AdbPairingService.disconnectIntent(context)) }
+                    isConnecting = false
+                    pairingState = "idle"
+                    status = context.getString(R.string.activation_not_activated)
+                }) { Text(stringResource(R.string.pairing_waiting_cancel)) }
+            },
+        )
+    }
+
     if (showPairingDialog && !legacyTcpOnly && selected == ActivationMethod.WIRELESS) {
         val manualHost = pairingHostInput.trim().ifBlank { "127.0.0.1" }
         val parsedPort = pairingPortInput.toIntOrNull()
@@ -468,6 +553,7 @@ fun ActivationScreen(onBack: () -> Unit) {
                             runCatching { ContextCompat.startForegroundService(context, intent) }
                                 .onSuccess {
                                     showPairingDialog = false
+                                    pairingState = "working"
                                     isConnecting = true
                                     status = context.getString(R.string.pairing_working_text)
                                 }
@@ -594,6 +680,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 if (ShellActivation.isActive(context)) {
                                     isConnecting = false
                                     status = context.getString(R.string.activation_connected)
+                                    return@Button
+                                }
+                                if (selected == ActivationMethod.WIRELESS &&
+                                    isWaitingForShellState(pairingState)
+                                ) {
+                                    // Already pairing / waiting in the background;
+                                    // never force the user through a second pairing.
                                     return@Button
                                 }
                                 prefs.edit().putString("last_method", selected.name).apply()

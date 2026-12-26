@@ -70,6 +70,7 @@ class AdbPairingService : Service() {
         const val KEY_NEEDS_WIRELESS = "needs_wireless"
         const val KEY_PENDING_CODE = "pending_pair_code"
         const val KEY_CODE_CAPTURED_AT = "code_captured_at"
+        private const val KEY_LAST_PAIR_PORT = "last_pair_port"
         private const val EXTRA_PORT = "pairing_port"
         private const val EXTRA_CODE = "pairing_code_extra"
         private const val EXTRA_HOST = "pairing_host_extra"
@@ -101,6 +102,8 @@ class AdbPairingService : Service() {
         fun isPairingServiceRunning(): Boolean = activeInstance != null
 
         private val COMMON_LOCAL_ADB_PORTS = intArrayOf(5555, 37373, 42069, 5037)
+        private const val MAX_ENDPOINT_TRIES_PER_ROUND = 8
+        private const val ENDPOINT_RETRY_COOLDOWN_MS = 20_000L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -113,6 +116,13 @@ class AdbPairingService : Service() {
     private var pairingInFlight = false
     @Volatile
     private var discoveredConnect: Pair<String, Int>? = null
+    @Volatile
+    private var scannedPorts: Set<Int> = emptySet()
+    private var portScanJob: Job? = null
+    private var lastEphemeralScanAt = 0L
+    private val failedEndpoints = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    @Volatile
+    private var lastConnectError: String? = null
     private var connectMdnsLastStart = 0L
     private var wirelessObserver: ContentObserver? = null
     private var autoReconnectReceiver: BroadcastReceiver? = null
@@ -161,15 +171,13 @@ class AdbPairingService : Service() {
         val port = endpoint.port
         if (port > 0) {
             discoveredConnect = endpoint.host to port
-            val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-            if (state == "connecting" && !verifyingConnection) {
-                verifyingConnection = true
-                serviceScope.launch { verifyAdbShellConnection(endpoint) }
-            }
+            failedEndpoints.remove("${endpoint.host}:$port")
+            Log.i("SaltfishAdbPairing", "mDNS connect endpoint: ${endpoint.host}:$port")
         }
-        // -1/-2 during connect discovery are handled by the reconnect loop's
-        // watchdog/retry cadence; never fail a paired device just because a
-        // single resolve attempt timed out.
+        // The connection loop picks up discoveredConnect immediately. Never fail
+        // a paired device just because a single mDNS resolve attempt timed out:
+        // system-reported ports, procfs and the local port scan cover ROMs (and
+        // active VPNs) where multicast discovery is blocked.
     }
 
     override fun onCreate() {
@@ -439,6 +447,8 @@ class AdbPairingService : Service() {
         connectLoopJob = null
         watchdogJob?.cancel()
         watchdogJob = null
+        portScanJob?.cancel()
+        portScanJob = null
     }
 
     /** Reuses the stored key and reconnects; never starts a new system pairing. */
@@ -446,11 +456,17 @@ class AdbPairingService : Service() {
         verifyingConnection = false
         pairingInFlight = false
         cancelConnectionJobs()
+        portScanJob?.cancel()
+        portScanJob = null
+        scannedPorts = emptySet()
+        lastEphemeralScanAt = 0L
+        failedEndpoints.clear()
+        lastConnectError = null
         stopMdns()
         AdbSessionManager.close()
         deactivateShellSession()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString("state", "connecting").putString("result", "")
+            .putString("state", "connecting").putString("result", getString(R.string.pairing_connecting))
             .putBoolean("auto_capture_active", false)
             .putBoolean("auto_capture_submitted", false)
             .putBoolean(KEY_NEEDS_WIRELESS, false)
@@ -478,15 +494,14 @@ class AdbPairingService : Service() {
     private fun startConnectLoop() {
         connectLoopJob?.cancel()
         connectLoopJob = serviceScope.launch {
-            var attempt = 0
-            var connectingSince = 0L
             val tcpMode = isTcpMode()
+            var round = 0
+            val startedAt = System.currentTimeMillis()
             while (isActive) {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 val state = prefs.getString("state", "idle")
                 if (state == "connected") return@launch
                 if (!tcpMode && !isWirelessDebuggingEnabled()) {
-                    connectingSince = 0L
                     if (state != "waiting_wireless") setWaitingWireless()
                     delay(1_500L)
                     continue
@@ -494,7 +509,7 @@ class AdbPairingService : Service() {
                 if (state == "waiting_wireless" || state == "failed" || state == "idle") {
                     prefs.edit()
                         .putString("state", "connecting")
-                        .putString("result", "")
+                        .putString("result", getString(R.string.pairing_connecting))
                         .putBoolean(KEY_NEEDS_WIRELESS, false)
                         .apply()
                     startAsForeground(
@@ -503,41 +518,48 @@ class AdbPairingService : Service() {
                     )
                 }
                 if (prefs.getString("state", "idle") != "connecting") {
-                    connectingSince = 0L
                     delay(500L)
                     continue
                 }
+
                 val now = System.currentTimeMillis()
-                if (connectingSince == 0L) connectingSince = now
-                // Keep mDNS discovery alive and refresh it periodically: some OEM
-                // stacks (including HarmonyOS / ColorOS) stop emitting events after a while.
-                if (!tcpMode && (connectMdns == null || now - connectMdnsLastStart > 15_000L)) {
+                // Keep mDNS discovery alive and refresh it periodically. The
+                // candidate list below still works if multicast is blocked.
+                if (!tcpMode && (connectMdns == null || now - connectMdnsLastStart > 12_000L)) {
                     startConnectMdns()
                 }
-                if (!verifyingConnection) {
-                    val candidates = buildList {
-                        if (tcpMode) {
-                            // Classic ADB TCP: saved host:port first, then the
-                            // requested/default localhost:5555. Never reuse a
-                            // wireless pairing port as a connect endpoint.
-                            discoveredConnect?.let(::add)
-                            savedTcpEndpoint().let(::add)
-                            AdbSavedConnections.savedEndpoints(this@AdbPairingService).forEach(::add)
-                        } else {
-                            discoveredConnect?.let(::add)
-                            AdbSavedConnections.savedEndpoints(this@AdbPairingService).forEach(::add)
-                            probeSystemAdbPort()?.let { add("127.0.0.1" to it) }
-                            // aShell You falls back to well-known adb tcp ports when
-                            // mDNS is blocked; the UID 2000 check keeps this safe.
-                            COMMON_LOCAL_ADB_PORTS.forEach { add("127.0.0.1" to it) }
+                // Last-resort localhost scan, run at most once every 6 seconds
+                // while waiting. procfs / system properties are usually enough.
+                if (!tcpMode && portScanJob?.isActive != true &&
+                    now - lastEphemeralScanAt > 6_000L && now - startedAt > 1_200L
+                ) {
+                    lastEphemeralScanAt = now
+                    val excludedPort = pairingPortToExclude()
+                    portScanJob = serviceScope.launch {
+                        val found = AdbLocalEndpointFinder.scanEphemeralPorts(
+                            excludePort = excludedPort,
+                        )
+                        scannedPorts = found.toSet()
+                        if (found.isNotEmpty()) {
+                            Log.i("SaltfishAdbPairing", "Local port scan found ${found.size} open port(s)")
                         }
-                    }.distinct()
+                    }
+                }
+
+                if (!verifyingConnection) {
+                    val candidates = buildConnectCandidates(tcpMode)
+                    var openTried = 0
                     for ((host, port) in candidates) {
                         if (!isActive) return@launch
                         if (getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle") == "connected") {
                             return@launch
                         }
-                        if (verifyingConnection) break
+                        // A pairing listener is never a Shell connect endpoint.
+                        if (!tcpMode && port == pairingPortToExclude()) continue
+                        if (!AdbLocalEndpointFinder.isPortOpen(host, port, 180)) continue
+                        if (!tcpMode && isEndpointCoolingDown(host, port)) continue
+                        if (openTried >= MAX_ENDPOINT_TRIES_PER_ROUND) break
+                        openTried++
                         verifyingConnection = true
                         val result = runCatching { connectAndVerify(host, port) }
                         verifyingConnection = false
@@ -549,56 +571,70 @@ class AdbPairingService : Service() {
                             onVerified(uid, host, port)
                             return@launch
                         }
+                        val error = result.exceptionOrNull()
+                        lastConnectError = error?.message?.take(160)
+                        Log.w("SaltfishAdbPairing", "ADB endpoint $host:$port rejected", error)
+                        markEndpointFailed(host, port)
                     }
-                } else {
-                    // Wait for the in-flight verification to finish instead of
-                    // piling up parallel ADB TLS handshakes on adbd.
-                    attempt++
-                    delay(1_200L)
-                    continue
+                    round++
+                    if (round % 8 == 0) {
+                        Log.i(
+                            "SaltfishAdbPairing",
+                            "Still waiting for ADB connect endpoint (${System.currentTimeMillis() - startedAt}ms, " +
+                                "candidates=${candidates.size}, lastError=$lastConnectError)",
+                        )
+                    }
                 }
-                attempt++
-                // aShell You style bounded reconnect: try direct + mDNS for a
-                // bounded window, then surface a clear retry/repair message
-                // instead of spinning forever with no feedback.
-                val elapsed = System.currentTimeMillis() - connectingSince
-                if (attempt >= 5 && elapsed > 45_000L && !verifyingConnection) {
-                    finishWithMessage(
-                        getString(
-                            if (tcpMode) R.string.adb_tcp_connect_timeout
-                            else R.string.pairing_connect_timeout,
-                        ),
-                    )
-                    return@launch
-                }
-                delay(if (attempt <= 3) 1_200L else 3_000L)
+                delay(if (round <= 2) 700L else 1_200L)
             }
         }
     }
 
-    /**
-     * Some Android builds expose the adbd TLS server port through global settings
-     * or the legacy system property. It is only a hint: connectAndVerify still
-     * requires a real UID 2000 shell before accepting it.
-     */
-    private fun probeSystemAdbPort(): Int? {
-        val ports = mutableListOf<Int>()
-        runCatching {
-            Settings.Global.getInt(contentResolver, "adb_wifi_port", 0)
-        }.getOrNull()?.takeIf { it in 1..65535 }?.let(ports::add)
-        runCatching {
-            val clazz = Class.forName("android.os.SystemProperties")
-            val get = clazz.getMethod("get", String::class.java)
-            (get.invoke(null, "service.adb.tls_server.port") as? String)?.trim()?.toIntOrNull()
-        }.getOrNull()?.takeIf { it in 1..65535 }?.let(ports::add)
-        return ports.firstOrNull { port ->
-            runCatching {
-                Socket().use { socket ->
-                    socket.connect(InetSocketAddress("127.0.0.1", port), 180)
-                    true
-                }
-            }.getOrDefault(false)
+    private fun buildConnectCandidates(tcpMode: Boolean): List<Pair<String, Int>> {
+        val list = LinkedHashSet<Pair<String, Int>>()
+        if (tcpMode) {
+            // Classic ADB TCP: saved host:port first, then the requested/default
+            // localhost:5555. Never reuse a wireless pairing port as a connect endpoint.
+            discoveredConnect?.let { list.add(it) }
+            list.add(savedTcpEndpoint())
+            AdbSavedConnections.savedEndpoints(this).forEach { list.add(it) }
+            return list.toList()
         }
+        val excluded = pairingPortToExclude()
+        fun addPort(port: Int) {
+            if (port in 1..65535 && port != excluded) list.add("127.0.0.1" to port)
+        }
+        discoveredConnect?.takeIf { it.second > 0 }?.let { list.add(it) }
+        AdbSavedConnections.savedEndpoints(this).forEach {
+            if (it.second != excluded) list.add(it)
+        }
+        // 1) system-reported connect port (Settings.Global / SystemProperties / getprop)
+        AdbLocalEndpointFinder.systemReportedPorts(this).forEach(::addPort)
+        // 2) exact listening ports from procfs (works when mDNS and settings are blocked)
+        AdbLocalEndpointFinder.procfsListeningPorts().forEach(::addPort)
+        // 3) open ports found by the non-blocking localhost scan
+        scannedPorts.forEach(::addPort)
+        // 4) well-known adb ports, still gated by a real TLS + UID 2000 check
+        COMMON_LOCAL_ADB_PORTS.forEach(::addPort)
+        return list.toList()
+    }
+
+    private fun pairingPortToExclude(): Int =
+        getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_LAST_PAIR_PORT, -1)
+
+    private fun endpointKey(host: String, port: Int): String = "$host:$port"
+
+    private fun isEndpointCoolingDown(host: String, port: Int): Boolean {
+        val at = failedEndpoints[endpointKey(host, port)] ?: return false
+        if (System.currentTimeMillis() - at > ENDPOINT_RETRY_COOLDOWN_MS) {
+            failedEndpoints.remove(endpointKey(host, port))
+            return false
+        }
+        return true
+    }
+
+    private fun markEndpointFailed(host: String, port: Int) {
+        failedEndpoints[endpointKey(host, port)] = System.currentTimeMillis()
     }
 
     private fun maybeSubmitPendingCode() {
@@ -628,12 +664,13 @@ class AdbPairingService : Service() {
             .putString("result", "")
             .putString("found_host", host)
             .putInt("found_port", port)
+            .putInt(KEY_LAST_PAIR_PORT, port)
             .putBoolean("auto_capture_submitted", true)
             .apply()
         startAsForeground(workingNotification())
         serviceScope.launch {
             val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
-            val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
+            val key = AdbKeyHolder.get(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
             val result = runCatching {
                 pairAtEndpoint(host, port, code, key)
             }
@@ -655,9 +692,17 @@ class AdbPairingService : Service() {
                     .putBoolean("auto_capture_submitted", false)
                     .apply()
                 startAsForeground(postPairingNotification())
-                // Reuse the connect endpoint found in parallel; otherwise keep the
-                // existing connect mDNS alive / restart it and enter the retry loop.
-                if (connectMdns == null) startConnectMdns()
+                // System adbd may re-advertise its connect service after accepting
+                // the pairing key. Restart connect discovery fresh and clear any
+                // cached/cooldown endpoints so the first attempt is immediate.
+                discoveredConnect = null
+                scannedPorts = emptySet()
+                failedEndpoints.clear()
+                lastEphemeralScanAt = 0L
+                lastConnectError = null
+                connectMdns?.stop()
+                connectMdns = null
+                startConnectMdns()
                 startConnectLoop()
             } else {
                 val reason = result.exceptionOrNull()?.let { error ->
@@ -708,7 +753,7 @@ class AdbPairingService : Service() {
 
     private suspend fun connectAndVerify(host: String, port: Int): Int {
         val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
-        val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
+        val key = AdbKeyHolder.get(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
         val client = AdbClient(host, port, key)
         try {
             client.connect()
@@ -725,31 +770,12 @@ class AdbPairingService : Service() {
         }
     }
 
-    private suspend fun verifyAdbShellConnection(endpoint: AdbMdns.ServiceEndpoint) {
-        val result = runCatching { connectAndVerify(endpoint.host, endpoint.port) }
-        result.exceptionOrNull()?.let {
-            if (it is kotlinx.coroutines.CancellationException) throw it
-        }
-        val uid = result.getOrNull()
-        verifyingConnection = false
-        if (result.isSuccess && uid == 2000) {
-            onVerified(uid, endpoint.host, endpoint.port)
-        } else {
-            result.exceptionOrNull()?.let { Log.w("SaltfishAdbPairing", "ADB Shell verification failed", it) }
-            // A single connect endpoint can be stale (old port, stale key state):
-            // keep the retry loop running instead of forcing the user to re-pair.
-            val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
-            if (state == "connecting") {
-                Log.i("SaltfishAdbPairing", "Connect endpoint rejected; retrying automatically")
-            }
-        }
-    }
-
     private fun onVerified(uid: Int, host: String, port: Int) {
         val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
         val wasActive = activationPrefs.getBoolean("activated", false) && AdbSessionManager.isConnected()
         saveEndpoint(host, port)
         discoveredConnect = host to port
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY_LAST_PAIR_PORT).apply()
         val bootCount = currentBootCount()
         activationPrefs.edit()
             .putBoolean("activated", true)

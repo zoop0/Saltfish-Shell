@@ -2180,4 +2180,8 @@
     <string name="pairing_connecting">配對成功，正在自動取得 Shell 權限…</string>
     <string name="terminal_backend_local">本機腳本終端 · 應用程式 UID</string>
     <string name="terminal_local_ready">本機腳本終端已就緒（應用程式 UID %1$s），無需 Shell 啟用；系統級指令請先完成 ADB 啟用。</string>
+    <string name="pairing_waiting_title">正在取得 Shell 權限</string>
+    <string name="pairing_waiting_connect">配對已完成，正在背景自動尋找連線連接埠並驗證權限…</string>
+    <string name="pairing_waiting_hint">請保持無線偵錯開啟，無需重複配對。驗證通過後會自動進入「已啟動 · 工作中」。</string>
+    <string name="pairing_waiting_cancel">取消等待</string>
 </resources>

@@ -157,6 +157,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
                 val keyFactory = KeyFactory.getInstance("RSA")
                 privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(plaintext)) as RSAPrivateKey
             } catch (e: Exception) {
+                Log.w(TAG, "Failed to decrypt stored ADB key; generating a new key", e)
             }
         }
         if (privateKey == null) {
@@ -260,6 +261,29 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
         }
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
+    }
+}
+
+/**
+ * Keeps the same in-memory AdbKey instance between pairing and connect.
+ * Shizuku recreates AdbKey freely because its AndroidKeyStore decrypt path
+ * always succeeds; caching here additionally guarantees that the RSA key that
+ * was just registered with adbd during pairing is the exact key used for the
+ * immediate TLS connect, even if keystore decryption were to fail.
+ */
+object AdbKeyHolder {
+    @Volatile
+    private var cached: AdbKey? = null
+
+    fun get(store: AdbKeyStore, name: String): AdbKey {
+        cached?.let { return it }
+        return synchronized(this) {
+            cached ?: AdbKey(store, name).also { cached = it }
+        }
+    }
+
+    fun clear() {
+        synchronized(this) { cached = null }
     }
 }
 
