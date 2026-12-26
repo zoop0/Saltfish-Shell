@@ -2168,6 +2168,8 @@
     <string name="adb_tcp_waiting_auth">正在連線……如手機跳出「允許 USB 偵錯嗎？」，請點「允許」。</string>
     <string name="adb_tcp_failed_hint">連接埠失效？請重新用電腦執行 adb tcpip 5555 後再點重試。</string>
     <string name="pairing_connect_timeout">未能連線到無線偵錯：請確認已開啟系統「無線偵錯」，然後點擊「重試連線」或「重新配對」。</string>
+    <string name="app_update_pull_to_pin">上拉兩次置頂</string>
+    <string name="app_update_pinned">已置頂</string>
     <string name="app_update_sheet_title">更新</string>
     <string name="app_update_sheet_beta_title">測試版更新</string>
     <string name="app_update_current_label">目前版本</string>

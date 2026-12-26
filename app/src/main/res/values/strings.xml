@@ -2173,6 +2173,8 @@
     <string name="adb_tcp_waiting_auth">Connecting… If the phone shows “Allow USB debugging?”, tap Allow.</string>
     <string name="adb_tcp_failed_hint">Port unavailable? Connect the phone to a computer and run “adb tcpip 5555” again, then retry.</string>
     <string name="pairing_connect_timeout">Could not connect to Wireless debugging. Make sure Wireless debugging is on, then retry or pair again.</string>
+    <string name="app_update_pull_to_pin">Swipe up twice to pin</string>
+    <string name="app_update_pinned">Pinned</string>
     <string name="app_update_sheet_title">Update</string>
     <string name="app_update_sheet_beta_title">Beta update</string>
     <string name="app_update_current_label">Current version</string>

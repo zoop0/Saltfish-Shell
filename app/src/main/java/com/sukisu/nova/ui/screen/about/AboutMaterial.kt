@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.AppUpdateRequest
+import com.sukisu.nova.ui.component.UpdateSweepBar
 import com.sukisu.nova.ui.component.material.ExpressiveScaffold
 import com.sukisu.nova.ui.component.material.SegmentedColumn
 import com.sukisu.nova.ui.component.material.SegmentedListItem
@@ -140,6 +141,12 @@ fun AboutScreenMaterial(
                                     text = message,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (state.updateCheckStatus == AppUpdateRequest.Status.Checking) {
+                                UpdateSweepBar(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    indeterminate = true,
                                 )
                             }
                         }
