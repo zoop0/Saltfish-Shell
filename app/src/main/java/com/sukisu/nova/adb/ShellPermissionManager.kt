@@ -88,7 +88,24 @@ object ShellPermissionManager {
      * six-layer [ShellTargetScanner] filters out games, ordinary tools and
      * unrelated preinstalled system apps; results are cached by versionCode.
      */
+    /** True while the permission list is being enumerated/scanned; keepalive probes pause. */
+    @Volatile
+    var isListing: Boolean = false
+        private set
+
     suspend fun listApps(
+        context: Context,
+        includeSystem: Boolean = false,
+    ): List<AppItem> {
+        isListing = true
+        return try {
+            listAppsInternal(context, includeSystem)
+        } finally {
+            isListing = false
+        }
+    }
+
+    private suspend fun listAppsInternal(
         context: Context,
         includeSystem: Boolean = false,
     ): List<AppItem> = withContext(Dispatchers.IO) {

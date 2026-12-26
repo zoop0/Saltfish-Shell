@@ -12,6 +12,7 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -85,10 +86,33 @@ object ShellTargetScanner {
     ).map { it.toByteArray(Charsets.UTF_8) }
     private val MAX_MARKER_SIZE = (SHIZUKU_DEX_MARKERS + THIRD_PARTY_MARKERS).maxOf { it.size }
     private val GAME_PACKAGE = Regex("(^|[._-])(game|games|youxi|yx)($|[._-])")
+    // Optional system-app scans only need a bounded dex sample: pure system preloads are
+    // ignored unless they also ship a third-party SDK, and capping keeps the first scan
+    // from pinning every core on the phone for minutes.
+    private const val SYSTEM_DEX_BUDGET_BYTES = 24L * 1024 * 1024
+    private const val USER_DEX_BUDGET_BYTES = 0L
 
     private val lock = Any()
 
+    /** True while a scan is running; the ADB keepalive skips its echo probe in that window. */
+    @Volatile
+    var isScanning: Boolean = false
+        private set
+
     suspend fun scan(
+        context: Context,
+        installed: List<PackageInfo>,
+        includeSystem: Boolean,
+    ): Map<String, ScanResult> {
+        isScanning = true
+        return try {
+            scanInternal(context, installed, includeSystem)
+        } finally {
+            isScanning = false
+        }
+    }
+
+    private suspend fun scanInternal(
         context: Context,
         installed: List<PackageInfo>,
         includeSystem: Boolean,
@@ -100,7 +124,7 @@ object ShellTargetScanner {
         val manual = prefs.getStringSet(KEY_MANUAL, emptySet()).orEmpty()
         val ignored = prefs.getStringSet(KEY_IGNORED, emptySet()).orEmpty()
         val changed = ConcurrentHashMap<String, Cached>()
-        val semaphore = Semaphore(4)
+        val semaphore = Semaphore(2)
 
         val pairs = coroutineScope {
             installed.map { pkg ->
@@ -243,42 +267,98 @@ object ShellTargetScanner {
             }
         }
         val system = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        var budget = if (system) SYSTEM_DEX_BUDGET_BYTES else USER_DEX_BUDGET_BYTES
         for (path in paths) {
+            if (budget == 0L && system) break
             if (path.isBlank()) continue
             val file = File(path)
             if (!file.isFile || !file.canRead()) continue
             if (file.name.endsWith(".dex", ignoreCase = true)) {
                 runCatching {
-                    BufferedInputStream(FileInputStream(file)).use { scanStream(it, state, system) }
+                    BufferedInputStream(FileInputStream(file)).use { input ->
+                        val scanned = scanStream(input, state, system, budget)
+                        if (budget > 0L) budget = (budget - scanned).coerceAtLeast(0L)
+                    }
                 }
             } else {
-                scanZipDex(file, state, system)
+                val scanned = scanZipDex(file, state, system, budget)
+                if (budget > 0L) budget = (budget - scanned).coerceAtLeast(0L)
             }
             if (state.shizuku && (!system || state.thirdPartySdk)) break
         }
         return DexResult(state.shizuku, state.thirdPartySdk)
     }
 
-    private fun scanZipDex(file: File, state: DexState, needThirdParty: Boolean) {
+    /**
+     * Reads only `classes*.dex` entries straight from the APK central directory. The old
+     * ZipInputStream path walked every resource/asset entry of the archive, which made the
+     * first scan of a large app (and the optional system-app list) take many seconds per
+     * package and pegged the CPU long enough to starve the ADB health check.
+     *
+     * Returns the number of decompressed dex bytes scanned.
+     */
+    private fun scanZipDex(
+        file: File,
+        state: DexState,
+        needThirdParty: Boolean,
+        maxBytes: Long,
+    ): Long {
+        var scanned = 0L
+        val viaZipFile = runCatching {
+            ZipFile(file).use { zip ->
+                val entries = zip.entries().toList()
+                    .filter {
+                        val name = it.name.orEmpty()
+                        name.startsWith("classes") && name.endsWith(".dex", ignoreCase = true)
+                    }
+                    .sortedBy { it.name }
+                for (entry in entries) {
+                    if (state.shizuku && (!needThirdParty || state.thirdPartySdk)) break
+                    val remaining = if (maxBytes > 0L) maxBytes - scanned else Long.MAX_VALUE
+                    if (remaining <= 0L) break
+                    val read = runCatching {
+                        zip.getInputStream(entry).use { scanStream(it, state, needThirdParty, remaining) }
+                    }.getOrDefault(0L)
+                    scanned += read
+                }
+            }
+        }
+        if (viaZipFile.isSuccess) return scanned
+        Log.v(TAG, "ZipFile scan failed for ${file.name}, falling back: ${viaZipFile.exceptionOrNull()?.message}")
         runCatching {
             ZipInputStream(BufferedInputStream(FileInputStream(file))).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     val name = entry.name.orEmpty()
                     if (!name.startsWith("classes") || !name.endsWith(".dex", ignoreCase = true)) continue
-                    scanStream(zip, state, needThirdParty)
+                    val remaining = if (maxBytes > 0L) maxBytes - scanned else Long.MAX_VALUE
+                    if (remaining <= 0L) break
+                    scanned += scanStream(zip, state, needThirdParty, remaining)
                     if (state.shizuku && (!needThirdParty || state.thirdPartySdk)) break
                 }
             }
         }.onFailure { Log.v(TAG, "Unable to scan dex in ${file.name}: ${it.message}") }
+        return scanned
     }
 
-    private fun scanStream(input: InputStream, state: DexState, needThirdParty: Boolean) {
+    /**
+     * Scans a dex byte stream and returns the number of bytes read. A positive [maxBytes]
+     * bounds how much of one package is inspected during the optional system-app scan.
+     */
+    private fun scanStream(
+        input: InputStream,
+        state: DexState,
+        needThirdParty: Boolean,
+        maxBytes: Long = Long.MAX_VALUE,
+    ): Long {
         val buffer = ByteArray(64 * 1024)
         var tail = ByteArray(0)
-        while (true) {
-            val read = input.read(buffer)
+        var total = 0L
+        while (total < maxBytes) {
+            val want = minOf(buffer.size.toLong(), maxBytes - total).toInt()
+            val read = input.read(buffer, 0, want)
             if (read <= 0) break
+            total += read
             val window = if (tail.isEmpty()) buffer.copyOf(read) else ByteArray(tail.size + read).also {
                 tail.copyInto(it, 0)
                 buffer.copyInto(it, tail.size, 0, read)
@@ -287,10 +367,11 @@ object ShellTargetScanner {
             if (needThirdParty && !state.thirdPartySdk && containsAny(window, THIRD_PARTY_MARKERS)) {
                 state.thirdPartySdk = true
             }
-            if (state.shizuku && (!needThirdParty || state.thirdPartySdk)) return
+            if (state.shizuku && (!needThirdParty || state.thirdPartySdk)) return total
             val keep = minOf(window.size, MAX_MARKER_SIZE - 1)
             tail = window.copyOfRange(window.size - keep, window.size)
         }
+        return total
     }
 
     private fun containsAny(data: ByteArray, patterns: List<ByteArray>): Boolean {

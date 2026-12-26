@@ -131,13 +131,15 @@ fun MaterialKernelSUTheme(
     )
 }
 
-/** Applies the theme-store card opacity to every Material 3 surface role. */
+/**
+ * Applies the theme-store card opacity to card container roles only.
+ *
+ * `surface`, `surfaceVariant` and the background roles are also used by full-screen
+ * scaffolds/sheets; tinting them made the whole page translucent under the cards, which
+ * stacked a second white layer over the wallpaper and looked overexposed. Keeping those
+ * roles opaque and translucenting only the card containers matches the theme preview.
+ */
 private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme = copy(
-    surface = surface.copy(alpha = alpha),
-    surfaceDim = surfaceDim.copy(alpha = alpha),
-    surfaceBright = surfaceBright.copy(alpha = alpha),
-    surfaceVariant = surfaceVariant.copy(alpha = alpha),
-    surfaceContainerLowest = surfaceContainerLowest.copy(alpha = alpha),
     surfaceContainerLow = surfaceContainerLow.copy(alpha = alpha),
     surfaceContainer = surfaceContainer.copy(alpha = alpha),
     // Dialogs/popups use high-emphasis containers; keep them bright enough to read

@@ -640,9 +640,10 @@ class AdbPairingService : Service() {
 
     /**
      * Keeps the established ADB transport observable until the user explicitly
-     * disconnects. A single failed echo triggers one immediate retry; only two
-     * consecutive failures drop the socket (AdbSessionManager.ping itself drops
-     * only when the health echo really fails).
+     * disconnects. The echo probe is skipped while the CPU-heavy permission scan
+     * runs, so a busy scanner can no longer produce a false keepalive timeout and
+     * tear down a healthy session. A real timeout inside ping() still drops the
+     * (now desynchronised) socket so the UI never reports a dead transport as active.
      */
     private fun startKeepAlive() {
         if (keepAliveJob?.isActive == true) return
@@ -650,12 +651,8 @@ class AdbPairingService : Service() {
             while (isActive) {
                 delay(20_000L)
                 if (!AdbSessionManager.isConnected() || AdbSessionManager.isRootBackend()) break
-                var ok = AdbSessionManager.ping()
-                if (!ok) {
-                    delay(1_500L)
-                    ok = AdbSessionManager.isConnected() && AdbSessionManager.ping()
-                }
-                if (!ok) {
+                if (ShellTargetScanner.isScanning || ShellPermissionManager.isListing) continue
+                if (!AdbSessionManager.ping()) {
                     Log.w("SaltfishAdbPairing", "ADB keepalive stopped: transport is gone")
                     break
                 }

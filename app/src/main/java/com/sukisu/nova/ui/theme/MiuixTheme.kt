@@ -101,17 +101,21 @@ fun MiuixKernelSUTheme(
             // Overlay after the background-aware contrast tweak: an explicit theme/user colour
             // always wins. The tokens are resolved once per theme change, not per frame.
             val rawOverlaidColors = readableColors.withAppearance(appSettings.appearance?.colorsFor(darkTheme))
-            // Apply the theme package's card opacity to the shared Miuix surface roles so every
-            // stock Miuix Card/Preference follows it, not only components that call
-            // backgroundAwareColor() manually.
+            // Apply the theme package's card opacity to the card container roles only.
+            // `surface` is also the window/scaffold/backdrop base: making it translucent put
+            // a full-screen 50% white veil *under* every card, so cards stacked on top of it
+            // and the wallpaper looked overexposed. Keep `surface` opaque and let only the
+            // card containers follow the theme opacity, matching how the theme is previewed.
             val cardAlpha = LocalCardBackgroundAlpha.current
             val overlaidColors = if (hasCustomBackground) {
                 rawOverlaidColors.copy(
-                    surface = rawOverlaidColors.surface.copy(alpha = cardAlpha),
                     surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
                     // Miuix dialogs/dropdown overlays render on surfaceContainerHigh.
                     // Apply the card opacity, but never let the popup become too dim.
                     surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(
+                        alpha = maxOf(cardAlpha, 0.94f),
+                    ),
+                    surfaceContainerHighest = rawOverlaidColors.surfaceContainerHighest.copy(
                         alpha = maxOf(cardAlpha, 0.94f),
                     ),
                 )

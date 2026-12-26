@@ -1387,7 +1387,16 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 }
             }
             val applyOptions = if (visualOnly) {
+                // Theme-store themes self-adapt: always take the theme's own palette,
+                // background image, blur/scrim/card opacity and image effects so stale
+                // manual settings (high blur, white scrim, low card opacity) cannot leave
+                // the applied theme brighter/washed out than its store preview. Only the
+                // non-visual layout/interaction options stay under the user's choice.
                 options.copy(
+                    colors = true,
+                    backgroundImage = true,
+                    backgroundAppearance = true,
+                    imageEffects = true,
                     stickers = false,
                     homeCardDisplay = false,
                     customTexts = false,

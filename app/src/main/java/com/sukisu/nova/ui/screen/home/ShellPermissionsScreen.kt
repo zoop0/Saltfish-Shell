@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +106,8 @@ import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.util.SpecialAccessCard
 import java.util.Locale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -142,26 +145,51 @@ fun ShellPermissionsPager(
         authorizedCount = ShellPermissionManager.authorizedPackageCount(context)
     }
 
-    LaunchedEffect(shellActive, isCurrentPage, showSystemApps, refreshToken) {
+    // Serialize and coalesce scans: ON_RESUME / package broadcasts used to cancel the
+    // running scan via a key change and start over, so the page could stay on "正在筛查…"
+    // indefinitely and a false keepalive timeout could empty the list. Now the current
+    // scan always finishes, keeps the previous rows on screen, and a refresh requested
+    // during the scan triggers exactly one follow-up pass.
+    LaunchedEffect(shellActive, isCurrentPage, showSystemApps) {
         refreshAuthorizedCount()
-        if (!shellActive || !isCurrentPage) {
+        if (!shellActive) {
             apps = emptyList()
             loadingApps = false
             return@LaunchedEffect
         }
-        loadingApps = true
-        appsError = null
-        val result = runCatching {
-            ShellPermissionManager.listApps(context, includeSystem = showSystemApps)
+        if (!isCurrentPage) return@LaunchedEffect
+        while (true) {
+            val scanToken = refreshToken
+            loadingApps = true
+            appsError = null
+            val result = runCatching {
+                ShellPermissionManager.listApps(context, includeSystem = showSystemApps)
+            }
+            result.onSuccess {
+                apps = it
+                appsError = null
+            }
+            result.onFailure {
+                appsError = it.message ?: "读取应用列表失败"
+            }
+            refreshAuthorizedCount()
+            loadingApps = false
+            // Wait for the next explicit refresh request (resume, package change, retry,
+            // toggling system apps restarts the effect). Requests that arrived mid-scan
+            // are already reflected by refreshToken, so loop once more after a short
+            // debounce instead of losing them.
+            if (refreshToken == scanToken) {
+                snapshotFlow { refreshToken }.first { it != scanToken }
+            }
+            delay(200)
         }
-        result.onSuccess { apps = it }
-        result.onFailure { appsError = it.message ?: "读取应用列表失败" }
-        loadingApps = false
     }
 
+    var hasResumedOnce by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refreshAuthorizedCount()
-        if (isCurrentPage && shellActive) refreshToken++
+        if (hasResumedOnce && isCurrentPage && shellActive) refreshToken++
+        hasResumedOnce = true
     }
 
     // Install / update / uninstall automatically re-runs the scan (cache is
@@ -262,8 +290,8 @@ fun ShellPermissionsPager(
         val letters = if (sortAscending) map.keys.sorted() else map.keys.sortedDescending()
         letters.map { it to map.getValue(it) }
     }
-    val headerIndex = remember(grouped) {
-        var index = 1 // item 0 is the status card
+    val headerIndex = remember(grouped, appsError) {
+        var index = if (appsError != null) 2 else 1 // item 0 is the status card, plus optional error row
         buildMap {
             grouped.forEach { (letter, list) ->
                 put(letter, index)
@@ -433,7 +461,19 @@ fun ShellPermissionsPager(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                if (!loadingApps) {
+                if (loadingApps) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp)
+                        Text(
+                            text = if (apps.isEmpty()) "正在筛查…" else "正在刷新…",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
                     Text(
                         text = "${filteredApps.size} 个应用",
                         style = MaterialTheme.typography.labelMedium,
@@ -475,7 +515,26 @@ fun ShellPermissionsPager(
                     )
                 }
 
-                if (loadingApps) {
+                if (appsError != null) {
+                    item(key = "error") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "读取失败：$appsError",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            OutlinedButton(onClick = { refreshToken++ }, enabled = shellActive) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(" 重试")
+                            }
+                        }
+                    }
+                }
+
+                if (loadingApps && apps.isEmpty()) {
                     item(key = "loading") {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 42.dp),
@@ -490,24 +549,7 @@ fun ShellPermissionsPager(
                             }
                         }
                     }
-                } else if (appsError != null) {
-                    item(key = "error") {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "读取失败：$appsError",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            OutlinedButton(onClick = { refreshToken++ }, enabled = shellActive) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text(" 重试")
-                            }
-                        }
-                    }
-                } else if (filteredApps.isEmpty()) {
+                } else if (filteredApps.isEmpty() && !loadingApps && appsError == null) {
                     item(key = "empty") {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 36.dp),
@@ -536,7 +578,7 @@ fun ShellPermissionsPager(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(backgroundAwareColor(MaterialTheme.colorScheme.surface))
+                                    .background(backgroundAwareColor(MaterialTheme.colorScheme.surfaceContainer))
                                     .padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
                             ) {
                                 Text(

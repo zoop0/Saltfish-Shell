@@ -64,7 +64,20 @@ object AdbSessionManager {
     /**
      * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
      * It does not add user-visible terminal output or alter the persistent interactive session.
-     * A failure drops the dead transport so the caller can pause uptime and reconnect.
+     *
+     * The probe is deliberately non-destructive: a slow or timed-out echo under heavy CPU
+     * load (for example while the Shell permission scanner is reading APK dex files) must
+     * never tear down a healthy transport. A genuinely dead socket is dropped by the next
+     * real command after its echo verification fails as well.
+     */
+    /**
+     * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
+     * It does not add user-visible terminal output or alter the persistent interactive session.
+     *
+     * ADB's legacy shell stream has no request ids, so a timed-out probe would leave stale
+     * packets behind and corrupt the next command: on a real timeout the socket is dropped
+     * and can be reconnected. Callers avoid probing while the CPU-heavy permission scan is
+     * running (ShellTargetScanner.isScanning), which was the original false-timeout trigger.
      */
     fun ping(): Boolean = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) return@synchronized true
@@ -74,7 +87,7 @@ object AdbSessionManager {
         try {
             active.shellCommand(
                 "echo $marker",
-                readTimeoutMs = 8_000,
+                readTimeoutMs = 20_000,
                 listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
             )
             check(output.contains(marker)) { "ADB health check returned no marker" }
@@ -97,7 +110,7 @@ object AdbSessionManager {
         val alive = runCatching {
             active.shellCommand(
                 "echo $marker",
-                readTimeoutMs = 5_000,
+                readTimeoutMs = 8_000,
                 listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
             )
             output.contains(marker)

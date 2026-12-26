@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42664/Saltfish_Shell_1.0_42664.apk",
-    "fileName": "Saltfish_Shell_1.0_42664.apk",
+    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42665/Saltfish_Shell_1.0_42665.apk",
+    "fileName": "Saltfish_Shell_1.0_42665.apk",
     "parts": 13,
-    "sha256": "9f77cb81d1f0f772d552b0a53087ff4c44032afdce52358614824ef68057dc4f",
-    "sizeBytes": 37951281
+    "sha256": "e7fab9bdb9db58b7c31cfefa0a8ff8746a8b5e2dd303b2943a6d7feb299e3645",
+    "sizeBytes": 37957341
   },
-  "changelog": "本次更新：\n1. 无线 Shell 连接改为持续会话：功能指令执行报错不会再误判断开，前台服务自动保活，连接保持到手动断开为止。\n2. 激活后可在「Shell 权限」页授予“管理所有文件”和“检测所有应用（使用情况访问）”权限；已连接时会先尝试通过 ADB Shell 自动授予，未成功可直接跳转系统授权页。\n3. 指令商店入口移到「指令终端」页右上角；首次进入需同意用户协议，之后每次进入自动刷新，后台已删除的指令不会再显示。\n4. 指令卡片只显示一行命令；点击指令可查看后台编辑的使用步骤和完整命令，弹窗底部提供「取消 / 执行」，修改系统的指令保留红字提醒。\n5. 新增官方认证：指令标题后显示抖音同款蓝 V 与「官方认证」；后台可编辑标题、分类、使用步骤、完整命令和官方认证开关。\n6. 后台新增分类管理：可添加分类标题与删除分类，App 指令商店会按分类标题分板块展示。\n7. 更新弹窗向上滚动时，「更新公告」标题会放大并吸附到左上角，样式与设置页大标题一致。\n8. 永久后台继续免 Token 直连，后台修改指令、分类和官方认证后即时生效。",
+  "changelog": "本次更新：\n1. 修复进入「Shell 权限」页后一直筛查、随后提示权限丢失的问题：应用筛查改为只读 APK 内的 dex，系统应用筛查增加上限，扫描期间自动暂停 ADB 保活探测，连接不再因误判超时而断开。\n2. Shell 权限页刷新时保留已加载的列表，不再整页替换成加载中；多次刷新会合并执行，减少反复筛查。\n3. 修复应用主题后画面发白、曝光过高：恢复正常背景与卡片透明度层级，只让卡片跟随主题的透明度。\n4. 主题商店应用主题时自动同步主题自带的颜色、背景图、模糊、蒙层、卡片透明度和图片效果，不再沿用旧的手动外观设置，效果与主题商店预览一致。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-26T10:47:26Z",
+  "publishedAt": "2026-12-26T11:43:07Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42664)",
-  "versionCode": 42664,
+  "title": "Saltfish Shell 1.0 (42665)",
+  "versionCode": 42665,
   "versionName": "1.0"
 }
