@@ -149,22 +149,34 @@ class PairingCodeAccessibilityService : AccessibilityService() {
             .putString(AdbPairingService.KEY_PENDING_CODE, code)
             .putLong(AdbPairingService.KEY_CODE_CAPTURED_AT, System.currentTimeMillis())
             .apply()
-        try {
-            ContextCompat.startForegroundService(
-                this,
-                AdbPairingService.replyIntent(this, host, port, code),
-            )
+        // The pairing service is already running in the foreground. Do NOT call
+        // startForegroundService here: on Android 12+ the app is in the background
+        // while system Settings is on screen, and background FGS starts are blocked.
+        // The running service is notified directly (and also observes the queued
+        // code via its SharedPreferences listener).
+        if (AdbPairingService.isPairingServiceRunning()) {
+            AdbPairingService.notifyPendingCodeQueued()
             setCaptureActive(this, false)
-
-            // Keep the user on the system page while pairing runs in the
-            // background so the top island can show progress and its success
-            // animation; return to the app only once the Shell session is real.
             returnToAppAttempts = 0
             mainHandler.removeCallbacks(returnToAppRunnable)
             mainHandler.postDelayed(returnToAppRunnable, 400L)
-        } catch (error: Throwable) {
-            prefs.edit().putBoolean(KEY_SUBMITTED, false).apply()
-            Log.w(TAG, "Automatic submission failed; manual pairing remains available", error)
+        } else {
+            try {
+                ContextCompat.startForegroundService(
+                    this,
+                    AdbPairingService.replyIntent(this, host, port, code),
+                )
+                setCaptureActive(this, false)
+                returnToAppAttempts = 0
+                mainHandler.removeCallbacks(returnToAppRunnable)
+                mainHandler.postDelayed(returnToAppRunnable, 400L)
+            } catch (error: Throwable) {
+                // Leave the submitted flag set only for the queued prefs path:
+                // once the user returns to Saltfish Shell the service listener can
+                // still pick it up. Reset so a second event can retry if not running.
+                prefs.edit().putBoolean(KEY_SUBMITTED, false).apply()
+                Log.w(TAG, "Automatic submission failed; manual pairing remains available", error)
+            }
         }
     }
 

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:inset="21%">
+    android:inset="0%">
     <bitmap
-        android:src="@drawable/ic_launcher_standard"
-        android:gravity="center"
-        android:filter="true" />
+        android:src="@drawable/ic_launcher_fish_art"
+        android:gravity="fill" />
 </inset>

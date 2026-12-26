@@ -92,7 +92,6 @@ import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.adb.PermissionMonitor
 import com.sukisu.nova.data.repository.AccountRepository
-import com.sukisu.nova.data.repository.ThemeStoreRepository
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.component.HomeCardStickerOverlays
 import com.sukisu.nova.ui.component.miuix.AppCard
@@ -150,34 +149,56 @@ fun HomePager(
     val accountRepository = remember(context) { AccountRepository(context) }
     val accountSessions by accountRepository.sessions.collectAsState()
     val accountSession = remember(accountSessions) {
-        accountSessions.values.firstOrNull { it.activeAuthor?.avatarPath?.isNotBlank() == true }
-            ?: accountSessions.values.firstOrNull { it.user.avatar?.isNotBlank() == true }
+        accountSessions.values.firstOrNull { it.user.avatar?.isNotBlank() == true }
+            ?: accountSessions.values.firstOrNull { it.activeAuthor?.avatarPath?.isNotBlank() == true }
             ?: accountSessions.values.firstOrNull()
     }
-    val accountAvatarUrl = remember(accountSession) {
+    val accountAvatar = remember(accountSession) {
         val session = accountSession ?: return@remember null
-        val path = session.activeAuthor?.avatarPath?.takeIf { it.isNotBlank() }
-            ?: session.user.avatar?.takeIf { it.isNotBlank() }
+        // The theme-store account page renders the uploaded account avatar (user.avatar)
+        // through account/api/preview; keep the home top bar in sync with that image.
+        val path = session.user.avatar?.takeIf { it.isNotBlank() }
+            ?: session.activeAuthor?.avatarPath?.takeIf { it.isNotBlank() }
             ?: return@remember null
-        if (path.startsWith("http://") || path.startsWith("https://")) path
-        else ThemeStoreRepository.assetUrl(session.baseUrl, path)
+        val absolute = path.startsWith("http://", ignoreCase = true) ||
+            path.startsWith("https://", ignoreCase = true)
+        val url = if (absolute) path else AccountRepository.accountPreviewUrl(session.baseUrl, path)
+        url?.let { AvatarRequest(url = it, token = session.token.takeIf { _ -> !absolute }) }
+    }
+    // The account profile is edited on the theme-store website as well. Refresh
+    // it on resume and whenever the home tab becomes visible so a newly uploaded
+    // avatar/display name replaces the cached login snapshot on the top bar.
+    val avatarRefreshScope = rememberCoroutineScope()
+    var avatarRefreshedAt by remember { mutableLongStateOf(0L) }
+    fun refreshAccountProfiles(force: Boolean = false) {
+        if (accountSessions.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - avatarRefreshedAt < 6_000L) return
+        avatarRefreshedAt = now
+        val repositories = accountRepository
+        val bases = accountSessions.keys.toList()
+        avatarRefreshScope.launch {
+            bases.forEach { base -> runCatching { repositories.refreshProfile(base) } }
+        }
     }
     val homeViewModel = viewModel<HomeViewModel>()
     val homeLoadState by homeViewModel.uiState.collectAsState()
     var shellAuthorizedCount by remember { mutableIntStateOf(ShellPermissionManager.authorizedPackageCount(context)) }
     var shellSessionConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var wasCurrentPage by remember { mutableStateOf(isCurrentPage) }
-    LaunchedEffect(isCurrentPage) {
+    LaunchedEffect(isCurrentPage, accountSessions.keys) {
         if (isCurrentPage) {
             shellSessionConnected = AdbSessionManager.isConnected()
             shellAuthorizedCount = ShellPermissionManager.authorizedPackageCount(context)
             homeViewModel.refresh()
+            refreshAccountProfiles(force = true)
         }
         wasCurrentPage = isCurrentPage
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         shellSessionConnected = AdbSessionManager.isConnected()
         shellAuthorizedCount = ShellPermissionManager.authorizedPackageCount(context)
+        refreshAccountProfiles()
         homeViewModel.onResume(isCurrentPage)
     }
     val authorizedAppCount = if (shellSessionConnected) shellAuthorizedCount.toString() else "—"
@@ -322,7 +343,8 @@ fun HomePager(
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { navigator.push(Route.ThemeAccount()) }) {
-                if (accountAvatarUrl != null) {
+                val avatar = accountAvatar
+                if (avatar != null) {
                     Surface(
                         modifier = Modifier.size(38.dp),
                         shape = CircleShape,
@@ -331,7 +353,12 @@ fun HomePager(
                         Image(
                             painter = rememberAsyncImagePainter(
                                 ImageRequest.Builder(context)
-                                    .data(accountAvatarUrl)
+                                    .data(avatar.url)
+                                    .apply {
+                                        avatar.token?.takeIf { it.isNotBlank() }?.let { token ->
+                                            addHeader("Authorization", "Bearer $token")
+                                        }
+                                    }
                                     .crossfade(true)
                                     .build(),
                             ),
@@ -831,3 +858,5 @@ private fun DeviceInfoRow(label: String, value: String) {
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
+
+private data class AvatarRequest(val url: String, val token: String?)

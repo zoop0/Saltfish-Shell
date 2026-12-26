@@ -7,4 +7,6 @@ data class LatestVersionInfo(
     val sha256: String = "",
     val versionName: String = "",
     val forceUpdate: Boolean = false,
+    /** Optional release title published by the admin panel; falls back to the app name + version. */
+    val title: String = "",
 )

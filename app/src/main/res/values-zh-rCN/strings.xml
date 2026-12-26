@@ -2119,4 +2119,35 @@
     <string name="update_check_no_update">当前暂无可用更新</string>
     <string name="update_check_available">发现新版本 %1$s，请查看更新提示</string>
     <string name="update_check_failed">检查更新失败：%1$s</string>
+
+    <string name="app_update_new_name_label">新版更新名称</string>
+    <string name="app_update_current_version">当前版本：%1$s</string>
+    <string name="app_update_new_version">更新版本：%1$s</string>
+    <string name="app_update_changelog_label">更新公告</string>
+    <string name="app_update_no_changelog">暂无更新公告</string>
+    <string name="app_update_no_update">无更新</string>
+    <string name="app_update_checking">正在检查更新…</string>
+    <string name="app_update_check_failed">检查更新失败：%1$s</string>
+    <string name="app_update_download">下载</string>
+    <string name="app_update_downloading">正在下载 %1$d%%</string>
+    <string name="app_update_downloading_unknown">正在下载…</string>
+    <string name="app_update_verifying">下载完成，正在校验安装包…</string>
+    <string name="app_update_done">完成</string>
+    <string name="app_update_close">关闭</string>
+    <string name="app_update_retry">重试</string>
+    <string name="app_update_beta_title">测试版抢先体验（实验版 / CI）</string>
+    <string name="app_update_beta_summary">开启后从后台测试通道检查版本，相当于测试版。</string>
+    <string name="app_update_check_now">检测更新</string>
+    <string name="app_update_check_summary">当前版本 %1$s，点击检查后台更新</string>
+    <string name="app_update_checking_summary">正在检查后台更新…</string>
+    <string name="app_settings_section_language">语言</string>
+    <string name="app_settings_section_update">更新</string>
+    <string name="app_settings_section_contact">联系</string>
+    <string name="app_settings_section_about">关于</string>
+    <string name="app_settings_about_app">关于 Saltfish Shell</string>
+    <string name="app_settings_about_app_summary">版本信息、项目团队与开源致谢</string>
+    <string name="app_settings_author_home">作者个人主页</string>
+    <string name="app_settings_author_home_summary">查看作者与项目维护信息</string>
+
+    <string name="pairing_connect_timeout">未能连接到无线调试：请确认已打开系统“无线调试”，然后点击“重试连接”或“重新配对”。</string>
 </resources>

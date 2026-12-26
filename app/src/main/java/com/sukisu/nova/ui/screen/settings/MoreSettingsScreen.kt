@@ -12,17 +12,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -35,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,24 +61,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.sukisu.nova.R
 import com.sukisu.nova.BuildConfig
-import com.sukisu.nova.data.model.AppUpdateManifestParser
+import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.AppUpdateChannelPreference
-import com.sukisu.nova.ksuApp
-import com.sukisu.nova.ui.component.AppUpdateRequest
-import com.sukisu.nova.ui.component.BETA_UPDATE_MANIFEST_URL
-import com.sukisu.nova.ui.component.STABLE_UPDATE_MANIFEST_URL
+import com.sukisu.nova.ui.component.AppUpdateBottomSheet
+import com.sukisu.nova.ui.component.AppUpdateChecker
 import com.sukisu.nova.ui.component.material.TopBarBackButton
-import com.sukisu.nova.ui.navigation3.LocalNavigator
-import com.sukisu.nova.ui.navigation3.Route
+import com.sukisu.nova.ui.screen.about.AuthorProfileSheet
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
+import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import kotlin.random.Random
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,9 +80,9 @@ fun MoreSettingsScreen(
     onBack: () -> Unit,
     onOpenRepository: () -> Unit,
     onJoinGroup: () -> Unit,
+    onOpenAbout: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val navigator = LocalNavigator.current
     var languageMenuExpanded by remember { mutableStateOf(false) }
     var betaChannel by remember {
         mutableStateOf(AppUpdateChannelPreference.load(context))
@@ -89,45 +91,41 @@ fun MoreSettingsScreen(
     var contactDialogVisible by remember { mutableStateOf(false) }
     var captchaDialogVisible by remember { mutableStateOf(false) }
     var emailDialogVisible by remember { mutableStateOf(false) }
+    var authorProfileVisible by remember { mutableStateOf(false) }
     var captchaFirst by remember { mutableStateOf(0) }
     var captchaSecond by remember { mutableStateOf(0) }
     var captchaInput by remember { mutableStateOf("") }
     var captchaError by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var updateDialogVisible by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
-    var updateStatusText by remember { mutableStateOf<String?>(null) }
-    var updateAvailableVersion by remember { mutableStateOf<String?>(null) }
+    var availableUpdate by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val currentVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val noUpdateText = stringResource(R.string.app_update_no_update)
+    val checkFailedPrefix = stringResource(R.string.app_update_check_failed, "")
+
     fun checkForUpdates() {
+        if (updateChecking) return
         updateChecking = true
-        updateStatusText = "正在连接后台检查更新…"
-        updateAvailableVersion = null
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val request = Request.Builder()
-                        .url(if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL)
-                        .header("Cache-Control", "no-cache")
-                        .build()
-                    ksuApp.okhttpClient.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) error("HTTP ${response.code}")
-                        AppUpdateManifestParser.parse(response.body.string(), BuildConfig.APPLICATION_ID)
-                    }
-                }
-            }
+            val result = AppUpdateChecker.check(betaChannel)
             updateChecking = false
-            val info = result.getOrNull()
-            when {
-                result.isFailure -> updateStatusText = "连接后台失败：${result.exceptionOrNull()?.message ?: "网络错误"}"
-                info == null -> updateStatusText = if (betaChannel) "后台当前没有推送可用的测试版（实验版）。" else "后台当前没有推送可用的正式版，已是最新。"
-                info.versionCode > BuildConfig.VERSION_CODE.toLong() -> {
-                    updateAvailableVersion = info.versionName
-                    updateStatusText = "后台已推送新版本 ${info.versionName}（${info.versionCode}）\n${info.changelog.ifBlank { "暂无更新说明" }}"
-                }
-                else -> updateStatusText = "后台最新版本为 ${info.versionName}，当前已是最新版本。"
-            }
+            result.fold(
+                onSuccess = { info ->
+                    if (info == null) {
+                        scope.launch { snackbarHostState.showSnackbar(noUpdateText) }
+                    } else {
+                        availableUpdate = info
+                    }
+                },
+                onFailure = { error ->
+                    val reason = error.message?.takeIf { it.isNotBlank() } ?: "network error"
+                    scope.launch { snackbarHostState.showSnackbar(checkFailedPrefix + reason) }
+                },
+            )
         }
     }
+
     val languages = remember {
         listOf(LocaleHelper.SYSTEM) + LocaleHelper.SUPPORTED_TAGS
     }
@@ -139,166 +137,206 @@ fun MoreSettingsScreen(
                 navigationIcon = { TopBarBackButton(onClick = onBack) },
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(insets)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(
-                            stringResource(R.string.settings_language),
-                            modifier = Modifier.padding(start = 10.dp).weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Box {
-                            TextButton(onClick = { languageMenuExpanded = true }) {
+            MoreSettingsSection(stringResource(R.string.app_settings_section_language)) {
+                Box {
+                    MoreSettingsRow(
+                        title = stringResource(R.string.settings_language),
+                        summary = stringResource(R.string.settings_language_summary),
+                        icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     if (selectedLanguage.isEmpty()) stringResource(R.string.settings_language_system)
                                     else LocaleHelper.displayName(selectedLanguage),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge,
                                 )
+                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                             }
-                            DropdownMenu(
-                                expanded = languageMenuExpanded,
-                                onDismissRequest = { languageMenuExpanded = false },
-                            ) {
-                                languages.forEach { tag ->
-                                    val label = if (tag.isEmpty()) {
-                                        stringResource(R.string.settings_language_system)
-                                    } else {
-                                        LocaleHelper.displayName(tag)
-                                    }
-                                    DropdownMenuItem(
-                                        text = { Text(label) },
-                                        leadingIcon = {
-                                            RadioButton(selected = selectedLanguage == tag, onClick = null)
-                                        },
-                                        onClick = {
-                                            selectedLanguage = tag
-                                            languageMenuExpanded = false
-                                            LocaleHelper.setLanguage(context, tag)
-                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                                context.findActivity()?.recreate()
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.settings_language_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        },
+                        onClick = { languageMenuExpanded = true },
                     )
-                }
-            }
-
-            MoreSettingsAction(
-                title = stringResource(R.string.settings_open_source),
-                summary = stringResource(R.string.settings_open_source_desc),
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_github),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                },
-                onClick = onOpenRepository,
-            )
-            MoreSettingsAction(
-                title = stringResource(R.string.settings_join_qq),
-                summary = stringResource(R.string.settings_qq_group_summary),
-                icon = {
-                    Image(
-                        painter = painterResource(R.drawable.ic_qq_official),
-                        contentDescription = "QQ",
-                        modifier = Modifier.size(30.dp),
-                    )
-                },
-                onClick = onJoinGroup,
-            )
-            MoreSettingsAction(
-                title = stringResource(R.string.settings_feedback),
-                summary = stringResource(R.string.settings_feedback_desc),
-                icon = { Icon(Icons.Rounded.Email, contentDescription = null) },
-                onClick = { contactDialogVisible = true },
-            )
-            MoreSettingsAction(
-                title = "检测更新",
-                summary = if (betaChannel) "当前通道：测试版（实验版 / CI），由后台推送" else "当前通道：正式版，由后台推送",
-                icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                onClick = {
-                    updateDialogVisible = true
-                    checkForUpdates()
-                },
-            )
-            }
-    }
-
-    if (updateDialogVisible) {
-        AlertDialog(
-            onDismissRequest = { updateDialogVisible = false },
-            title = { Text("检测更新（后台推送）") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "当前版本：${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    DropdownMenu(
+                        expanded = languageMenuExpanded,
+                        onDismissRequest = { languageMenuExpanded = false },
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("测试版抢先体验（实验版 / CI）", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "开启后从后台测试通道检查版本，相当于测试版。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        languages.forEach { tag ->
+                            val label = if (tag.isEmpty()) {
+                                stringResource(R.string.settings_language_system)
+                            } else {
+                                LocaleHelper.displayName(tag)
+                            }
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                leadingIcon = {
+                                    RadioButton(selected = selectedLanguage == tag, onClick = null)
+                                },
+                                onClick = {
+                                    selectedLanguage = tag
+                                    languageMenuExpanded = false
+                                    LocaleHelper.setLanguage(context, tag)
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                        context.findActivity()?.recreate()
+                                    }
+                                },
                             )
                         }
-                        Switch(
-                            checked = betaChannel,
-                            onCheckedChange = { enabled ->
-                                betaChannel = enabled
-                                AppUpdateChannelPreference.setBetaEnabled(context, enabled)
-                                checkForUpdates()
-                            },
+                    }
+                }
+            }
+
+            MoreSettingsSection(stringResource(R.string.app_settings_section_update)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            stringResource(R.string.app_update_beta_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(R.string.app_update_beta_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        updateStatusText ?: "点击“立即检查”连接后台获取最新推送。",
-                        style = MaterialTheme.typography.bodyMedium,
+                    Switch(
+                        checked = betaChannel,
+                        onCheckedChange = { enabled ->
+                            betaChannel = enabled
+                            AppUpdateChannelPreference.setBetaEnabled(context, enabled)
+                        },
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !updateChecking,
+                MoreSettingsRow(
+                    title = stringResource(R.string.app_update_check_now),
+                    summary = if (updateChecking) {
+                        stringResource(R.string.app_update_checking_summary)
+                    } else {
+                        stringResource(R.string.app_update_check_summary, currentVersion) +
+                            " · " + if (betaChannel) "测试版通道" else "正式版通道"
+                    },
+                    icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     onClick = { checkForUpdates() },
-                ) { Text(if (updateChecking) "检查中…" else "立即检查") }
-            },
-            dismissButton = {
-                Row {
-                    updateAvailableVersion?.let {
-                        TextButton(onClick = {
-                            updateDialogVisible = false
-                            AppUpdateRequest.requestCheck()
-                        }) { Text("立即更新") }
-                    }
-                    TextButton(onClick = { updateDialogVisible = false }) { Text("关闭") }
-                }
-            },
+                )
+            }
+
+            MoreSettingsSection(stringResource(R.string.app_settings_section_contact)) {
+                MoreSettingsRow(
+                    title = stringResource(R.string.settings_open_source),
+                    summary = stringResource(R.string.settings_open_source_desc),
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_github),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = onOpenRepository,
+                )
+                MoreSettingsRow(
+                    title = stringResource(R.string.settings_join_qq),
+                    summary = stringResource(R.string.settings_qq_group_summary),
+                    icon = {
+                        Image(
+                            painter = painterResource(R.drawable.ic_qq_official),
+                            contentDescription = "QQ",
+                            modifier = Modifier.size(30.dp),
+                        )
+                    },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = onJoinGroup,
+                )
+                MoreSettingsRow(
+                    title = stringResource(R.string.settings_feedback),
+                    summary = stringResource(R.string.settings_feedback_desc),
+                    icon = { Icon(Icons.Rounded.Email, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { contactDialogVisible = true },
+                )
+            }
+
+            MoreSettingsSection(stringResource(R.string.app_settings_section_about)) {
+                MoreSettingsRow(
+                    title = stringResource(R.string.app_settings_about_app),
+                    summary = stringResource(R.string.app_settings_about_app_summary),
+                    icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = onOpenAbout,
+                )
+                MoreSettingsRow(
+                    title = stringResource(R.string.app_settings_author_home),
+                    summary = stringResource(R.string.app_settings_author_home_summary),
+                    icon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { authorProfileVisible = true },
+                )
+            }
+        }
+    }
+
+    availableUpdate?.let { update ->
+        AppUpdateBottomSheet(
+            update = update,
+            forceUpdate = update.forceUpdate,
+            onDismiss = { availableUpdate = null },
+            onSkip = { availableUpdate = null },
         )
+    }
+
+    if (authorProfileVisible) {
+        AuthorProfileSheet(onDismiss = { authorProfileVisible = false })
     }
 
     if (contactDialogVisible) {
@@ -423,27 +461,49 @@ fun MoreSettingsScreen(
 }
 
 @Composable
-private fun MoreSettingsAction(
+private fun MoreSettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = title,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 2.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MoreSettingsRow(
     title: String,
     summary: String,
     icon: @Composable () -> Unit,
     onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            icon()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        icon()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        trailing?.invoke()
     }
 }

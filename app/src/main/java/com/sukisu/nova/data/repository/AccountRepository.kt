@@ -55,8 +55,29 @@ class AccountRepository(
     context: Context,
     private val client: OkHttpClient = ksuApp.okhttpClient,
 ) {
-    private companion object {
-        const val PREFS = "theme_account"
+    companion object {
+        /**
+         * Resolves a theme-store asset path for an authenticated WebView/Coil
+         * request. Uploaded user avatars live in private storage and must be
+         * fetched through account/api/preview with the session token; theme
+         * previews keep working through the same endpoint.
+         */
+        fun accountPreviewUrl(baseUrl: String, path: String): String? {
+            val raw = path.trim()
+            if (raw.isBlank()) return null
+            if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+                return raw
+            }
+            val base = ThemeStoreRepository.normalizeBaseUrl(
+                baseUrl.trim().ifBlank { ThemeStoreDefaults.preferredBaseUrl() },
+            ) ?: return null
+            val normalized = raw.removePrefix("/")
+            if (normalized.startsWith("account/api/")) return base + normalized
+            return base + "account/api/preview?path=" +
+                java.net.URLEncoder.encode(normalized, "UTF-8").replace("+", "%20")
+        }
+
+        private const val PREFS = "theme_account"
         const val KEY_SESSIONS = "sessions"
         const val KEY_SESSION_LEGACY = "session"
         const val CSRF_HEADER = "X-Requested-With"

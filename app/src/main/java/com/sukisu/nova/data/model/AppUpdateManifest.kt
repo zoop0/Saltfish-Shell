@@ -28,6 +28,7 @@ object AppUpdateManifestParser {
         val versionName = root["versionName"]?.jsonPrimitive?.contentOrNull.orEmpty()
         require(versionName.isNotBlank())
         val changelog = root["changelog"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val title = root["title"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
         // Older manifests remain optional-update releases by default.
         val forceUpdateElement = root["forceUpdate"]
         val forceUpdate = if (forceUpdateElement == null) false else {
@@ -47,6 +48,7 @@ object AppUpdateManifestParser {
             sha256 = sha256.lowercase(),
             versionName = versionName,
             forceUpdate = forceUpdate,
+            title = title,
         )
     }.getOrNull()
 }

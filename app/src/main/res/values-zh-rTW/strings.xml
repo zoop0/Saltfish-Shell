@@ -2120,4 +2120,35 @@
     <string name="update_check_no_update">目前暫無可用更新</string>
     <string name="update_check_available">發現新版本 %1$s，請查看更新提示</string>
     <string name="update_check_failed">檢查更新失敗：%1$s</string>
+
+    <string name="app_update_new_name_label">新版更新名稱</string>
+    <string name="app_update_current_version">目前版本：%1$s</string>
+    <string name="app_update_new_version">更新版本：%1$s</string>
+    <string name="app_update_changelog_label">更新公告</string>
+    <string name="app_update_no_changelog">暫無更新公告</string>
+    <string name="app_update_no_update">無更新</string>
+    <string name="app_update_checking">正在檢查更新…</string>
+    <string name="app_update_check_failed">檢查更新失敗：%1$s</string>
+    <string name="app_update_download">下載</string>
+    <string name="app_update_downloading">正在下載 %1$d%%</string>
+    <string name="app_update_downloading_unknown">正在下載…</string>
+    <string name="app_update_verifying">下載完成，正在校驗安裝包…</string>
+    <string name="app_update_done">完成</string>
+    <string name="app_update_close">關閉</string>
+    <string name="app_update_retry">重試</string>
+    <string name="app_update_beta_title">測試版搶先體驗（實驗版 / CI）</string>
+    <string name="app_update_beta_summary">開啟後從後台測試通道檢查版本。</string>
+    <string name="app_update_check_now">檢測更新</string>
+    <string name="app_update_check_summary">目前版本 %1$s，點擊檢查後台更新</string>
+    <string name="app_update_checking_summary">正在檢查後台更新…</string>
+    <string name="app_settings_section_language">語言</string>
+    <string name="app_settings_section_update">更新</string>
+    <string name="app_settings_section_contact">聯絡</string>
+    <string name="app_settings_section_about">關於</string>
+    <string name="app_settings_about_app">關於 Saltfish Shell</string>
+    <string name="app_settings_about_app_summary">版本資訊、專案團隊與開源致謝</string>
+    <string name="app_settings_author_home">作者個人主頁</string>
+    <string name="app_settings_author_home_summary">查看作者與專案維護資訊</string>
+
+    <string name="pairing_connect_timeout">未能連線到無線偵錯：請確認已開啟系統「無線偵錯」，然後點擊「重試連線」或「重新配對」。</string>
 </resources>

@@ -2125,4 +2125,35 @@
     <string name="update_check_no_update">No update available</string>
     <string name="update_check_available">New version %1$s is available — check the update prompt</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
+
+    <string name="app_update_new_name_label">New version name</string>
+    <string name="app_update_current_version">Current version: %1$s</string>
+    <string name="app_update_new_version">Update version: %1$s</string>
+    <string name="app_update_changelog_label">What\'s new</string>
+    <string name="app_update_no_changelog">No changelog was published for this update.</string>
+    <string name="app_update_no_update">No updates</string>
+    <string name="app_update_checking">Checking for updates…</string>
+    <string name="app_update_check_failed">Update check failed: %1$s</string>
+    <string name="app_update_download">Download</string>
+    <string name="app_update_downloading">Downloading %1$d%%</string>
+    <string name="app_update_downloading_unknown">Downloading…</string>
+    <string name="app_update_verifying">Download complete, verifying package…</string>
+    <string name="app_update_done">Done</string>
+    <string name="app_update_close">Close</string>
+    <string name="app_update_retry">Retry</string>
+    <string name="app_update_beta_title">Beta / CI preview</string>
+    <string name="app_update_beta_summary">Check the beta channel published by the backend.</string>
+    <string name="app_update_check_now">Check for updates</string>
+    <string name="app_update_check_summary">Current version %1$s. Tap to check the backend.</string>
+    <string name="app_update_checking_summary">Checking the backend for updates…</string>
+    <string name="app_settings_section_language">Language</string>
+    <string name="app_settings_section_update">Updates</string>
+    <string name="app_settings_section_contact">Contact</string>
+    <string name="app_settings_section_about">About</string>
+    <string name="app_settings_about_app">About Saltfish Shell</string>
+    <string name="app_settings_about_app_summary">Version, project team and open-source credits</string>
+    <string name="app_settings_author_home">Author profile</string>
+    <string name="app_settings_author_home_summary">Author and project maintenance information</string>
+
+    <string name="pairing_connect_timeout">Could not connect to Wireless debugging. Make sure Wireless debugging is on, then retry or pair again.</string>
 </resources>

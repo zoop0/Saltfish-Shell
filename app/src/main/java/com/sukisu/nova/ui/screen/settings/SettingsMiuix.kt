@@ -325,25 +325,6 @@ fun SettingPagerMiuix(
                         )
                     }
 
-                    AppCard(
-                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
-                        colors = backgroundAwareCardColors(),
-                    ) {
-                        val about = customText(CustomTextKey.PAGE_ABOUT)
-                        ArrowPreference(
-                            title = about,
-                            summary = "关于 Saltfish Shell 与作者信息",
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.Info,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = about,
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            onClick = actions.onOpenAbout,
-                        )
-                    }
                     Spacer(Modifier.height(bottomInnerPadding))
                 }
             }

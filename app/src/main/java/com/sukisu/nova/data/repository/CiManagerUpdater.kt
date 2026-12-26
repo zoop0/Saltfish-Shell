@@ -31,7 +31,11 @@ class CiManagerUpdater(private val context: Context) {
      * [keepApk] false installs straight from the private cache copy and never
      * writes the APK to Downloads, so nothing is left behind after the update.
      */
-    fun updateAndInstall(update: LatestVersionInfo, keepApk: Boolean = true): Boolean {
+    fun updateAndInstall(
+        update: LatestVersionInfo,
+        keepApk: Boolean = true,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): Boolean {
         val isSaltfishRelease = update.downloadUrl.startsWith(SALT_FISH_RELEASE_ASSET_PREFIX)
         val isCiRelease = update.downloadUrl.startsWith(CI_RELEASE_ASSET_PREFIX)
         if (!isSaltfishRelease && !isCiRelease) {
@@ -44,7 +48,8 @@ class CiManagerUpdater(private val context: Context) {
             ?: throw IOException(context.getString(R.string.ci_update_unsupported_arch))
         val apk = File.createTempFile("manager-ci-", ".apk", context.cacheDir)
         try {
-            download(update.downloadUrl, apk)
+            download(update.downloadUrl, apk, onProgress)
+            onProgress(apk.length(), apk.length())
             verifyApk(apk, abi, update.versionCode, update.versionName, update.sha256)
             if (keepApk) {
                 saveToDownloads(apk, update.downloadUrl)
@@ -118,7 +123,11 @@ class CiManagerUpdater(private val context: Context) {
         }
     }
 
-    private fun download(url: String, destination: File) {
+    private fun download(
+        url: String,
+        destination: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ) {
         ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IOException(context.getString(R.string.ci_update_http_error, response.code))
@@ -127,10 +136,14 @@ class CiManagerUpdater(private val context: Context) {
             if (body.contentLength() > MAX_APK_BYTES) {
                 throw IOException(context.getString(R.string.ci_update_archive_too_large))
             }
+            val totalBytes = body.contentLength()
+            onProgress(0L, totalBytes)
             body.byteStream().use { input ->
                 FileOutputStream(destination).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var total = 0L
+                    var lastReported = 0L
+                    var lastReportAt = 0L
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -139,8 +152,15 @@ class CiManagerUpdater(private val context: Context) {
                             throw IOException(context.getString(R.string.ci_update_archive_too_large))
                         }
                         output.write(buffer, 0, count)
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastReportAt >= 120L || total - lastReported >= 1_048_576L) {
+                            lastReportAt = now
+                            lastReported = total
+                            onProgress(total, totalBytes)
+                        }
                     }
                     output.fd.sync()
+                    onProgress(total, totalBytes)
                 }
             }
         }
