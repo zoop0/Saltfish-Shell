@@ -52,24 +52,20 @@ import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 /** Fetches the manifest published by the token-less docs admin backend. */
 object AppUpdateChecker {
     suspend fun check(betaChannel: Boolean): Result<LatestVersionInfo?> = withContext(Dispatchers.IO) {
         runCatching {
-            val baseUrl = if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL
-            val request = Request.Builder()
-                // Query timestamp bypasses the raw.githubusercontent.com CDN
-                // cache so a freshly published update is visible immediately.
-                .url("$baseUrl?t=${System.currentTimeMillis()}")
-                .header("Cache-Control", "no-cache")
-                .build()
-            ksuApp.okhttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                AppUpdateManifestParser.parse(response.body.string(), BuildConfig.APPLICATION_ID)
-                    ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE.toLong() }
-            }
+            val path = if (betaChannel) "docs/app-update-beta.json" else "docs/app-update.json"
+            val rawUrl = if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL
+            val raw = com.sukisu.nova.data.repository.RemoteManifestClient.fetchText(
+                ksuApp.okhttpClient,
+                path,
+                rawUrl,
+            )
+            AppUpdateManifestParser.parse(raw, BuildConfig.APPLICATION_ID)
+                ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE.toLong() }
         }
     }
 }

@@ -75,7 +75,7 @@ base64 -w0 saltfish-release.jks
 1. 填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
 2. 选择发布渠道（正式版 / 测试版）和 `.apk` 文件；页面会直接解析 APK 内 `AndroidManifest.xml` 的真实 versionName / versionCode（并校验包名为 `com.sukisu.nova`），不再只靠文件名猜测，也不会把错误的 versionCode 写进清单。更新说明可留空。
 3. 点击“上传并自动发布”，页面自动执行：读取 APK 真实版本 → 计算 SHA-256 → 上传 APK 到 `docs/admin/apk/` → 等待 GitHub Pages 部署生效 → 直接写入 `docs/app-update.json` 或 `docs/app-update-beta.json`（`status: "published"`、`forceUpdate: false`、真实 `sizeBytes`）并上线。
-4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 启动时会自动拉取后台公告与更新清单（带时间戳绕过 raw CDN 缓存）并弹出新版本更新弹窗，弹窗内显示真实下载进度条，校验完成后自动跳转系统安装界面。
+4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 启动时会自动拉取后台公告与更新清单（优先用 GitHub Contents API 绕过 raw CDN 缓存，失败时回退 raw）并弹出新版本更新弹窗，弹窗内显示真实下载进度条，校验完成后自动跳转系统安装界面。
 
 该通道为管理员直接发布通道，不执行源码重建或签名一致性验证；强制更新等高级字段仍可在「正式版更新 / 测试版」栏目手动提交，完整验证发布流程仍保留在 `advanced.html`。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
 

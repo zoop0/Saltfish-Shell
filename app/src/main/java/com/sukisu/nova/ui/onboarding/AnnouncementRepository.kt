@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.onboarding
 
 import android.content.Context
+import com.sukisu.nova.data.repository.RemoteManifestClient
 import com.sukisu.nova.ksuApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,7 +9,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.Request
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -53,16 +53,12 @@ object AnnouncementRepository {
             val client = ksuApp.okhttpClient.newBuilder()
                 .callTimeout(6, TimeUnit.SECONDS)
                 .build()
-            val request = Request.Builder()
-                // Query timestamp avoids a stale raw.githubusercontent.com CDN
-                // copy so a newly posted announcement is picked up immediately.
-                .url("$URL?t=${System.currentTimeMillis()}")
-                .header("Cache-Control", "no-cache")
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                parse(response.body.string())
-            }
+            val raw = RemoteManifestClient.fetchText(
+                client,
+                "docs/app-announcement.json",
+                URL,
+            )
+            parse(raw)
         }.getOrNull()
     }
 }

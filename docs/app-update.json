@@ -5,14 +5,14 @@
   "forceUpdate": true,
   "packageName": "com.sukisu.nova",
   "versionName": "1.0",
-  "versionCode": 42647,
-  "title": "Saltfish Shell 1.0 (42647)",
+  "versionCode": 42649,
+  "title": "Saltfish Shell 1.0 (42649)",
   "changelog": "修复：划掉后台后重新打开自动刷新并识别最新公告与更新（不重播首次引导）；更新弹窗显示真实下载进度，下载校验完成后自动跳转系统安装；后台上传 APK 自动读取真实版本号。",
-  "publishedAt": "2026-12-26T05:19:20Z",
+  "publishedAt": "2026-12-26T05:25:53Z",
   "apk": {
-    "fileName": "Saltfish_Shell_1.0_42647.apk",
-    "downloadUrl": "https://zoop0.github.io/Saltfish-Shell/apk/Saltfish_Shell_1.0_42647.apk",
-    "sha256": "d490f720094142e6bfe7ea665f383d3464551f82d6746b2da143b7f18339fa26",
-    "sizeBytes": 37795390
+    "fileName": "Saltfish_Shell_1.0_42649.apk",
+    "downloadUrl": "https://zoop0.github.io/Saltfish-Shell/apk/Saltfish_Shell_1.0_42649.apk",
+    "sha256": "42529505225273259dc2abbf4df28406445bb8cca1addffc51a914511516e5e9",
+    "sizeBytes": 37795890
   }
 }
