@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "status": "disabled",
-  "id": "",
-  "title": "",
-  "body": "",
-  "publishedAt": null
+  "status": "published",
+  "id": "12.26",
+  "title": "测试公告",
+  "body": "测试，测试，测试。",
+  "publishedAt": "2026-12-26T04:25:47.603Z"
 }
