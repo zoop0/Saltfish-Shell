@@ -28,10 +28,26 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   </div>
 
   <div class="tabs" id="tabs">
+    <button data-tab="upload">上传 APK</button>
     <button data-tab="announcement" class="on">公告</button>
     <button data-tab="stable">正式版更新</button>
     <button data-tab="beta">测试版（实验版 / CI）</button>
+    <button data-tab="codestore">代码商店（预留）</button>
     <button data-tab="reserved">预留功能</button>
+  </div>
+
+  <div class="card hidden" id="panel-upload">
+    <p class="muted">选择新版本 APK 文件，用自己的 GitHub Token 直接上传到本仓库的 Pages 下载目录（<code>docs/admin/apk/</code>）。上传只生成可下载文件，不会改动线上更新清单；完成后会自动计算 SHA-256，并把下载地址（<code>https://zoop0.github.io/Saltfish-Shell/apk/文件名</code>）、SHA-256、版本名和版本号回填到「正式版更新」或「测试版」表单，补充更新说明后再提交即可。</p>
+    <label>GitHub Token（只保存在当前页面内存，刷新即清除）</label>
+    <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：Resource owner 选 zoop0，仓库选 Saltfish-Shell，Contents 选 Read and write">
+    <label>上传后回填到</label>
+    <select id="uploadChannel"><option value="stable">正式版更新表单</option><option value="beta">测试版（实验版 / CI）表单</option></select>
+    <label>选择 APK 文件（最大 2 GB）</label>
+    <input id="uploadApkFile" type="file" accept=".apk,application/vnd.android.package-archive">
+    <div class="muted" id="uploadFileMeta" style="margin-top:6px">尚未选择文件</div>
+    <div class="btns"><button class="primary" id="uploadApkBtn" type="button">上传 APK 到后台文件目录</button></div>
+    <div class="muted" id="uploadApkState" style="margin-top:10px"></div>
+    <p class="muted">说明：这是直接上传通道，不执行源码重建与签名一致性验证；需要完整验证请用 <a href="advanced.html">高级后台上传 APK 并创建 Release</a>。Token 仅需本仓库 Contents: Read and write，建议使用 Fine-grained PAT 并只勾选 Saltfish-Shell 仓库。上传后 GitHub Pages 需要约 1–3 分钟完成部署，下载链接稍后生效。</p>
   </div>
 
   <div class="card" id="panel-announcement">
@@ -71,6 +87,40 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <p class="muted">测试版即 App 中“检测更新”的“测试版抢先体验（实验版 / CI）”通道，只有开启该开关的用户会收到。</p>
   </div>
 
+  <div class="card hidden" id="panel-codestore">
+    <p class="muted">预留栏目：<b>Shell 权限 / 终端代码商店</b>的审核后台。当前只保存商店配置和待审核代码条目，不影响现有 App；后续 App 端代码商店上线后直接读取 <code>docs/community/admin-config.json</code> 的 <code>codeStore</code> 字段。</p>
+    <label>商店状态</label>
+    <select id="csStatus">
+      <option value="reserved">预留（未开放）</option>
+      <option value="review">内测审核中</option>
+      <option value="open">已开放</option>
+      <option value="closed">暂停提交</option>
+    </select>
+    <label>审核方式</label>
+    <select id="csReviewMode">
+      <option value="manual">人工审核</option>
+      <option value="manual_with_scan">自动静态扫描 + 人工复核</option>
+    </select>
+    <label>商店公告（可留空）</label>
+    <input id="csNotice" placeholder="例如：仅收录 Shell 权限 / 终端相关代码，投稿需注明来源与风险">
+    <label>代码条目（JSON 数组：id / name / category / description / code / author / version / status / reviewNote）</label>
+    <textarea id="csEntries" style="min-height:190px">[
+  {
+    "id": "example-uid",
+    "name": "查看当前 Shell UID",
+    "category": "shell-permission",
+    "description": "示例条目，status 为 pending 时等待审核",
+    "code": "id -u",
+    "author": "Side小涵",
+    "version": "1.0",
+    "status": "pending",
+    "reviewNote": ""
+  }
+]</textarea>
+    <div class="btns"><button class="primary" data-submit="codestore">提交到后台</button><button class="secondary" data-copy="codestore">复制提交内容</button></div>
+    <p class="muted">category 可选 <code>shell-permission</code>（Shell 权限）或 <code>terminal</code>（终端代码）；status 可选 <code>pending</code> / <code>approved</code> / <code>rejected</code>。审核通过前不会在 App 端展示。</p>
+  </div>
+
   <div class="card hidden" id="panel-reserved">
     <p class="muted">这些是后续版本的预留后台能力，当前只保存配置，不影响现有 App 行为。</p>
     <label>更多功能（Root / Shell 功能开关，JSON 对象）</label><textarea id="resFeatures">{
@@ -79,9 +129,6 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   "memoryCleanup": true,
   "rootTools": false
 }</textarea>
-    <label>指令商店审核（JSON 数组：id / title / command / author / status）</label><textarea id="resInstructions">[
-  {"id":"dummy","title":"查看当前用户","command":"id -u","author":"Side小涵","status":"pending"}
-]</textarea>
     <label>状态引擎（天气 / 落雪配置）</label>
     <textarea id="resEngine">{
   "enabled": false,
@@ -127,6 +174,30 @@ function updatePreview() {
 }
 
 function buildPayload(kind) {
+  if (kind === "upload") {
+    return {schema: 1, action: "upload_info", data: {
+      note: "APK 文件上传请直接在「上传 APK」栏目选择文件并点击上传按钮；文件不会经过 Issue 表单提交。"
+    }};
+  }
+  if (kind === "codestore") {
+    let entries;
+    try { entries = JSON.parse($("csEntries").value); } catch (_) { throw new Error("代码商店条目 JSON 格式有误"); }
+    if (!Array.isArray(entries)) throw new Error("代码商店条目必须是 JSON 数组");
+    entries.forEach((entry, index) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("代码商店第 " + (index + 1) + " 条必须是 JSON 对象");
+      if (!entry.id || !entry.name || !entry.code) throw new Error("代码商店第 " + (index + 1) + " 条缺少 id / name / code");
+      if (entry.category && !["shell-permission", "terminal"].includes(entry.category)) throw new Error("代码商店第 " + (index + 1) + " 条 category 只能是 shell-permission 或 terminal");
+      if (entry.status && !["pending", "approved", "rejected"].includes(entry.status)) throw new Error("代码商店第 " + (index + 1) + " 条 status 只能是 pending / approved / rejected");
+    });
+    return {schema: 1, action: "reserved", data: {codeStore: {
+      schema: 1,
+      status: $("csStatus").value,
+      reviewMode: $("csReviewMode").value,
+      notice: $("csNotice").value.trim(),
+      entries: entries,
+      updatedAt: new Date().toISOString()
+    }}};
+  }
   if (kind === "announcement") {
     return {schema: 1, action: "announcement", data: {
       schema: 1,
@@ -159,11 +230,15 @@ function buildPayload(kind) {
       }
     }};
   }
-  let features = {}, instructions = [], engine = {};
+  let features = {}, engine = {};
   try { features = JSON.parse($("resFeatures").value); } catch (_) { throw new Error("更多功能 JSON 格式有误"); }
-  try { instructions = JSON.parse($("resInstructions").value); } catch (_) { throw new Error("指令商店 JSON 格式有误"); }
   try { engine = JSON.parse($("resEngine").value); } catch (_) { throw new Error("状态引擎 JSON 格式有误"); }
-  return {schema: 1, action: "reserved", data: {featureFlags: features, instructionStore: instructions, stateEngine: engine}};
+  return {schema: 1, action: "reserved", data: {featureFlags: features, stateEngine: engine}};
+}
+
+function isAllowedApkUrl(url) {
+  return String(url || "").startsWith("https://github.com/zoop0/Saltfish-Shell/releases/download/") ||
+    String(url || "").startsWith("https://zoop0.github.io/Saltfish-Shell/apk/");
 }
 
 function validate(kind) {
@@ -174,7 +249,7 @@ function validate(kind) {
     if (d.status === "published") {
       if (!d.versionName) throw new Error("请填写版本名");
       if (!(d.versionCode > 0)) throw new Error("versionCode 必须大于 0");
-      if (!d.apk.downloadUrl.startsWith("https://github.com/zoop0/Saltfish-Shell/releases/download/")) throw new Error("APK 下载地址必须是本仓库 Releases 的下载链接");
+      if (!isAllowedApkUrl(d.apk.downloadUrl)) throw new Error("APK 下载地址必须是本仓库 Releases 或 Pages 后台文件目录的下载链接");
       if (!/^[0-9a-f]{64}$/.test(d.apk.sha256)) throw new Error("SHA-256 必须是 64 位十六进制");
     }
   }
@@ -205,7 +280,7 @@ function switchTab(tab) {
   currentTab = tab;
   submitting = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ["announcement", "stable", "beta", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
+  ["upload", "announcement", "stable", "beta", "codestore", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
   try { updatePreview(); } catch (_) {}
 }
 
@@ -238,8 +313,14 @@ async function loadState() {
   fillUpdate("beta", beta);
   if (reserved) {
     if (reserved.featureFlags) $("resFeatures").value = JSON.stringify(reserved.featureFlags, null, 2);
-    if (reserved.instructionStore) $("resInstructions").value = JSON.stringify(reserved.instructionStore, null, 2);
     if (reserved.stateEngine) $("resEngine").value = JSON.stringify(reserved.stateEngine, null, 2);
+    const cs = reserved.codeStore;
+    if (cs) {
+      if (cs.status) $("csStatus").value = cs.status;
+      if (cs.reviewMode) $("csReviewMode").value = cs.reviewMode;
+      $("csNotice").value = cs.notice || "";
+      if (Array.isArray(cs.entries)) $("csEntries").value = JSON.stringify(cs.entries, null, 2);
+    }
   }
   $("backendState").textContent = "已读取当前线上状态 · 免密钥操作";
   $("backendSummary").textContent =
@@ -252,10 +333,158 @@ async function loadState() {
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 document.querySelectorAll("[data-submit]").forEach(b => b.addEventListener("click", () => submit(b.dataset.submit)));
 document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyPayload(b.dataset.copy)));
-["announcement", "stable", "beta", "reserved"].forEach(k => {
+["upload", "announcement", "stable", "beta", "codestore", "reserved"].forEach(k => {
   const panel = $("panel-" + k);
+  if (!panel) return;
   panel.addEventListener("input", () => { submitting = currentTab; try { updatePreview(); } catch (_) {} });
 });
+
+/* ---------- 主后台 APK 文件上传 ---------- */
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+function bytesToHex(buffer) {
+  return Array.from(new Uint8Array(buffer), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256OfFile(file) {
+  if (!window.crypto || !window.crypto.subtle) throw new Error("当前页面无法使用浏览器 SHA-256（需要 HTTPS 环境），请换用现代浏览器");
+  const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return bytesToHex(digest);
+}
+async function githubApi(path, token, options={}) {
+  const headers = {"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(options.headers||{})};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (options.body && typeof options.body !== "string") {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(options.body);
+  }
+  const response = await fetch("https://api.github.com/repos/zoop0/Saltfish-Shell" + path, {...options, headers});
+  if (!response.ok) {
+    const detail = await response.text();
+    if (response.status === 404 && options.allow404) return null;
+    if (response.status === 401) throw new Error("GitHub Token 无效或已过期（401）。请重新生成 Token 后再试。原始错误：" + detail.slice(0, 220));
+    if (response.status === 403) throw new Error("GitHub 拒绝操作（403）。请检查 Fine-grained PAT：Resource owner 选 zoop0、Repository access 勾选 Saltfish-Shell、Repository permissions → Contents 设为 Read and write；若刚改权限请重新生成 Token。原始错误：" + detail.slice(0, 260));
+    if (response.status === 404) throw new Error("找不到仓库或没有访问权限（404）。请检查 Token 是否只授权给了 zoop0/Saltfish-Shell。原始错误：" + detail.slice(0, 220));
+    throw new Error("GitHub API " + response.status + "：" + detail.slice(0, 400));
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+function guessApkVersion(fileName) {
+  const base = String(fileName || "").replace(/\.[^.]+$/, "");
+  let m = base.match(/(\d+\.\d+(?:\.\d+)*)[_-](\d{3,})/);
+  if (m) return {versionName: m[1], versionCode: m[2]};
+  m = base.match(/(\d+\.\d+(?:\.\d+)*)\.(\d{3,})/);
+  if (m) return {versionName: m[1], versionCode: m[2]};
+  m = base.match(/(\d+\.\d+(?:\.\d+)*)/);
+  if (m) return {versionName: m[1], versionCode: ""};
+  return {versionName: "", versionCode: ""};
+}
+function setUploadState(text, bad=false) {
+  const el = $("uploadApkState");
+  el.textContent = text;
+  el.className = "muted" + (bad ? " warn" : "");
+}
+function showNotice(text, bad=false) {
+  $("backendState").textContent = bad ? "操作失败" : "操作成功";
+  $("backendState").style.color = bad ? "var(--warn)" : "var(--ok)";
+  $("backendSummary").textContent = text;
+}
+function refreshUploadFileMeta() {
+  const input = $("uploadApkFile");
+  const file = input.files && input.files[0];
+  if (!file) { $("uploadFileMeta").textContent = "尚未选择文件"; return; }
+  const guess = guessApkVersion(file.name);
+  $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) +
+    (guess.versionName ? " · 识别到版本 " + guess.versionName + (guess.versionCode ? " (" + guess.versionCode + ")" : "") : "");
+}
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("读取 APK 文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+async function uploadApkFile() {
+  const file = $("uploadApkFile").files && $("uploadApkFile").files[0];
+  const token = $("uploadToken").value.trim();
+  if (!file) return setUploadState("请先选择 APK 文件。", true);
+  if (!/\.apk$/i.test(file.name)) return setUploadState("只能上传 .apk 文件。", true);
+  if (file.size > 95 * 1024 * 1024) return setUploadState("APK 超过 GitHub 内容接口约 100 MB 的单文件上限。", true);
+  if (!token) return setUploadState("请先填写 GitHub Token（仅当前页面内存使用）。", true);
+  const button = $("uploadApkBtn");
+  button.disabled = true;
+  const startedAt = Date.now();
+  const timer = setInterval(() => {
+    const sec = Math.round((Date.now() - startedAt) / 1000);
+    if (sec > 0) setUploadState($("uploadApkState").textContent.replace(/(（已用 \d+ 秒）)?$/, "（已用 " + sec + " 秒）"));
+  }, 1000);
+  try {
+    const channel = $("uploadChannel").value === "beta" ? "beta" : "stable";
+    setUploadState("① 正在读取 APK 并计算 SHA-256…");
+    const sha256 = await sha256OfFile(file);
+    const version = guessApkVersion(file.name);
+    const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || ("Saltfish_Shell_" + Date.now() + ".apk");
+    const finalName = /\.apk$/i.test(safeName) ? safeName : (safeName + ".apk");
+    const relPath = "docs/admin/apk/" + finalName;
+    const apiPath = "/contents/" + relPath.split("/").map(encodeURIComponent).join("/");
+    const pagesUrl = "https://zoop0.github.io/Saltfish-Shell/apk/" + encodeURIComponent(finalName);
+
+    setUploadState("② 正在验证 GitHub Token 并检查是否已有同名文件…");
+    await githubApi("", token);
+    const existing = await githubApi(apiPath + "?ref=master", token, {allow404: true});
+    if (existing && existing.sha) {
+      if (!confirm("仓库已存在 " + finalName + "，是否覆盖旧文件？")) {
+        setUploadState("已取消上传（未覆盖同名文件）。", true);
+        return;
+      }
+    }
+
+    setUploadState("③ 正在编码并上传 " + formatBytes(file.size) + " 到 GitHub（" + finalName + "），请勿关闭页面…");
+    const base64 = await fileToBase64(file);
+    const putBody = {
+      message: "upload(admin): add APK " + finalName,
+      content: base64,
+      branch: "master"
+    };
+    if (existing && existing.sha) putBody.sha = existing.sha;
+    await githubApi(apiPath, token, {method: "PUT", body: putBody});
+
+    const p = channel;
+    $(p + "Status").value = "published";
+    $(p + "Url").value = pagesUrl;
+    $(p + "Sha").value = sha256;
+    if (version.versionName) $(p + "VersionName").value = version.versionName;
+    if (version.versionCode) $(p + "VersionCode").value = version.versionCode;
+    if (version.versionName && !$(p + "Title").value.trim()) {
+      $(p + "Title").value = "Saltfish Shell " + version.versionName + (version.versionCode ? " (" + version.versionCode + ")" : "");
+    }
+    submitting = p;
+    switchTab(p);
+    try { updatePreview(); } catch (_) {}
+    const doneText = "APK 已上传到后台文件目录并回填到「" + (channel === "beta" ? "测试版（实验版 / CI）" : "正式版更新") + "」表单；GitHub Pages 约 1–3 分钟后生效，补充更新说明后点击「提交到后台」。";
+    setUploadState("✅ 已上传：" + finalName + "（" + formatBytes(file.size) + "）\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl + "\n" + doneText, false);
+    showNotice(doneText + " 下载地址：" + pagesUrl);
+    $("uploadApkFile").value = "";
+    $("uploadFileMeta").textContent = "尚未选择文件";
+  } catch (e) {
+    setUploadState("上传失败：" + (e.message || String(e)), true);
+    showNotice("APK 上传失败：" + (e.message || String(e)), true);
+  } finally {
+    clearInterval(timer);
+    button.disabled = false;
+  }
+}
+$("uploadApkFile").addEventListener("change", refreshUploadFileMeta);
+$("uploadApkBtn").addEventListener("click", uploadApkFile);
+window.addEventListener("pagehide", () => { $("uploadToken").value = ""; });
 loadState();
 </script>
 </body>

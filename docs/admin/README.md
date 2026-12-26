@@ -67,3 +67,24 @@ base64 -w0 saltfish-release.jks
 管理页“上传最新 APK”区域中的“更新公告”只属于该次 APK 版本。它会随候选 Release 保存，只有官方产物验证通过并正式发布后，客户端才会在对应版本更新提示中展示。普通更新允许跳过；强制更新不允许跳过。发布普通公告不会触发更新，发布 APK 更新也不会改写普通公告。
 
 两类公告都不是应用关闭时送达的系统推送通知。普通公告需用户打开或返回应用后拉取；更新提示也需客户端检查更新。管理员 Token 仅在浏览器内存中使用；普通公告发布需要 Contents 写入权限，启动版本验证/发布工作流还需要 Actions 写入权限。
+
+## 主后台直接上传 APK（快捷通道）
+
+主管理页新增“上传 APK”栏目，适合管理员直接上传自己构建的新版本 APK：
+
+1. 在页面填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
+2. 选择 `.apk` 文件并选择要回填的渠道（正式版 / 测试版）。
+3. 页面通过 GitHub Contents API 把 APK 上传到仓库的 `docs/admin/apk/`（GitHub Pages 下载目录），自动计算 SHA-256、识别文件名中的版本名/版本号，然后把下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`、SHA-256、版本信息回填到对应渠道表单。
+4. 补全更新说明后点击“提交到后台”走原先的免密钥 Issue 流程；GitHub Pages 部署约需 1–3 分钟，稍后下载链接生效。需要完整源码重建与签名一致性验证时仍可使用 `advanced.html` 的验证发布流程。
+
+该快捷通道只上传文件并生成 Pages 下载链接，不执行源码重建校验、签名比对或强制验证；请确认 APK 确实由自己构建并核对版本信息后再提交更新清单。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
+
+## Shell 权限 / 终端代码商店（预留）
+
+主后台“代码商店（预留）”栏目用于保存后续代码商店的配置与待审核代码，写入 `docs/community/admin-config.json` 的 `codeStore` 字段：
+
+- `status`：`reserved`（预留未开放）/ `review`（内测审核中）/ `open`（已开放）/ `closed`（暂停提交）
+- `reviewMode`：`manual` / `manual_with_scan`
+- `entries`：代码条目数组，字段为 `id`、`name`、`category`（`shell-permission` 或 `terminal`）、`description`、`code`、`author`、`version`、`status`（`pending` / `approved` / `rejected`）、`reviewNote`
+
+当前仅预留后台配置入口，不影响现有 App；后续 App 端代码商店上线后直接读取该字段。审核通过前不会在 App 端展示。

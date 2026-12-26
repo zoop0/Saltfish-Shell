@@ -12,5 +12,12 @@
     "weather": "snow",
     "shakeToClear": true
   },
-  "updatedAt": ""
+  "updatedAt": "",
+  "codeStore": {
+    "schema": 1,
+    "status": "reserved",
+    "reviewMode": "manual",
+    "notice": "",
+    "entries": []
+  }
 }
