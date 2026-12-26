@@ -93,7 +93,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.sukisu.nova.ui.component.miuix.JellySwitchPreference as SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -123,10 +123,6 @@ fun SettingPagerMiuix(
     val anchorRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
     fun requester(anchor: String): BringIntoViewRequester =
         anchorRequesters.getOrPut(anchor) { BringIntoViewRequester() }
-    val bootAutostartPrefs = remember {
-        context.getSharedPreferences("saltfish_shell_boot_autostart", Context.MODE_PRIVATE)
-    }
-    var shellBootAutostart by remember { mutableStateOf(bootAutostartPrefs.getBoolean("enabled", false)) }
 
     LaunchedEffect(sectionRequest?.token) {
         val request = sectionRequest ?: return@LaunchedEffect
@@ -300,16 +296,6 @@ fun SettingPagerMiuix(
                             enabled = uiState.shellSuAdbOnlyStatus == "supported",
                             checked = uiState.isShellSuAdbOnlyEnabled,
                             onCheckedChange = actions.onSetShellSuAdbOnlyEnabled,
-                        )
-                        SwitchPreference(
-                            title = "开机自启",
-                            summary = "开机后自动恢复 Shell 激活（需已配对；无 root 时无线调试重启后关闭，可能需手动打开）",
-                            startAction = { Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = colorScheme.onBackground) },
-                            checked = shellBootAutostart,
-                            onCheckedChange = {
-                                shellBootAutostart = it
-                                bootAutostartPrefs.edit().putBoolean("enabled", it).apply()
-                            },
                         )
                     }
 

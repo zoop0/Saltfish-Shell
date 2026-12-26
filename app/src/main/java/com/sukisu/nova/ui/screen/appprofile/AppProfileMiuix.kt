@@ -88,7 +88,8 @@ import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.Switch
+import com.sukisu.nova.ui.component.material.JellySwitch
+import com.sukisu.nova.ui.component.material.JellySwitch as Switch
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -637,31 +638,11 @@ private fun ProfileBox(
 
 @Composable
 private fun SuperuserSwitch(checked: Boolean) {
-    // Match the thumb geometry and spring in Miuix 0.9.4. Keep the icon in
-    // logical start coordinates so that it follows the thumb in RTL as well.
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 25.dp else 4.dp,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 987f),
-        label = "superuser_check_offset",
+    // The enclosing card owns the click action; the switch itself only draws
+    // the Jelly Toggle and follows the same checked state.
+    JellySwitch(
+        checked = checked,
+        onCheckedChange = null,
+        modifier = Modifier.size(width = 52.dp, height = 28.dp),
     )
-    Box(Modifier.size(width = 49.dp, height = 28.dp)) {
-        // The enclosing card owns the click action and switch semantics.
-        Switch(checked = checked, onCheckedChange = null)
-        if (checked) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                    .size(20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-    }
 }

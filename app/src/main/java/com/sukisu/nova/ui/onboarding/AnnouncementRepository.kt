@@ -51,7 +51,7 @@ object AnnouncementRepository {
     suspend fun fetch(context: Context): RemoteAnnouncement? = withContext(Dispatchers.IO) {
         runCatching {
             val client = ksuApp.okhttpClient.newBuilder()
-                .callTimeout(6, TimeUnit.SECONDS)
+                .callTimeout(2200, TimeUnit.MILLISECONDS)
                 .build()
             val raw = RemoteManifestClient.fetchText(
                 client,

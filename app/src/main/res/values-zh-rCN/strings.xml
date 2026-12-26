@@ -1849,14 +1849,12 @@
     <string name="activation_no_debug_desc">免输入配对码：顶部灵动岛逐步引导，自动读取配对码完成配对与连接，成功后显示圆圈对勾动画。</string>
 
     <string name="activation_wireless">无线调试</string>
-    <string name="activation_wireless_desc">Android 11 及以上 / 以 Android 11 为基础的鸿蒙：使用系统无线调试配对码，并行发现并自动重连</string>
+    <string name="activation_wireless_desc">Android 11 及以上 / 以 Android 11 为基础的鸿蒙：配对一次后复用同一把密钥，直接连接并验证 UID 2000</string>
     <string name="activation_wireless_auto">免手动调试激活</string>
     <string name="activation_wireless_auto_desc">通过无障碍服务读取 Android 无线调试页面上的配对码，并自动提交。</string>
     <string name="activation_accessibility_required">请先开启 Saltfish Shell 的配对无障碍服务，返回后会继续激活。</string>
     <string name="activation_wireless_auto_hint">此功能仅在本次激活过程中读取 Android 设置中的配对码页面。若设备不向无障碍服务提供配对码，请使用普通无线配对输入方式。开启无线调试及系统确认仍由你操作。</string>
     <string name="pairing_accessibility_service_description">仅在免手动无线激活期间读取 Android 设置中可见的配对码，并提交给 Saltfish Shell；忽略其他应用的内容。</string>
-    <string name="activation_terminal">终端激活</string>
-    <string name="activation_terminal_desc">无需 Shell 权限：应用内本地脚本终端，只需允许“修改系统设置”即可直接执行脚本。</string>
     <string name="activation_pc">电脑调试</string>
     <string name="activation_pc_code">电脑调试 · 代码调试</string>
     <string name="activation_pc_code_desc">通过电脑执行配对与连接命令</string>
@@ -2149,7 +2147,7 @@
     <string name="app_settings_author_home_summary">查看作者与项目维护信息</string>
 
     <string name="activation_tcp_direct">TCP 直连激活</string>
-    <string name="activation_tcp_direct_desc">Android 10 及以下，或无线配对不可用时：电脑执行 adb tcpip 5555 后连接 127.0.0.1:5555</string>
+    <string name="activation_tcp_direct_desc">Android 10 及以下没有系统无线调试，普通应用无法免电脑自行取得 UID 2000；需电脑执行一次 adb tcpip 5555（或设备已 Root / 厂商提供“网络 ADB”开关），再连接 127.0.0.1:5555</string>
     <string name="pairing_host_label">配对 IP</string>
     <string name="pairing_manual_ip_hint">填写系统“使用配对码配对设备”页面显示的 IP 和配对端口（不是无线调试主页面的连接端口），再输入六位配对码。</string>
     <string name="pairing_wrong_port_error">配对端口无响应，或误用了连接端口。请填写系统“使用配对码配对设备”弹窗里的配对端口，保持弹窗打开后重试。</string>
@@ -2157,7 +2155,7 @@
     <string name="pairing_timeout_error">连接配对端口超时。请保持系统配对弹窗打开、核对端口后重试。</string>
     <string name="adb_tcp_connect_timeout">无法连接 ADB TCP 端口。请用数据线连接电脑执行 adb tcpip 5555，保持 USB 调试开启后重试。</string>
     <string name="adb_tcp_title">TCP 直连激活（adb tcpip 5555）</string>
-    <string name="adb_tcp_steps">1. 打开 USB 调试，用数据线把手机连接到电脑。\n2. 在电脑命令行执行：adb tcpip 5555\n3. 拔掉或保留数据线，点击下方“连接 TCP”；手机弹出“允许 USB 调试吗？”时点“允许”。\n4. 应用会连接 127.0.0.1:5555 并校验 Shell UID 2000。重启后会尝试自动重连；端口失效时请重新执行 adb tcpip 5555。</string>
+    <string name="adb_tcp_steps">Android 10 及以下没有系统“无线调试”，普通应用无法不借助电脑直接取得 ADB Shell 权限。\n1. 打开 USB 调试，用数据线连接电脑。\n2. 电脑命令行执行一次：adb tcpip 5555（已 Root 或厂商设置里有“网络 ADB”开关的设备可直接开启后跳到第 3 步）。\n3. 点击下方“连接 TCP”；手机弹出“允许 USB 调试吗？”时点“允许”。\n4. 应用会连接 127.0.0.1:5555 并校验 Shell UID 2000；重启后不会自动重连，需要时请再点一次连接。</string>
     <string name="adb_tcp_host_label">ADB TCP 地址</string>
     <string name="adb_tcp_port_label">ADB TCP 端口</string>
     <string name="adb_tcp_connect_button">连接 TCP</string>

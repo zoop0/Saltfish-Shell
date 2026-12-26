@@ -148,7 +148,7 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
                     "用 USB 数据线把手机连接到电脑，并开启手机的“USB 调试”。",
                     "下载完成且检测到 USB 连接后，本页卡片会自动翻到反面显示电脑信息与状态。",
                     "点击“启动”，在手机端输入电脑工具内置的获取 ADB 权限指令。",
-                    "指令执行完成后后台会自动执行 Shizuku 启动命令并打开“禁止权限监控”，底部提示已成功获取权限。",
+                    "指令执行完成后应用会自动连接并校验真实 Shell 权限（UID 2000），成功后底部显示“已激活 · 工作中”。",
                 ),
             )
 
@@ -221,7 +221,7 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
 
             if (shellActive) {
                 Text(
-                    "已成功获取权限：后台已自动执行 Shizuku 启动命令，并尝试开启“禁止权限监控”。",
+                    "已成功获取权限：已校验 Shell UID 2000，当前状态为“工作中”。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )

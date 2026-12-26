@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,57 +35,65 @@ internal const val BETA_UPDATE_MANIFEST_URL =
 fun AppUpdateGate(enabled: Boolean) {
     val context = LocalContext.current
     val uiMode = LocalUiMode.current
+    val startupState by AppStartupPrefetch.state.collectAsState()
     var update by remember { mutableStateOf<LatestVersionInfo?>(null) }
     var updateIsBeta by remember { mutableStateOf(false) }
-    var hasCompletedInitialCheck by remember { mutableStateOf(false) }
-    var refreshCounter by remember { mutableStateOf(0) }
     var skippedVersionCode by remember { mutableStateOf(0L) }
-    var handledManualRequestId by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { AppUpdateChannelPreference.load(context) }
+    var handledManualRequestId by remember { mutableIntStateOf(0) }
+    var resumeCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        AppUpdateChannelPreference.load(context)
+        AppStartupPrefetch.start(context)
+    }
     val betaChannel = AppUpdateChannelPreference.betaEnabled
     val manualRequestId = AppUpdateRequest.requestId
+
+    // Warm-up is launched in MainActivity.onCreate together with the splash;
+    // gates only consume its StateFlow. Returning to foreground silently
+    // refreshes the manifests without blocking anything.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (hasCompletedInitialCheck) refreshCounter += 1
+        resumeCount += 1
+        if (resumeCount > 1) AppStartupPrefetch.refreshUpdates(context)
     }
 
-    LaunchedEffect(enabled, refreshCounter, betaChannel, manualRequestId) {
-        val manualCheck = manualRequestId > handledManualRequestId
-        if ((!enabled && !manualCheck) || BuildConfig.IS_PR_BUILD) {
-            if (manualCheck) {
-                handledManualRequestId = manualRequestId
-                AppUpdateRequest.reportResult(AppUpdateRequest.Status.Unsupported)
-            }
+    val channelReady = if (betaChannel) startupState.betaReady else startupState.stableReady
+    val channelCandidate = if (betaChannel) startupState.betaCandidate else startupState.stableCandidate
+
+    LaunchedEffect(enabled, channelReady, channelCandidate?.versionCode, channelCandidate?.forceUpdate, betaChannel) {
+        if (!enabled || BuildConfig.IS_PR_BUILD || !channelReady) return@LaunchedEffect
+        val candidate = channelCandidate
+        val effectiveForce = candidate != null && !betaChannel && candidate.forceUpdate
+        if (candidate != null && (effectiveForce || candidate.versionCode != skippedVersionCode)) {
+            updateIsBeta = betaChannel
+            update = candidate
+        }
+    }
+
+    LaunchedEffect(manualRequestId) {
+        if (manualRequestId <= handledManualRequestId) return@LaunchedEffect
+        handledManualRequestId = manualRequestId
+        if (BuildConfig.IS_PR_BUILD) {
+            AppUpdateRequest.reportResult(AppUpdateRequest.Status.Unsupported)
             return@LaunchedEffect
         }
-        if (manualCheck) handledManualRequestId = manualRequestId
         val result = AppUpdateChecker.check(betaChannel)
-        // A temporary network failure must not dismiss a forced-update gate
-        // that was already shown. A successfully fetched disabled/invalid manifest may clear it.
         if (result.isSuccess) {
             val candidate = result.getOrNull()
-            // Every cold start (and every return to foreground) re-reads the
-            // backend manifest and immediately shows a newly published release.
-            // "Skip" only suppresses that version for the current process so a
-            // later cold start can still detect a newly posted update.
-            val effectiveForce = candidate != null && !betaChannel && candidate.forceUpdate
-            if (candidate != null) updateIsBeta = betaChannel
-            update = candidate?.takeIf {
-                effectiveForce || manualCheck || it.versionCode != skippedVersionCode
+            if (candidate != null) {
+                updateIsBeta = betaChannel
+                update = candidate
             }
-            if (manualCheck) {
-                AppUpdateRequest.reportResult(
-                    if (candidate == null) AppUpdateRequest.Status.NoUpdate
-                    else AppUpdateRequest.Status.Available(candidate.versionName)
-                )
-            }
-        } else if (manualCheck) {
+            AppUpdateRequest.reportResult(
+                if (candidate == null) AppUpdateRequest.Status.NoUpdate
+                else AppUpdateRequest.Status.Available(candidate.versionName)
+            )
+        } else {
             AppUpdateRequest.reportResult(
                 AppUpdateRequest.Status.Failed(
                     result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() } ?: "network error"
                 )
             )
         }
-        hasCompletedInitialCheck = true
     }
 
     val currentUpdate = update ?: return

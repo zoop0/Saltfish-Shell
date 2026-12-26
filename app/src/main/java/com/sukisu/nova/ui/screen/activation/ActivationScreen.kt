@@ -70,9 +70,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbPairingService
-import com.sukisu.nova.adb.AdbSavedConnections
 import com.sukisu.nova.adb.PairingCodeAccessibilityService
-import com.sukisu.nova.adb.SavedAdbConnection
 import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
@@ -85,7 +83,6 @@ private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
     TCP_DIRECT(R.string.activation_tcp_direct, R.string.activation_tcp_direct_desc),
     NO_DEBUG(R.string.activation_no_debug, R.string.activation_no_debug_desc),
-    TERMINAL(R.string.activation_terminal, R.string.activation_terminal_desc),
     PC_CODE(R.string.activation_pc_code, R.string.activation_pc_code_desc),
     PC_TOOL(R.string.activation_pc_tool, R.string.activation_pc_tool_desc),
 }
@@ -103,7 +100,6 @@ fun ActivationScreen(onBack: () -> Unit) {
         val allowed = if (legacyTcpOnly) {
             last != null && last in setOf(
                 ActivationMethod.TCP_DIRECT,
-                ActivationMethod.TERMINAL,
                 ActivationMethod.PC_CODE,
                 ActivationMethod.PC_TOOL,
             )
@@ -124,13 +120,9 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
     var isConnecting by remember { mutableStateOf(false) }
     val pairingPrefs = remember { context.getSharedPreferences(AdbPairingService.PREFS, 0) }
-    val savedPrefs = remember { context.getSharedPreferences(AdbPairingService.SAVED_PREFS, 0) }
     var pairingState by remember { mutableStateOf(pairingPrefs.getString("state", "idle") ?: "idle") }
     var pairingMessage by remember { mutableStateOf(pairingPrefs.getString("result", "").orEmpty()) }
     var pairingError by remember { mutableStateOf<String?>(null) }
-    var wirelessReminder by remember { mutableStateOf(false) }
-    var savedConnections by remember { mutableStateOf(AdbSavedConnections.load(context)) }
-    var forgetTarget by remember { mutableStateOf<SavedAdbConnection?>(null) }
     var showPairingDialog by remember { mutableStateOf(false) }
     var pairingHostInput by remember { mutableStateOf("127.0.0.1") }
     var pairingPortInput by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()) }
@@ -150,10 +142,6 @@ fun ActivationScreen(onBack: () -> Unit) {
     var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
     var pendingOpenSettings by remember { mutableStateOf(true) }
     var pendingFreshPairing by remember { mutableStateOf(false) }
-
-    fun refreshSaved() {
-        savedConnections = AdbSavedConnections.load(context)
-    }
 
     fun applyPairingState(currentState: String, resultText: String? = null) {
         pairingState = currentState
@@ -190,9 +178,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (shellActive) {
             isConnecting = false
             pairingError = null
-            wirelessReminder = false
-            status = context.getString(R.string.activation_connected)
-            refreshSaved()
+                status = context.getString(R.string.activation_connected)
         } else if (status == context.getString(R.string.activation_connected)) {
             status = context.getString(R.string.activation_not_activated)
         }
@@ -210,16 +196,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                 if (activated) {
                     status = context.getString(R.string.activation_connected)
                     pairingError = null
-                    wirelessReminder = false
-                    refreshSaved()
-                } else {
+                                    } else {
                     status = context.getString(R.string.activation_not_activated)
                     if (selected == ActivationMethod.TCP_DIRECT) {
                         // TCP-direct errors stay inline in the panel instead of
                         // popping the wireless pairing result dialog.
                         pairingError = null
-                        wirelessReminder = false
-                        status = if (currentState in setOf("connecting", "working")) {
+                                        status = if (currentState in setOf("connecting", "working")) {
                             context.getString(R.string.activation_wait_auth)
                         } else {
                             context.getString(R.string.activation_not_activated)
@@ -232,12 +215,10 @@ fun ActivationScreen(onBack: () -> Unit) {
                         // "not activated" on every preferences update.
                         status = waitingStatusFor(currentState)
                         if (currentState in setOf("working", "connecting")) {
-                            wirelessReminder = false
-                            pairingError = null
+                                                pairingError = null
                         }
                     } else if ((currentState == "failed" || currentState == "waiting_wireless") && needsWireless) {
-                        pairingError = null
-                        wirelessReminder = true
+                        pairingError = statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
                     } else if (currentState == "failed" && key == "result") {
                         pairingError = statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
                     }
@@ -248,18 +229,9 @@ fun ActivationScreen(onBack: () -> Unit) {
         onDispose { pairingPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    DisposableEffect(savedPrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == "devices_json" || key == "host" || key == "port") refreshSaved()
-        }
-        savedPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { savedPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
         applyPairingState(pairingPrefs.getString("state", "idle") ?: "idle")
-        refreshSaved()
         if (selected == ActivationMethod.WIRELESS &&
             pairingState in setOf("searching", "found") &&
             !accessibilityEnabled
@@ -269,17 +241,14 @@ fun ActivationScreen(onBack: () -> Unit) {
             // of waiting for mDNS discovery.
             showPairingDialog = true
         }
-        if (selected == ActivationMethod.WIRELESS && pairingState == "waiting_wireless") wirelessReminder = true
         if (hasCurrentActivation()) {
             status = context.getString(R.string.activation_connected)
             pairingError = null
-            wirelessReminder = false
-        } else {
+            } else {
             status = context.getString(R.string.activation_not_activated)
             if (selected == ActivationMethod.TCP_DIRECT) {
                 pairingError = null
-                wirelessReminder = false
-                if (pairingState in setOf("connecting", "working")) {
+                        if (pairingState in setOf("connecting", "working")) {
                     status = context.getString(R.string.activation_wait_auth)
                 }
             } else if (selected == ActivationMethod.WIRELESS &&
@@ -291,15 +260,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                 status = waitingStatusFor(pairingState)
                 if (pairingState in setOf("working", "connecting")) {
                     pairingError = null
-                    wirelessReminder = false
-                }
+                            }
             } else if (pairingState == "failed" || pairingState == "waiting_wireless") {
-                if (pairingPrefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)) {
-                    pairingError = null
-                    wirelessReminder = true
-                } else {
-                    pairingError = pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
-                }
+                pairingError = pairingPrefs.getString("result", null)?.takeIf { it.isNotBlank() }
             }
         }
     }
@@ -319,7 +282,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
-    fun launchPairingFlow(openSettings: Boolean, fresh: Boolean = false) {
+    fun launchPairingFlow(openSettings: Boolean, fresh: Boolean = false, openManualDialog: Boolean = true) {
         if (ShellActivation.isActive(context)) {
             isConnecting = false
             showPairingDialog = false
@@ -329,7 +292,6 @@ fun ActivationScreen(onBack: () -> Unit) {
         pendingOpenSettings = openSettings
         pendingFreshPairing = fresh
         pairingError = null
-        wirelessReminder = false
         pairingPrefs.edit().putBoolean("auto_capture_submitted", false).apply()
         val notificationPermissionMissing = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -340,7 +302,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (startPairingService(context, reconnect = false, fresh = fresh)) {
             if (openSettings) {
                 openSelectedDebugSettings(context, selected)
-            } else {
+            } else if (openManualDialog) {
                 showPairingDialog = true
             }
         } else {
@@ -350,7 +312,14 @@ fun ActivationScreen(onBack: () -> Unit) {
     }
 
     fun beginWirelessPairing() {
-        launchPairingFlow(openSettings = true)
+        val alreadyPaired = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
+        if (alreadyPaired) {
+            // Shizuku-style one-tap start: reuse the paired key, stay on the
+            // waiting page and never jump back into system settings.
+            launchPairingFlow(openSettings = false, fresh = false, openManualDialog = false)
+        } else {
+            launchPairingFlow(openSettings = true)
+        }
     }
 
     /** Explicit "pair now" action: always starts a fresh pairing-code exchange. */
@@ -391,7 +360,6 @@ fun ActivationScreen(onBack: () -> Unit) {
             return
         }
         pairingError = null
-        wirelessReminder = false
         isConnecting = true
         status = context.getString(R.string.activation_wait_auth)
         val started = runCatching {
@@ -405,15 +373,6 @@ fun ActivationScreen(onBack: () -> Unit) {
             isConnecting = false
             status = "无法启动 TCP 连接服务，请重试。"
         }
-    }
-
-    fun reconnectRecord(record: SavedAdbConnection) {
-        if (isConnecting && pairingState == "connecting") return
-        pairingError = null
-        wirelessReminder = false
-        isConnecting = true
-        status = context.getString(R.string.activation_wait_auth)
-        startPairingService(context, reconnect = true)
     }
 
     val localNetworkPermission = rememberLauncherForActivityResult(
@@ -433,7 +392,7 @@ fun ActivationScreen(onBack: () -> Unit) {
     // session becomes active, revealing "已激活 · 工作中".
     val waitingForShell = !legacyTcpOnly && selected == ActivationMethod.WIRELESS &&
         !shellActive && isWaitingForShellState(pairingState) &&
-        !showPairingDialog && !wirelessReminder && pairingError == null
+        !showPairingDialog && pairingError == null
     if (waitingForShell) {
         AlertDialog(
             onDismissRequest = { },
@@ -568,44 +527,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         )
     }
 
-    // Forget a saved record (long-press on the record card, like aShell You).
-    forgetTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { forgetTarget = null },
-            title = { Text("忘记此设备？") },
-            text = { Text("将移除 ${target.name}（${target.host}:${target.port}）的配对记录。ADB 密钥会保留，下次仍可重新配对。") },
-            confirmButton = {
-                Button(onClick = {
-                    if (pairingState in setOf("connecting", "connected")) {
-                        runCatching { context.startService(AdbPairingService.disconnectIntent(context)) }
-                    }
-                    AdbSavedConnections.remove(context, target.id)
-                    refreshSaved()
-                    forgetTarget = null
-                }) { Text("忘记") }
-            },
-            dismissButton = {
-                TextButton(onClick = { forgetTarget = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    }
-
-    if (wirelessReminder && !hasCurrentActivation()) {
-        AlertDialog(
-            onDismissRequest = { wirelessReminder = false },
-            title = { Text("无线调试未打开") },
-            text = { Text("检测到系统无线调试没有开启，后台无法自动连接。请先打开系统“无线调试”，再点击已保存的连接即可直接重连。") },
-            confirmButton = {
-                Button(onClick = {
-                    wirelessReminder = false
-                    openSelectedDebugSettings(context, ActivationMethod.WIRELESS)
-                }) { Text("去打开无线调试") }
-            },
-            dismissButton = {
-                TextButton(onClick = { wirelessReminder = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    } else pairingError?.let { message ->
+    pairingError?.let { message ->
         val pairedKey = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
         if (pairedKey) {
             AlertDialog(
@@ -710,10 +632,6 @@ fun ActivationScreen(onBack: () -> Unit) {
                                         navigator.push(Route.NoDebugActivation)
                                         isConnecting = false
                                     }
-                                    ActivationMethod.TERMINAL -> {
-                                        navigator.push(Route.TerminalActivation)
-                                        isConnecting = false
-                                    }
                                     ActivationMethod.PC_CODE -> {
                                         navigator.push(Route.PcCodeGuide)
                                         isConnecting = false
@@ -774,7 +692,6 @@ fun ActivationScreen(onBack: () -> Unit) {
                         } else {
                             MethodRow(ActivationMethod.TCP_DIRECT, selected) { selected = it }
                         }
-                        MethodRow(ActivationMethod.TERMINAL, selected) { selected = it }
                         MethodSectionHeader(stringResource(R.string.activation_pc))
                         MethodRow(ActivationMethod.PC_CODE, selected) { selected = it }
                         MethodRow(ActivationMethod.PC_TOOL, selected) { selected = it }
@@ -800,21 +717,18 @@ fun ActivationScreen(onBack: () -> Unit) {
                 )
             } else if (selected == ActivationMethod.WIRELESS) {
                 WirelessAdbPanel(
-                    savedConnections = savedConnections,
                     pairingState = pairingState,
                     pairingMessage = pairingMessage,
                     accessibilityEnabled = accessibilityEnabled,
                     isConnected = shellActive,
-                    onReconnect = { record -> reconnectRecord(record) },
+                    hasPairedKey = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false),
                     onDisconnect = {
                         isConnecting = false
                         runCatching { context.startService(AdbPairingService.disconnectIntent(context)) }
                         status = context.getString(R.string.activation_not_activated)
                     },
-                    onForget = { record -> forgetTarget = record },
-                    onOpenPairing = {
-                        if (savedConnections.isEmpty()) beginWirelessPairing() else beginFreshWirelessPairing()
-                    },
+                    onOpenPairing = { beginWirelessPairing() },
+                    onRepair = { beginFreshWirelessPairing() },
                     onOpenManualPairing = { openManualPairingDialog() },
                     onEnableAccessibility = { openAccessibilitySettings(context) },
                 )
@@ -930,15 +844,14 @@ private fun TcpDirectAdbPanel(
 
 @Composable
 private fun WirelessAdbPanel(
-    savedConnections: List<SavedAdbConnection>,
     pairingState: String,
     pairingMessage: String,
     accessibilityEnabled: Boolean,
     isConnected: Boolean,
-    onReconnect: (SavedAdbConnection) -> Unit,
+    hasPairedKey: Boolean,
     onDisconnect: () -> Unit,
-    onForget: (SavedAdbConnection) -> Unit,
     onOpenPairing: () -> Unit,
+    onRepair: () -> Unit,
     onOpenManualPairing: () -> Unit,
     onEnableAccessibility: () -> Unit,
 ) {
@@ -948,10 +861,7 @@ private fun WirelessAdbPanel(
     val busy = reconnecting || findingPairing
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (busy) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
+            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -968,8 +878,7 @@ private fun WirelessAdbPanel(
                                 "searching" -> "正在查找配对服务…"
                                 "found" -> "已发现配对服务，等待配对码"
                                 "working" -> "正在验证配对码…"
-                                else -> if (accessibilityEnabled) "已配对，正在自动获取 Shell 权限…"
-                                else "正在获取 Shell 权限…"
+                                else -> "正在连接，等待进入工作状态…"
                             },
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -977,9 +886,9 @@ private fun WirelessAdbPanel(
                         Text(
                             pairingMessage.ifBlank {
                                 when (pairingState) {
-                                    "found" -> "请查看系统配对码弹窗，或点下方“输入配对码”。"
-                                    "connecting", "working" -> "配对密钥已保存，不再重复配对；成功后自动显示“已激活 · 工作中”。"
-                                    else -> "保持系统“无线调试”开启，配对成功后会自动连接。"
+                                    "found" -> "查看系统配对码弹窗，或在下方手动输入配对码。"
+                                    "working" -> "正在用同一把密钥完成配对。"
+                                    else -> "成功后会自动获取 Shell 权限并显示“已激活 · 工作中”。"
                                 }
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -990,11 +899,7 @@ private fun WirelessAdbPanel(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1002,12 +907,12 @@ private fun WirelessAdbPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Rounded.Wifi, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Text("连接信息", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("无线调试", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     val statusText = when {
                         connected -> "工作中"
                         busy -> "连接中"
-                        savedConnections.isNotEmpty() -> "未连接"
-                        else -> "待配对"
+                        pairingState == "failed" -> "未连接"
+                        else -> if (hasPairedKey) "已配对" else "待配对"
                     }
                     val statusColor = when {
                         connected -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
@@ -1015,165 +920,47 @@ private fun WirelessAdbPanel(
                         else -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Surface(shape = RoundedCornerShape(50), color = statusColor.first) {
-                        Text(
-                            statusText,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = statusColor.second,
-                        )
-                    }
-                }
-
-                if (savedConnections.isEmpty()) {
-                    Text(
-                        "还没有连接记录。点击下方“无线调试配对”开始；配对成功后会自动连接，并在这里记录设备与端口。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    savedConnections.forEachIndexed { index, record ->
-                        ConnectionInfoRow(
-                            record = record,
-                            isConnected = connected && index == 0,
-                            isReconnecting = reconnecting && index == 0 && !connected,
-                            onReconnect = { onReconnect(record) },
-                            onDisconnect = onDisconnect,
-                            onForget = { onForget(record) },
-                        )
-                    }
-                }
-
-                if (!connected) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Button(onClick = onOpenPairing, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(6.dp))
-                            Text(if (savedConnections.isEmpty()) "无线调试配对" else "重新配对")
-                        }
-                        OutlinedButton(onClick = onOpenManualPairing) {
-                            Text("输入配对码")
-                        }
-                    }
-                } else {
-                    Text(
-                        "已激活 · 工作中，无需重复配对。",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (accessibilityEnabled) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
-                        Text(
-                            "无障碍自动读取配对码已开启",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        TextButton(
-                            onClick = onEnableAccessibility,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        ) {
-                            Text("开启无障碍自动读取配对码", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    if (savedConnections.isNotEmpty()) {
-                        Text(
-                            "· 长按记录可忘记",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ConnectionInfoRow(
-    record: SavedAdbConnection,
-    isConnected: Boolean,
-    isReconnecting: Boolean,
-    onReconnect: () -> Unit,
-    onDisconnect: () -> Unit,
-    onForget: () -> Unit,
-) {
-    val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
-    val lastConnected = remember(record.lastConnectedAt) {
-        if (record.lastConnectedAt > 0L) timeFormat.format(Date(record.lastConnectedAt)) else "刚刚"
-    }
-    val click = {
-        if (!isConnected && !isReconnecting) onReconnect()
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = click, onLongClick = onForget),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(record.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                    if (record.isOwnDevice) {
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                            Text(
-                                "本机",
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                        }
-                    }
-                    if (isConnected) {
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                            Text(
-                                "已激活",
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
+                        Text(statusText, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = statusColor.second)
                     }
                 }
                 Text(
-                    "${record.host}:${record.port} · 上次连接 $lastConnected${if (isReconnecting) " · 正在重连…" else ""}",
-                    style = MaterialTheme.typography.labelSmall,
+                    when {
+                        connected -> "已激活 · 工作中。Shell 权限已验证为 UID 2000，无需重复配对。"
+                        hasPairedKey -> "配对密钥已就绪：点“一键连接”直接连接并验证，不再重复配对。"
+                        else -> "点“配对并连接”生成配对码，完成后自动连接并进入工作状态。"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
                 )
-            }
-            when {
-                isReconnecting -> TextButton(onClick = onDisconnect, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                    Text("取消")
+                if (!connected) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = onOpenPairing, enabled = !busy, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.Wifi, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(if (hasPairedKey) "一键连接" else "配对并连接")
+                        }
+                        OutlinedButton(onClick = onOpenManualPairing, enabled = !busy) { Text("输入配对码") }
+                    }
+                    if (hasPairedKey) {
+                        TextButton(onClick = onRepair, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                            Text("重新配对（生成新的配对码）", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("已激活 · 工作中", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                        OutlinedButton(onClick = onDisconnect) { Text("断开") }
+                    }
                 }
-                isConnected -> OutlinedButton(
-                    onClick = onDisconnect,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) { Text("断开") }
-                else -> Button(
-                    onClick = onReconnect,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("重连")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (accessibilityEnabled) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+                        Text("无障碍自动读取配对码已开启", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        TextButton(onClick = onEnableAccessibility, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                            Text("开启无障碍自动读取配对码", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             }
         }

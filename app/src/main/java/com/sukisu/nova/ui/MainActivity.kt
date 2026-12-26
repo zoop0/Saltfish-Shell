@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.ui.component.AppUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
+import com.sukisu.nova.ui.component.AppStartupPrefetch
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
@@ -109,7 +110,6 @@ import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ui.screen.activation.NoDebugActivationScreen
-import com.sukisu.nova.ui.screen.activation.TerminalActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
 import com.sukisu.nova.ui.screen.appicon.AppIconScreen
@@ -204,6 +204,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Start backend warm-up immediately; screens only consume its cached
+        // StateFlow, so there is no network wait after the splash.
+        AppStartupPrefetch.start(applicationContext)
         if (ThemeTrialManager.isActive(this)) {
             ViewModelProvider(this)[SettingsViewModel::class.java]
                 .restoreThemeTrial(this, taskId)
@@ -396,8 +399,6 @@ class MainActivity : ComponentActivity() {
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.NoDebugActivation>(swipeDismiss = swipeDismiss) { NoDebugActivationScreen(onBack = { navigator.pop() }) }
-                            entry<Route.TerminalActivation>(swipeDismiss = swipeDismiss) { TerminalActivationScreen(onBack = { navigator.pop() }) }
-                            entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
                             entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {

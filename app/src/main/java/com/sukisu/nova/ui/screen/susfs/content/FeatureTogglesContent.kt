@@ -10,7 +10,7 @@ import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.component.material.SegmentedColumn
 import com.sukisu.nova.ui.component.material.SegmentedSwitchItem
 import com.sukisu.nova.ui.component.miuix.AppCard
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.sukisu.nova.ui.component.miuix.JellySwitchPreference as SwitchPreference
 
 @Composable
 fun FeatureTogglesContent(

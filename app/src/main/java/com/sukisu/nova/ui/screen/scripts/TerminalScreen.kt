@@ -61,7 +61,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbClient
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.adb.ShellPostActivation
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.util.TerminalCommandHistory
@@ -536,7 +535,6 @@ private fun runStartupDiagnostic(
                         .putInt("shell_uid", 2000)
                         .apply()
                     if (!ShellUptime.snapshot(prefs, currentBoot).running) ShellUptime.start(prefs, currentBoot)
-                    ShellPostActivation.runAsync(context)
                     text += "\n\n" + context.getString(R.string.terminal_auto_check_adb_success)
                 } else {
                     text += "\n\n" + context.getString(R.string.terminal_local_ready, uid.orEmpty().ifBlank { "?" })

@@ -27,7 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.sukisu.nova.ui.component.material.JellySwitch as Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,8 +59,6 @@ fun SettingPager(
     val settings = viewModel<SettingsViewModel>()
     val settingsUiState by settings.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val autostartPrefs = remember { context.getSharedPreferences("saltfish_shell_boot_autostart", Context.MODE_PRIVATE) }
-    var shellBootAutostart by remember { mutableStateOf(autostartPrefs.getBoolean("enabled", false)) }
     var showUiStyleDialog by remember { mutableStateOf(false) }
     if (showUiStyleDialog) {
         AlertDialog(
@@ -125,16 +123,6 @@ fun SettingPager(
                     checked = settingsUiState.isShellSuAdbOnlyEnabled,
                     enabled = settingsUiState.shellSuAdbOnlyStatus == "supported",
                     onCheckedChange = settings::setShellSuAdbOnlyEnabled,
-                )
-                SettingsSwitch(
-                    title = "开机自启",
-                    description = "开机后自动恢复 Shell 激活（需已配对；无 root 时无线调试重启后关闭，可能需手动打开）",
-                    checked = shellBootAutostart,
-                    enabled = true,
-                    onCheckedChange = {
-                        shellBootAutostart = it
-                        autostartPrefs.edit().putBoolean("enabled", it).apply()
-                    },
                 )
             }
 

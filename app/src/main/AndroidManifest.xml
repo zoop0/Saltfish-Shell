@@ -326,15 +326,6 @@
                 android:resource="@xml/pairing_accessibility_service" />
         </service>
 
-        <receiver
-            android:name=".adb.ShellBootReceiver"
-            android:enabled="true"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
         <service
             android:name=".ui.util.DownloadService"
             android:exported="false"

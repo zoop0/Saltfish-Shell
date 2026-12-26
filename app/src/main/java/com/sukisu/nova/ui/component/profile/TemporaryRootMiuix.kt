@@ -35,7 +35,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.sukisu.nova.ui.component.miuix.JellySwitchPreference as SwitchPreference
 import com.sukisu.nova.ui.component.miuix.AppCard
 import com.sukisu.nova.ui.theme.backgroundAwareCardColors
 import com.sukisu.nova.ui.util.CustomTextKey

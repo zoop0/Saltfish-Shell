@@ -1,13 +1,7 @@
 package com.sukisu.nova.ui.component.material
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -15,33 +9,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
+/**
+ * Kept under the original name so every existing Material screen automatically
+ * gets the Jelly Toggle interaction (capsule stretch + spring-back + gray→green).
+ */
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
-    thumbContent: (@Composable () -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") thumbContent: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    colors: SwitchColors = expressiveSwitchColors(),
+    @Suppress("UNUSED_PARAMETER") colors: SwitchColors = expressiveSwitchColors(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    showThumbIcon: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showThumbIcon: Boolean = true,
 ) {
-    Switch(
+    JellySwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
-        thumbContent = thumbContent ?: if (showThumbIcon && (checked || enabled)) {
-            {
-                Icon(
-                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                )
-            }
-        } else null,
         enabled = enabled,
-        colors = colors,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
     )
 }
 

@@ -12,7 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.component.miuix.EditText
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.sukisu.nova.ui.component.miuix.JellySwitchPreference as SwitchPreference
 
 @Composable
 fun AppProfileConfigMiuix(

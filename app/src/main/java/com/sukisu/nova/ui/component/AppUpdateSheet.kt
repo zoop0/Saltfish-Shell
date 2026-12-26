@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -183,12 +185,16 @@ fun AppUpdateBottomSheet(
             dismissOnClickOutside = dismissEnabled,
         ),
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // Truly centered floating card: real full-screen centering box and
+            // a bounded height so a long changelog scrolls inside the card
+            // instead of stretching from the top to the bottom of the screen.
+            val cardMaxHeight = (maxHeight * 0.78f).coerceAtMost(560.dp)
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(max = cardMaxHeight),
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 4.dp,
