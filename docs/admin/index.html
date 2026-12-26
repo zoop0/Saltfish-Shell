@@ -19,7 +19,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
 <body>
 <header>
   <h1>Saltfish Shell 后台</h1>
-  <p>免密钥版：公告、正式更新、测试版（实验版 / CI）更新和预留功能都在这里填写。点击“提交到后台”会打开一个已填好的 GitHub Issue，点一次 <b>Create issue</b> 即自动写入仓库并关闭 Issue，无需任何命令或 Token。</p>
+  <p>免密钥版：公告、正式更新、测试版（实验版 / CI）更新和预留功能都在这里填写，点击“提交到后台”会打开一个已填好的 GitHub Issue，点一次 <b>Create issue</b> 即自动写入仓库。也可在「上传 APK」栏目填写一次 Token，选择 APK 后一键上传并自动发布上线；代码商店在「代码商店（预留）」栏目。</p>
 </header>
 <main>
   <div class="card">
@@ -37,17 +37,23 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   </div>
 
   <div class="card hidden" id="panel-upload">
-    <p class="muted">选择新版本 APK 文件，用自己的 GitHub Token 直接上传到本仓库的 Pages 下载目录（<code>docs/admin/apk/</code>）。上传只生成可下载文件，不会改动线上更新清单；完成后会自动计算 SHA-256，并把下载地址（<code>https://zoop0.github.io/Saltfish-Shell/apk/文件名</code>）、SHA-256、版本名和版本号回填到「正式版更新」或「测试版」表单，补充更新说明后再提交即可。</p>
+    <p class="muted">选择 APK 文件并点击上传，页面会<b>自动完成全部发布步骤</b>：上传 APK 到后台文件目录、计算 SHA-256、识别版本号、等待 GitHub Pages 部署生效，然后直接写入对应的正式版 / 测试版更新清单并上线，无需再点“提交到后台”，也不需要做源码验证。</p>
     <label>GitHub Token（只保存在当前页面内存，刷新即清除）</label>
     <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：Resource owner 选 zoop0，仓库选 Saltfish-Shell，Contents 选 Read and write">
-    <label>上传后回填到</label>
-    <select id="uploadChannel"><option value="stable">正式版更新表单</option><option value="beta">测试版（实验版 / CI）表单</option></select>
-    <label>选择 APK 文件（最大 2 GB）</label>
+    <label>发布到哪个渠道</label>
+    <select id="uploadChannel"><option value="stable">正式版（普通用户可见）</option><option value="beta">测试版（仅开启测试版抢先体验的用户）</option></select>
+    <label>选择 APK 文件</label>
     <input id="uploadApkFile" type="file" accept=".apk,application/vnd.android.package-archive">
     <div class="muted" id="uploadFileMeta" style="margin-top:6px">尚未选择文件</div>
-    <div class="btns"><button class="primary" id="uploadApkBtn" type="button">上传 APK 到后台文件目录</button></div>
+    <div class="row">
+      <div><label>版本名（自动识别，可修改）</label><input id="uploadVersionName" placeholder="例如 1.0"></div>
+      <div><label>versionCode（自动识别，可修改）</label><input id="uploadVersionCode" type="number" placeholder="例如 42634"></div>
+    </div>
+    <label>更新说明（可留空，默认自动生成）</label>
+    <textarea id="uploadChangelog" placeholder="例如：修复无线调试配对问题。留空则自动写入“上传新版本 APK：文件名”"></textarea>
+    <div class="btns"><button class="primary" id="uploadApkBtn" type="button">上传并自动发布</button></div>
     <div class="muted" id="uploadApkState" style="margin-top:10px"></div>
-    <p class="muted">说明：这是直接上传通道，不执行源码重建与签名一致性验证；需要完整验证请用 <a href="advanced.html">高级后台上传 APK 并创建 Release</a>。Token 仅需本仓库 Contents: Read and write，建议使用 Fine-grained PAT 并只勾选 Saltfish-Shell 仓库。上传后 GitHub Pages 需要约 1–3 分钟完成部署，下载链接稍后生效。</p>
+    <p class="muted">Token 仅需本仓库 Contents: Read and write，建议使用 Fine-grained PAT 并只勾选 Saltfish-Shell 仓库。单文件上限约 95 MB；上传过程中请不要关闭页面。</p>
   </div>
 
   <div class="card" id="panel-announcement">
@@ -176,7 +182,7 @@ function updatePreview() {
 function buildPayload(kind) {
   if (kind === "upload") {
     return {schema: 1, action: "upload_info", data: {
-      note: "APK 文件上传请直接在「上传 APK」栏目选择文件并点击上传按钮；文件不会经过 Issue 表单提交。"
+      note: "APK 文件上传请直接在「上传 APK」栏目操作：上传成功会自动发布到对应更新清单并上线，无需再提交 Issue。"
     }};
   }
   if (kind === "codestore") {
@@ -397,8 +403,30 @@ function refreshUploadFileMeta() {
   const file = input.files && input.files[0];
   if (!file) { $("uploadFileMeta").textContent = "尚未选择文件"; return; }
   const guess = guessApkVersion(file.name);
+  if (guess.versionName) $("uploadVersionName").value = guess.versionName;
+  if (guess.versionCode) $("uploadVersionCode").value = guess.versionCode;
   $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) +
-    (guess.versionName ? " · 识别到版本 " + guess.versionName + (guess.versionCode ? " (" + guess.versionCode + ")" : "") : "");
+    (guess.versionName ? " · 自动识别版本 " + guess.versionName + (guess.versionCode ? " (" + guess.versionCode + ")" : "") : " · 未能从文件名识别版本，请手动填写");
+}
+function utf8ToBase64(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+async function waitForPagesFile(url, maxMs) {
+  const deadline = Date.now() + maxMs;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(url + "?t=" + Date.now(), {cache: "no-store", method: "HEAD"});
+      if (r.ok) return true;
+    } catch (_) {}
+    await sleep(3000);
+  }
+  return false;
 }
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -419,18 +447,22 @@ async function uploadApkFile() {
   if (!/\.apk$/i.test(file.name)) return setUploadState("只能上传 .apk 文件。", true);
   if (file.size > 95 * 1024 * 1024) return setUploadState("APK 超过 GitHub 内容接口约 100 MB 的单文件上限。", true);
   if (!token) return setUploadState("请先填写 GitHub Token（仅当前页面内存使用）。", true);
+  const versionName = $("uploadVersionName").value.trim();
+  const versionCode = parseInt($("uploadVersionCode").value || "0", 10);
+  if (!versionName) return setUploadState("请填写版本名（或选择带版本号的文件名）。", true);
+  if (!(versionCode > 0)) return setUploadState("请填写大于 0 的 versionCode（或选择带版本号的文件名）。", true);
   const button = $("uploadApkBtn");
   button.disabled = true;
   const startedAt = Date.now();
+  let stageText = "准备上传…";
   const timer = setInterval(() => {
     const sec = Math.round((Date.now() - startedAt) / 1000);
-    if (sec > 0) setUploadState($("uploadApkState").textContent.replace(/(（已用 \d+ 秒）)?$/, "（已用 " + sec + " 秒）"));
+    setUploadState(stageText.replace(/（已用 \d+ 秒）?$/, "") + (sec > 0 ? "（已用 " + sec + " 秒）" : ""));
   }, 1000);
   try {
     const channel = $("uploadChannel").value === "beta" ? "beta" : "stable";
     setUploadState("① 正在读取 APK 并计算 SHA-256…");
     const sha256 = await sha256OfFile(file);
-    const version = guessApkVersion(file.name);
     const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || ("Saltfish_Shell_" + Date.now() + ".apk");
     const finalName = /\.apk$/i.test(safeName) ? safeName : (safeName + ".apk");
     const relPath = "docs/admin/apk/" + finalName;
@@ -441,13 +473,13 @@ async function uploadApkFile() {
     await githubApi("", token);
     const existing = await githubApi(apiPath + "?ref=master", token, {allow404: true});
     if (existing && existing.sha) {
-      if (!confirm("仓库已存在 " + finalName + "，是否覆盖旧文件？")) {
-        setUploadState("已取消上传（未覆盖同名文件）。", true);
+      if (!confirm("仓库已存在 " + finalName + "，是否覆盖旧文件并重新发布？")) {
+        setUploadState("已取消上传。", true);
         return;
       }
     }
 
-    setUploadState("③ 正在编码并上传 " + formatBytes(file.size) + " 到 GitHub（" + finalName + "），请勿关闭页面…");
+    setUploadState("③ 正在上传 " + formatBytes(file.size) + " 到 GitHub（" + finalName + "），请勿关闭页面…");
     const base64 = await fileToBase64(file);
     const putBody = {
       message: "upload(admin): add APK " + finalName,
@@ -457,26 +489,53 @@ async function uploadApkFile() {
     if (existing && existing.sha) putBody.sha = existing.sha;
     await githubApi(apiPath, token, {method: "PUT", body: putBody});
 
-    const p = channel;
-    $(p + "Status").value = "published";
-    $(p + "Url").value = pagesUrl;
-    $(p + "Sha").value = sha256;
-    if (version.versionName) $(p + "VersionName").value = version.versionName;
-    if (version.versionCode) $(p + "VersionCode").value = version.versionCode;
-    if (version.versionName && !$(p + "Title").value.trim()) {
-      $(p + "Title").value = "Saltfish Shell " + version.versionName + (version.versionCode ? " (" + version.versionCode + ")" : "");
-    }
-    submitting = p;
-    switchTab(p);
-    try { updatePreview(); } catch (_) {}
-    const doneText = "APK 已上传到后台文件目录并回填到「" + (channel === "beta" ? "测试版（实验版 / CI）" : "正式版更新") + "」表单；GitHub Pages 约 1–3 分钟后生效，补充更新说明后点击「提交到后台」。";
-    setUploadState("✅ 已上传：" + finalName + "（" + formatBytes(file.size) + "）\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl + "\n" + doneText, false);
-    showNotice(doneText + " 下载地址：" + pagesUrl);
+    stageText = "④ 正在等待 GitHub Pages 部署新 APK（通常 30–90 秒）…";
+    const live = await waitForPagesFile(pagesUrl, 180000);
+    if (!live) throw new Error("APK 已上传到仓库，但 GitHub Pages 超过 3 分钟仍未生效；请稍后重试（会覆盖同名文件）");
+
+    stageText = "⑤ 正在自动写入" + (channel === "beta" ? "测试版" : "正式版") + "更新清单并上线…";
+    setUploadState(stageText);
+    const manifestPath = channel === "beta" ? "/contents/docs/app-update-beta.json" : "/contents/docs/app-update.json";
+    const currentManifest = await githubApi(manifestPath + "?ref=master", token, {allow404: true});
+    const changelog = $("uploadChangelog").value.trim() || ("上传新版本 APK：" + file.name);
+    const manifest = {
+      schema: 1,
+      channel: channel,
+      status: "published",
+      forceUpdate: false,
+      packageName: "com.sukisu.nova",
+      versionName: versionName,
+      versionCode: versionCode,
+      title: "Saltfish Shell " + versionName + " (" + versionCode + ")",
+      changelog: changelog,
+      publishedAt: new Date().toISOString(),
+      apk: {
+        fileName: file.name,
+        downloadUrl: pagesUrl,
+        sha256: sha256,
+        sizeBytes: file.size
+      }
+    };
+    const manifestBody = {
+      message: "release(admin): publish " + versionName + " (" + versionCode + ") to " + channel,
+      content: utf8ToBase64(JSON.stringify(manifest, null, 2) + "\n"),
+      branch: "master"
+    };
+    if (currentManifest && currentManifest.sha) manifestBody.sha = currentManifest.sha;
+    await githubApi(manifestPath, token, {method: "PUT", body: manifestBody});
+
+    const doneText = "✅ 已自动发布到「" + (channel === "beta" ? "测试版" : "正式版") + "」：Saltfish Shell " + versionName + " (" + versionCode + ")，无需其他操作";
+    stageText = doneText;
+    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
     $("uploadApkFile").value = "";
     $("uploadFileMeta").textContent = "尚未选择文件";
+    $("uploadChangelog").value = "";
+    try { await loadState(); } catch (_) {}
+    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
+    showNotice(doneText + " 下载地址：" + pagesUrl);
   } catch (e) {
-    setUploadState("上传失败：" + (e.message || String(e)), true);
-    showNotice("APK 上传失败：" + (e.message || String(e)), true);
+    setUploadState("自动发布失败：" + (e.message || String(e)), true);
+    showNotice("自动发布失败：" + (e.message || String(e)), true);
   } finally {
     clearInterval(timer);
     button.disabled = false;

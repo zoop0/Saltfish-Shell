@@ -68,16 +68,16 @@ base64 -w0 saltfish-release.jks
 
 两类公告都不是应用关闭时送达的系统推送通知。普通公告需用户打开或返回应用后拉取；更新提示也需客户端检查更新。管理员 Token 仅在浏览器内存中使用；普通公告发布需要 Contents 写入权限，启动版本验证/发布工作流还需要 Actions 写入权限。
 
-## 主后台直接上传 APK（快捷通道）
+## 主后台直接上传 APK（一键自动发布）
 
-主管理页新增“上传 APK”栏目，适合管理员直接上传自己构建的新版本 APK：
+主管理页“上传 APK”栏目用于管理员上传自己构建的新版本 APK；**上传后自动发布上线，不需要再做验证，也不需要再点“提交到后台”**：
 
-1. 在页面填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
-2. 选择 `.apk` 文件并选择要回填的渠道（正式版 / 测试版）。
-3. 页面通过 GitHub Contents API 把 APK 上传到仓库的 `docs/admin/apk/`（GitHub Pages 下载目录），自动计算 SHA-256、识别文件名中的版本名/版本号，然后把下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`、SHA-256、版本信息回填到对应渠道表单。
-4. 补全更新说明后点击“提交到后台”走原先的免密钥 Issue 流程；GitHub Pages 部署约需 1–3 分钟，稍后下载链接生效。需要完整源码重建与签名一致性验证时仍可使用 `advanced.html` 的验证发布流程。
+1. 填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
+2. 选择发布渠道（正式版 / 测试版）和 `.apk` 文件；页面会从文件名自动识别版本名和 versionCode（如 `Saltfish_Shell_1.0_42634-debug.apk` → `1.0 / 42634`），也可手动修改，更新说明可留空。
+3. 点击“上传并自动发布”，页面自动执行：上传 APK 到 `docs/admin/apk/` → 计算 SHA-256 → 等待 GitHub Pages 部署生效 → 直接写入 `docs/app-update.json` 或 `docs/app-update-beta.json`（`status: "published"`、`forceUpdate: false`）并上线。
+4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 下次检查更新即可收到。
 
-该快捷通道只上传文件并生成 Pages 下载链接，不执行源码重建校验、签名比对或强制验证；请确认 APK 确实由自己构建并核对版本信息后再提交更新清单。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
+该通道为管理员直接发布通道，不执行源码重建或签名一致性验证；强制更新等高级字段仍可在「正式版更新 / 测试版」栏目手动提交，完整验证发布流程仍保留在 `advanced.html`。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
 
 ## Shell 权限 / 终端代码商店（预留）
 
