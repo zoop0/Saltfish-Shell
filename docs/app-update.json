@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "channel": "stable",
-  "status": "disabled",
+  "status": "published",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "versionName": "",
-  "versionCode": 0,
-  "title": "",
-  "changelog": "",
-  "publishedAt": "",
+  "versionName": "1.0",
+  "versionCode": 40999,
+  "title": "Saltfish Shell 1.0",
+  "changelog": "此版本为修复版",
+  "publishedAt": "2026-12-26T04:59:33Z",
   "apk": {
-    "fileName": "",
-    "downloadUrl": "",
-    "sha256": "",
+    "fileName": "Saltfish_Shell_1.0.apk",
+    "downloadUrl": "https://zoop0.github.io/Saltfish-Shell/apk/Saltfish_Shell_1.0.apk",
+    "sha256": "7cb097d983526c6aaf53936714381f33f96b830998e6f1e3e8d4a7369c6e5ef1",
     "sizeBytes": 0
   }
 }
