@@ -218,13 +218,18 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         outputStream = DataOutputStream(sslSocket.outputStream)
 
         val pairCodeBytes = pairCode.toByteArray()
-        val keyMaterial = (if (Conscrypt.isConscrypt(sslSocket)) {
+        // The SSLSocket is created from the bundled Conscrypt provider. Call
+        // Conscrypt's exporter directly like Shizuku does; isConscrypt() can
+        // return false on some OEM builds and used to break Android 11 pairing.
+        val keyMaterial = runCatching {
             Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
-        } else if (Build.VERSION.SDK_INT >= 31) {
-            android.net.ssl.SSLSockets.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
-        } else {
-            error("TLS key exporter is unavailable on this Android version")
-        }) ?: error("TLS key exporter returned no key material")
+        }.getOrElse { error ->
+            if (Build.VERSION.SDK_INT >= 31) {
+                android.net.ssl.SSLSockets.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
+            } else {
+                throw error
+            }
+        } ?: error("TLS key exporter returned no key material")
         val passwordBytes = ByteArray(pairCode.length + keyMaterial.size)
         pairCodeBytes.copyInto(passwordBytes)
         keyMaterial.copyInto(passwordBytes, pairCodeBytes.size)

@@ -2155,5 +2155,23 @@
     <string name="app_settings_author_home">Author profile</string>
     <string name="app_settings_author_home_summary">Author and project maintenance information</string>
 
+    <string name="activation_tcp_direct">TCP direct activation</string>
+    <string name="activation_tcp_direct_desc">Android 10 and earlier, or wireless pairing unavailable: run adb tcpip 5555 on a computer, then connect to 127.0.0.1:5555</string>
+    <string name="pairing_host_label">Pairing IP</string>
+    <string name="pairing_manual_ip_hint">Enter the IP and pairing port shown in the system “Pair device with pairing code” dialog (not the connect port on the main Wireless debugging page), then the 6-digit code.</string>
+    <string name="pairing_wrong_port_error">The pairing port did not respond or you used the connect port. Enter the pairing port shown in “Pair device with pairing code”, keep that dialog open, and retry.</string>
+    <string name="pairing_connect_error">Could not reach the pairing port. Check the IP/port, network reachability, and keep the system pairing dialog open.</string>
+    <string name="pairing_timeout_error">Connecting to the pairing port timed out. Keep the system pairing dialog open, check the port, then retry.</string>
+    <string name="adb_tcp_connect_timeout">Could not connect to the ADB TCP port. Connect the phone to a computer over USB and run “adb tcpip 5555”, keep USB debugging enabled, then retry.</string>
+    <string name="adb_tcp_title">TCP direct activation (adb tcpip 5555)</string>
+    <string name="adb_tcp_steps">1. Enable USB debugging and connect the phone to a computer via USB.\n2. On the computer run: adb tcpip 5555\n3. Disconnect USB (or keep it connected) and tap Connect below; when the phone shows “Allow USB debugging?”, tap Allow.\n4. The app connects to 127.0.0.1:5555 and verifies Shell UID 2000. After a reboot, reconnect is attempted automatically; if the port expired, run adb tcpip 5555 again.</string>
+    <string name="adb_tcp_host_label">ADB TCP address</string>
+    <string name="adb_tcp_port_label">ADB TCP port</string>
+    <string name="adb_tcp_connect_button">Connect TCP</string>
+    <string name="adb_tcp_retry">Retry connection</string>
+    <string name="adb_tcp_connected">TCP ADB Shell connected (UID 2000)</string>
+    <string name="adb_tcp_disconnect">Disconnect</string>
+    <string name="adb_tcp_waiting_auth">Connecting… If the phone shows “Allow USB debugging?”, tap Allow.</string>
+    <string name="adb_tcp_failed_hint">Port unavailable? Connect the phone to a computer and run “adb tcpip 5555” again, then retry.</string>
     <string name="pairing_connect_timeout">Could not connect to Wireless debugging. Make sure Wireless debugging is on, then retry or pair again.</string>
 </resources>

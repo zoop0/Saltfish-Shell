@@ -3,6 +3,7 @@ package com.sukisu.nova.adb
 
 import android.content.Context
 import android.net.nsd.NsdManager
+import android.net.wifi.WifiManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -34,6 +35,7 @@ class AdbMdns(
     private val appContext = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
     private val nsdManager: NsdManager = appContext.getSystemService(NsdManager::class.java)
+    private var multicastLock: WifiManager.MulticastLock? = null
     private val listener = DiscoveryListener(this)
     private val services = LinkedHashMap<String, NsdServiceInfo>()
 
@@ -97,6 +99,18 @@ class AdbMdns(
             if (running) return@post
             running = true
             lastErrorCode = 0
+            // ColorOS / Realme UI / EMUI often drop mDNS packets unless the app
+            // holds a Wi-Fi multicast lock. aShell You and Shizuku acquire one
+            // while discovering the ADB pairing/connect services.
+            runCatching {
+                if (multicastLock == null) {
+                    val wifi = appContext.applicationContext.getSystemService(WifiManager::class.java)
+                    multicastLock = wifi?.createMulticastLock("saltfish-adb-mdns")?.apply {
+                        setReferenceCounted(false)
+                        acquire()
+                    }
+                }
+            }
             startDiscoveryLocked()
             handler.removeCallbacks(rescanRunnable)
             handler.postDelayed(rescanRunnable, RESCAN_INTERVAL_MS)
@@ -134,6 +148,8 @@ class AdbMdns(
             discoveredRequested = false
             lastServiceKey = null
             lastEmittedPort = -1
+            runCatching { multicastLock?.release() }
+            multicastLock = null
         }
     }
 

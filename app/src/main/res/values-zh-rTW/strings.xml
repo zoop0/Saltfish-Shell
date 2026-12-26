@@ -2150,5 +2150,23 @@
     <string name="app_settings_author_home">作者個人主頁</string>
     <string name="app_settings_author_home_summary">查看作者與專案維護資訊</string>
 
+    <string name="activation_tcp_direct">TCP 直連啟用</string>
+    <string name="activation_tcp_direct_desc">Android 10 及以下，或無線配對不可用時：電腦執行 adb tcpip 5555 後連線 127.0.0.1:5555</string>
+    <string name="pairing_host_label">配對 IP</string>
+    <string name="pairing_manual_ip_hint">填寫系統「使用配對碼配對裝置」頁面顯示的 IP 與配對連接埠（不是無線偵錯主頁面的連線連接埠），再輸入六位配對碼。</string>
+    <string name="pairing_wrong_port_error">配對連接埠無回應，或誤用了連線連接埠。請填寫系統「使用配對碼配對裝置」彈窗裡的配對連接埠，保持彈窗開啟後重試。</string>
+    <string name="pairing_connect_error">無法連線配對連接埠。請檢查 IP、連接埠與網路是否互通，並保持系統配對彈窗開啟。</string>
+    <string name="pairing_timeout_error">連線配對連接埠逾時。請保持系統配對彈窗開啟、核對連接埠後重試。</string>
+    <string name="adb_tcp_connect_timeout">無法連線 ADB TCP 連接埠。請用傳輸線連接電腦執行 adb tcpip 5555，保持 USB 偵錯開啟後重試。</string>
+    <string name="adb_tcp_title">TCP 直連啟用（adb tcpip 5555）</string>
+    <string name="adb_tcp_steps">1. 開啟 USB 偵錯，用傳輸線將手機連接到電腦。\n2. 在電腦命令列執行：adb tcpip 5555\n3. 拔掉或保留傳輸線，點擊下方「連線 TCP」；手機跳出「允許 USB 偵錯嗎？」時點「允許」。\n4. 應用會連線 127.0.0.1:5555 並驗證 Shell UID 2000。重新啟動後會嘗試自動重連；連接埠失效時請重新執行 adb tcpip 5555。</string>
+    <string name="adb_tcp_host_label">ADB TCP 位址</string>
+    <string name="adb_tcp_port_label">ADB TCP 連接埠</string>
+    <string name="adb_tcp_connect_button">連線 TCP</string>
+    <string name="adb_tcp_retry">重試連線</string>
+    <string name="adb_tcp_connected">TCP ADB Shell 已連線（UID 2000）</string>
+    <string name="adb_tcp_disconnect">中斷連線</string>
+    <string name="adb_tcp_waiting_auth">正在連線……如手機跳出「允許 USB 偵錯嗎？」，請點「允許」。</string>
+    <string name="adb_tcp_failed_hint">連接埠失效？請重新用電腦執行 adb tcpip 5555 後再點重試。</string>
     <string name="pairing_connect_timeout">未能連線到無線偵錯：請確認已開啟系統「無線偵錯」，然後點擊「重試連線」或「重新配對」。</string>
 </resources>

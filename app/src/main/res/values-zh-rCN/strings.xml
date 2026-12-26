@@ -2149,5 +2149,23 @@
     <string name="app_settings_author_home">作者个人主页</string>
     <string name="app_settings_author_home_summary">查看作者与项目维护信息</string>
 
+    <string name="activation_tcp_direct">TCP 直连激活</string>
+    <string name="activation_tcp_direct_desc">Android 10 及以下，或无线配对不可用时：电脑执行 adb tcpip 5555 后连接 127.0.0.1:5555</string>
+    <string name="pairing_host_label">配对 IP</string>
+    <string name="pairing_manual_ip_hint">填写系统“使用配对码配对设备”页面显示的 IP 和配对端口（不是无线调试主页面的连接端口），再输入六位配对码。</string>
+    <string name="pairing_wrong_port_error">配对端口无响应，或误用了连接端口。请填写系统“使用配对码配对设备”弹窗里的配对端口，保持弹窗打开后重试。</string>
+    <string name="pairing_connect_error">无法连接配对端口。请检查 IP、端口和网络是否互通，并保持系统配对弹窗打开。</string>
+    <string name="pairing_timeout_error">连接配对端口超时。请保持系统配对弹窗打开、核对端口后重试。</string>
+    <string name="adb_tcp_connect_timeout">无法连接 ADB TCP 端口。请用数据线连接电脑执行 adb tcpip 5555，保持 USB 调试开启后重试。</string>
+    <string name="adb_tcp_title">TCP 直连激活（adb tcpip 5555）</string>
+    <string name="adb_tcp_steps">1. 打开 USB 调试，用数据线把手机连接到电脑。\n2. 在电脑命令行执行：adb tcpip 5555\n3. 拔掉或保留数据线，点击下方“连接 TCP”；手机弹出“允许 USB 调试吗？”时点“允许”。\n4. 应用会连接 127.0.0.1:5555 并校验 Shell UID 2000。重启后会尝试自动重连；端口失效时请重新执行 adb tcpip 5555。</string>
+    <string name="adb_tcp_host_label">ADB TCP 地址</string>
+    <string name="adb_tcp_port_label">ADB TCP 端口</string>
+    <string name="adb_tcp_connect_button">连接 TCP</string>
+    <string name="adb_tcp_retry">重试连接</string>
+    <string name="adb_tcp_connected">TCP ADB Shell 已连接（UID 2000）</string>
+    <string name="adb_tcp_disconnect">断开连接</string>
+    <string name="adb_tcp_waiting_auth">正在连接……如手机弹出“允许 USB 调试吗？”，请点“允许”。</string>
+    <string name="adb_tcp_failed_hint">端口失效？请重新用电脑执行 adb tcpip 5555 后再点重试。</string>
     <string name="pairing_connect_timeout">未能连接到无线调试：请确认已打开系统“无线调试”，然后点击“重试连接”或“重新配对”。</string>
 </resources>

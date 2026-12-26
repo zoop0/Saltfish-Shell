@@ -84,7 +84,10 @@ class AdbClient(
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
 
     fun connect() {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { "Wireless ADB TLS requires Android 11 or later" }
+        // Android 11+ wireless debugging starts with CNXN and upgrades to TLS
+        // when adbd replies A_STLS. Android 10 and below (adb tcpip 5555) use
+        // the classic plaintext CNXN -> AUTH RSA -> CNXN flow. Negotiate from
+        // the daemon's reply instead of rejecting old systems before talking.
         val raw = Socket()
         raw.tcpNoDelay = true
         raw.connect(InetSocketAddress(host, port), 8_000)
@@ -110,12 +113,23 @@ class AdbClient(
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
             message = read()
             if (message.command != A_CNXN) {
+                // Unknown key: send the public key and wait for the user to
+                // accept "Allow USB debugging?" on the phone. Give the dialog
+                // enough time instead of timing out after 12 seconds.
                 write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
+                runCatching { socket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
+                runCatching { tlsSocket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
                 message = read()
             }
         }
-        check(message.command == A_CNXN) { "ADB connection handshake was rejected (command=0x${message.command.toString(16)})" }
-        Log.i(TAG, "ADB TLS connection established to $host:$port")
+        if (message.command != A_CNXN) {
+            runCatching { socket?.soTimeout = 12_000 }
+            runCatching { tlsSocket?.soTimeout = 12_000 }
+            error("ADB connection handshake was rejected (command=0x${message.command.toString(16)})")
+        }
+        runCatching { socket?.soTimeout = 12_000 }
+        runCatching { tlsSocket?.soTimeout = 12_000 }
+        Log.i(TAG, "ADB connection established to $host:$port (tls=$useTls)")
     }
 
     fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) =
@@ -304,6 +318,7 @@ class AdbClient(
         // 31-bit range used by the wire format.
         private const val MIN_LOCAL_ID = 1
         private const val MAX_LOCAL_ID = 0x3fffffff
+        private const val AUTH_PROMPT_TIMEOUT_MS = 60_000
 
         /**
          * Reported when the daemon closes a shell v2 channel without sending the

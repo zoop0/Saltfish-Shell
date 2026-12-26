@@ -82,6 +82,7 @@ import java.util.Locale
 
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
+    TCP_DIRECT(R.string.activation_tcp_direct, R.string.activation_tcp_direct_desc),
     NO_DEBUG(R.string.activation_no_debug, R.string.activation_no_debug_desc),
     TERMINAL(R.string.activation_terminal, R.string.activation_terminal_desc),
     PC_CODE(R.string.activation_pc_code, R.string.activation_pc_code_desc),
@@ -94,12 +95,21 @@ fun ActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val prefs = remember { context.getSharedPreferences("saltfish_activation", 0) }
-    val wirelessAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val legacyTcpOnly = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+    val wirelessAvailable = !legacyTcpOnly
     val initialMethod = remember {
-        runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }
-            .getOrNull()
-            ?.takeIf { it != ActivationMethod.WIRELESS || wirelessAvailable }
-            ?: if (wirelessAvailable) ActivationMethod.WIRELESS else ActivationMethod.TERMINAL
+        val last = runCatching { ActivationMethod.valueOf(prefs.getString("last_method", null) ?: "") }.getOrNull()
+        val allowed = if (legacyTcpOnly) {
+            last != null && last in setOf(
+                ActivationMethod.TCP_DIRECT,
+                ActivationMethod.TERMINAL,
+                ActivationMethod.PC_CODE,
+                ActivationMethod.PC_TOOL,
+            )
+        } else {
+            last != null
+        }
+        if (allowed) last!! else if (legacyTcpOnly) ActivationMethod.TCP_DIRECT else ActivationMethod.WIRELESS
     }
     var selected by remember { mutableStateOf(initialMethod) }
     var methodsExpanded by remember { mutableStateOf(true) }
@@ -121,8 +131,20 @@ fun ActivationScreen(onBack: () -> Unit) {
     var savedConnections by remember { mutableStateOf(AdbSavedConnections.load(context)) }
     var forgetTarget by remember { mutableStateOf<SavedAdbConnection?>(null) }
     var showPairingDialog by remember { mutableStateOf(false) }
+    var pairingHostInput by remember { mutableStateOf("127.0.0.1") }
     var pairingPortInput by remember { mutableStateOf(pairingPrefs.getInt("found_port", -1).takeIf { it > 0 }?.toString().orEmpty()) }
     var pairingCodeInput by remember { mutableStateOf("") }
+    var tcpHostInput by remember {
+        mutableStateOf(
+            pairingPrefs.getString(AdbPairingService.KEY_TCP_HOST, null)?.takeIf { it.isNotBlank() }
+                ?: AdbPairingService.DEFAULT_TCP_HOST,
+        )
+    }
+    var tcpPortInput by remember {
+        mutableStateOf(
+            pairingPrefs.getInt(AdbPairingService.KEY_TCP_PORT, AdbPairingService.DEFAULT_TCP_PORT).toString(),
+        )
+    }
     var pairingInputError by remember { mutableStateOf<String?>(null) }
     var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
     var pendingOpenSettings by remember { mutableStateOf(true) }
@@ -139,7 +161,11 @@ fun ActivationScreen(onBack: () -> Unit) {
         if (currentState == "found") {
             val discoveredPort = pairingPrefs.getInt("found_port", -1)
             if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
-            if (selected == ActivationMethod.WIRELESS && !accessibilityEnabled) {
+            val discoveredHost = pairingPrefs.getString("found_host", null).orEmpty()
+            if (discoveredHost.isNotBlank() && (!showPairingDialog || pairingHostInput.isBlank())) {
+                pairingHostInput = discoveredHost
+            }
+            if (selected == ActivationMethod.WIRELESS && !accessibilityEnabled && !showPairingDialog) {
                 pairingCodeInput = ""
                 pairingInputError = null
                 showPairingDialog = true
@@ -163,7 +189,9 @@ fun ActivationScreen(onBack: () -> Unit) {
 
     DisposableEffect(pairingPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
-            if (key == "state" || key == "result" || key == AdbPairingService.KEY_NEEDS_WIRELESS || key == "found_port") {
+            if (key == "state" || key == "result" || key == AdbPairingService.KEY_NEEDS_WIRELESS ||
+                key == "found_port" || key == "found_host"
+            ) {
                 val currentState = statePrefs.getString("state", "idle") ?: "idle"
                 applyPairingState(currentState)
                 val activated = hasCurrentActivation()
@@ -175,7 +203,17 @@ fun ActivationScreen(onBack: () -> Unit) {
                     refreshSaved()
                 } else {
                     status = context.getString(R.string.activation_not_activated)
-                    if ((currentState == "failed" || currentState == "waiting_wireless") && needsWireless) {
+                    if (selected == ActivationMethod.TCP_DIRECT) {
+                        // TCP-direct errors stay inline in the panel instead of
+                        // popping the wireless pairing result dialog.
+                        pairingError = null
+                        wirelessReminder = false
+                        status = if (currentState in setOf("connecting", "working")) {
+                            context.getString(R.string.activation_wait_auth)
+                        } else {
+                            context.getString(R.string.activation_not_activated)
+                        }
+                    } else if ((currentState == "failed" || currentState == "waiting_wireless") && needsWireless) {
                         pairingError = null
                         wirelessReminder = true
                     } else if (currentState == "failed" && key == "result") {
@@ -200,17 +238,26 @@ fun ActivationScreen(onBack: () -> Unit) {
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
         applyPairingState(pairingPrefs.getString("state", "idle") ?: "idle")
         refreshSaved()
-        if (selected == ActivationMethod.WIRELESS && pairingState == "found" && !accessibilityEnabled) {
+        if (selected == ActivationMethod.WIRELESS &&
+            pairingState in setOf("searching", "found") &&
+            !accessibilityEnabled
+        ) {
+            // Returning from system Wireless debugging without accessibility:
+            // immediately allow manual IP / pairing-port / code entry instead
+            // of waiting for mDNS discovery.
             showPairingDialog = true
         }
-        if (pairingState == "waiting_wireless") wirelessReminder = true
+        if (selected == ActivationMethod.WIRELESS && pairingState == "waiting_wireless") wirelessReminder = true
         if (hasCurrentActivation()) {
             status = context.getString(R.string.activation_connected)
             pairingError = null
             wirelessReminder = false
         } else {
             status = context.getString(R.string.activation_not_activated)
-            if (pairingState == "failed" || pairingState == "waiting_wireless") {
+            if (selected == ActivationMethod.TCP_DIRECT) {
+                pairingError = null
+                wirelessReminder = false
+            } else if (pairingState == "failed" || pairingState == "waiting_wireless") {
                 if (pairingPrefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)) {
                     pairingError = null
                     wirelessReminder = true
@@ -277,16 +324,50 @@ fun ActivationScreen(onBack: () -> Unit) {
 
     fun openManualPairingDialog() {
         applyPairingState(pairingPrefs.getString("state", "idle") ?: "idle")
+        val discoveredHost = pairingPrefs.getString("found_host", null).orEmpty()
         val discoveredPort = pairingPrefs.getInt("found_port", -1)
+        pairingHostInput = discoveredHost.ifBlank { "127.0.0.1" }
         if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
+        val pendingCode = pairingPrefs.getString(AdbPairingService.KEY_PENDING_CODE, null)
+            ?.trim().orEmpty().takeIf { it.matches(Regex("\\d{6}")) }
+        if (pendingCode != null) pairingCodeInput = pendingCode
+        pairingInputError = null
         pairingError = null
-        if (pairingState in setOf("searching", "found", "working")) {
-            showPairingDialog = pairingState != "working"
-        } else {
-            // Start a fresh pairing session without leaving the app; the dialog
-            // accepts the port and six-digit code shown in Wireless debugging.
-            // Must force a new pairing even when a stale ADB key is still marked paired.
-            launchPairingFlow(openSettings = false, fresh = true)
+        when (pairingState) {
+            "searching", "found" -> showPairingDialog = true
+            "working" -> showPairingDialog = false
+            else -> {
+                // Always start a fresh pairing session when the previous state
+                // is idle/connecting/failed. The dialog opens immediately and
+                // accepts IP, pairing port and code manually, so it never waits
+                // for mDNS discovery.
+                showPairingDialog = true
+                launchPairingFlow(openSettings = false, fresh = true)
+            }
+        }
+    }
+
+    fun connectTcpDirect() {
+        val host = tcpHostInput.trim().ifBlank { AdbPairingService.DEFAULT_TCP_HOST }
+        val port = tcpPortInput.toIntOrNull()
+        if (port == null || port !in 1..65535) {
+            status = context.getString(R.string.pairing_invalid_input)
+            return
+        }
+        pairingError = null
+        wirelessReminder = false
+        isConnecting = true
+        status = context.getString(R.string.activation_wait_auth)
+        val started = runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                AdbPairingService.tcpConnectIntent(context, host, port),
+            )
+            true
+        }.getOrDefault(false)
+        if (!started) {
+            isConnecting = false
+            status = "无法启动 TCP 连接服务，请重试。"
         }
     }
 
@@ -310,8 +391,8 @@ fun ActivationScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showPairingDialog && pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
-        val discoveredHost = pairingPrefs.getString("found_host", null)?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+    if (showPairingDialog && !legacyTcpOnly && selected == ActivationMethod.WIRELESS) {
+        val manualHost = pairingHostInput.trim().ifBlank { "127.0.0.1" }
         val parsedPort = pairingPortInput.toIntOrNull()
         AlertDialog(
             onDismissRequest = { showPairingDialog = false },
@@ -325,7 +406,22 @@ fun ActivationScreen(onBack: () -> Unit) {
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("请输入 Android 系统“使用配对码配对设备”页面显示的六位配对码；端口通常会自动填入，也可以手动修改。")
+                    Text(stringResource(R.string.pairing_manual_ip_hint))
+                    OutlinedTextField(
+                        value = pairingHostInput,
+                        onValueChange = { value ->
+                            pairingHostInput = value.filter { it.isLetterOrDigit() || it in ".:-_" }.take(64)
+                            pairingInputError = null
+                        },
+                        label = { Text(stringResource(R.string.pairing_host_label)) },
+                        singleLine = true,
+                        trailingIcon = {
+                            TextButton(onClick = {
+                                pairingHostInput = clipboardHost(context)
+                                pairingInputError = null
+                            }) { Text("粘贴") }
+                        },
+                    )
                     OutlinedTextField(
                         value = pairingPortInput,
                         onValueChange = { pairingPortInput = it.filter(Char::isDigit).take(5); pairingInputError = null },
@@ -350,17 +446,25 @@ fun ActivationScreen(onBack: () -> Unit) {
                             }) { Text("粘贴") }
                         },
                     )
+                    if (pairingState !in setOf("searching", "found")) {
+                        Text("正在启动配对会话，请稍候再提交…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     pairingInputError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
                 Button(
-                    enabled = pairingState in setOf("searching", "found") && parsedPort != null && parsedPort in 1..65535 && pairingCodeInput.length == 6,
+                    enabled = pairingState in setOf("searching", "found") &&
+                        manualHost.isNotBlank() &&
+                        parsedPort != null && parsedPort in 1..65535 &&
+                        pairingCodeInput.length == 6,
                     onClick = {
-                        if (pairingState !in setOf("searching", "found") || parsedPort == null || parsedPort !in 1..65535 || pairingCodeInput.length != 6) {
+                        if (pairingState !in setOf("searching", "found") || manualHost.isBlank() ||
+                            parsedPort == null || parsedPort !in 1..65535 || pairingCodeInput.length != 6
+                        ) {
                             pairingInputError = context.getString(R.string.pairing_invalid_input)
                         } else {
-                            val intent = AdbPairingService.replyIntent(context, discoveredHost, parsedPort!!, pairingCodeInput)
+                            val intent = AdbPairingService.replyIntent(context, manualHost, parsedPort, pairingCodeInput)
                             runCatching { ContextCompat.startForegroundService(context, intent) }
                                 .onSuccess {
                                     showPairingDialog = false
@@ -497,13 +601,19 @@ fun ActivationScreen(onBack: () -> Unit) {
                                 prefs.edit().putString("last_method", selected.name).apply()
                                 isConnecting = true
                                 pairingError = null
-                                status = context.getString(if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing else R.string.activation_wait_auth)
+                                status = context.getString(
+                                    if (selected == ActivationMethod.WIRELESS) R.string.activation_wait_pairing
+                                    else R.string.activation_wait_auth,
+                                )
                                 when (selected) {
                                     ActivationMethod.WIRELESS -> {
                                         if (Build.VERSION.SDK_INT >= 37 &&
                                             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
                                         ) localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                                         else beginWirelessPairing()
+                                    }
+                                    ActivationMethod.TCP_DIRECT -> {
+                                        connectTcpDirect()
                                     }
                                     ActivationMethod.NO_DEBUG -> {
                                         navigator.push(Route.NoDebugActivation)
@@ -568,6 +678,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                         if (wirelessAvailable) {
                             MethodRow(ActivationMethod.WIRELESS, selected) { selected = it }
                             MethodRow(ActivationMethod.NO_DEBUG, selected) { selected = it }
+                            MethodRow(ActivationMethod.TCP_DIRECT, selected) { selected = it }
+                        } else {
+                            MethodRow(ActivationMethod.TCP_DIRECT, selected) { selected = it }
                         }
                         MethodRow(ActivationMethod.TERMINAL, selected) { selected = it }
                         Text(stringResource(R.string.activation_pc), style = MaterialTheme.typography.labelLarge,
@@ -579,7 +692,23 @@ fun ActivationScreen(onBack: () -> Unit) {
                 }
             }
 
-            if (selected == ActivationMethod.WIRELESS) {
+            if (selected == ActivationMethod.TCP_DIRECT) {
+                TcpDirectAdbPanel(
+                    host = tcpHostInput,
+                    port = tcpPortInput,
+                    onHostChange = { tcpHostInput = it },
+                    onPortChange = { tcpPortInput = it.filter(Char::isDigit).take(5) },
+                    shellActive = shellActive,
+                    pairingState = pairingState,
+                    pairingMessage = pairingMessage,
+                    onConnect = { connectTcpDirect() },
+                    onDisconnect = {
+                        isConnecting = false
+                        runCatching { context.startService(AdbPairingService.disconnectIntent(context)) }
+                        status = context.getString(R.string.activation_not_activated)
+                    },
+                )
+            } else if (selected == ActivationMethod.WIRELESS) {
                 WirelessAdbPanel(
                     savedConnections = savedConnections,
                     pairingState = pairingState,
@@ -607,6 +736,107 @@ fun ActivationScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun TcpDirectAdbPanel(
+    host: String,
+    port: String,
+    onHostChange: (String) -> Unit,
+    onPortChange: (String) -> Unit,
+    shellActive: Boolean,
+    pairingState: String,
+    pairingMessage: String,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
+    val busy = pairingState in setOf("connecting", "working") && !shellActive
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.adb_tcp_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.adb_tcp_steps),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = host,
+                        onValueChange = onHostChange,
+                        label = { Text(stringResource(R.string.adb_tcp_host_label)) },
+                        singleLine = true,
+                        enabled = !busy && !shellActive,
+                        modifier = Modifier.weight(1.4f),
+                    )
+                    OutlinedTextField(
+                        value = port,
+                        onValueChange = onPortChange,
+                        label = { Text(stringResource(R.string.adb_tcp_port_label)) },
+                        singleLine = true,
+                        enabled = !busy && !shellActive,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (shellActive) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text(
+                            stringResource(R.string.adb_tcp_connected),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.adb_tcp_disconnect)) }
+                    }
+                } else {
+                    Button(onClick = onConnect, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        if (busy) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.size(8.dp))
+                        }
+                        Text(
+                            stringResource(
+                                when {
+                                    busy -> R.string.activation_continue
+                                    pairingState == "failed" -> R.string.adb_tcp_retry
+                                    else -> R.string.adb_tcp_connect_button
+                                }
+                            ),
+                        )
+                    }
+                }
+                if (busy) {
+                    Text(
+                        pairingMessage.ifBlank { stringResource(R.string.adb_tcp_waiting_auth) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (pairingState == "failed" && !shellActive && pairingMessage.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(pairingMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(
+                                stringResource(R.string.adb_tcp_failed_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -968,6 +1198,15 @@ private fun openSelectedDebugSettings(context: Context, method: ActivationMethod
         if (openedWireless) return
     }
     openDeveloperOptions(context)
+}
+
+/** Reads an IPv4/hostname from clipboard text such as "192.168.1.5:38421". */
+private fun clipboardHost(context: Context): String {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
+    val raw = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+        ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().trim()
+    val candidate = raw.substringBefore(':').trim()
+    return candidate.filter { it.isLetterOrDigit() || it in ".:-_" }.take(64)
 }
 
 /** Reads digits from the clipboard for Shizuku-style pairing paste buttons. */

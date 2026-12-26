@@ -6,8 +6,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
 import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.net.Uri
@@ -17,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import com.sukisu.nova.R
 import kotlinx.coroutines.CoroutineScope
@@ -27,8 +31,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.EOFException
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /**
  * Stable wireless ADB pairing/connection service modelled after Shizuku and
@@ -49,6 +58,14 @@ class AdbPairingService : Service() {
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val ACTION_REPAIR = "com.sukisu.nova.adb.REPAIR_PAIRING"
+        private const val ACTION_TCP_CONNECT = "com.sukisu.nova.adb.TCP_CONNECT"
+        const val KEY_TRANSPORT = "transport"
+        const val TRANSPORT_WIRELESS = "wireless"
+        const val TRANSPORT_TCP = "tcp"
+        const val KEY_TCP_HOST = "tcp_host"
+        const val KEY_TCP_PORT = "tcp_port"
+        const val DEFAULT_TCP_HOST = "127.0.0.1"
+        const val DEFAULT_TCP_PORT = 5555
         const val SAVED_PREFS = "saltfish_adb_saved"
         const val KEY_NEEDS_WIRELESS = "needs_wireless"
         const val KEY_PENDING_CODE = "pending_pair_code"
@@ -66,6 +83,11 @@ class AdbPairingService : Service() {
         fun reconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_RECONNECT)
         fun disconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_DISCONNECT)
         fun repairIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_REPAIR)
+        fun tcpConnectIntent(context: Context, host: String, port: Int) =
+            Intent(context, AdbPairingService::class.java)
+                .setAction(ACTION_TCP_CONNECT)
+                .putExtra(EXTRA_HOST, host)
+                .putExtra(EXTRA_PORT, port)
 
         @Volatile
         private var activeInstance: AdbPairingService? = null
@@ -93,6 +115,8 @@ class AdbPairingService : Service() {
     private var discoveredConnect: Pair<String, Int>? = null
     private var connectMdnsLastStart = 0L
     private var wirelessObserver: ContentObserver? = null
+    private var autoReconnectReceiver: BroadcastReceiver? = null
+    private val autoReconnectRunnable = Runnable { autoReconnectIfNeeded() }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var codePrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -152,7 +176,9 @@ class AdbPairingService : Service() {
         super.onCreate()
         activeInstance = this
         codePrefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == KEY_PENDING_CODE || key == "state" || key == "found_port") {
+            if (key == KEY_PENDING_CODE || key == KEY_CODE_CAPTURED_AT || key == "state" ||
+                key == "found_port" || key == "found_host"
+            ) {
                 mainHandler.post { maybeSubmitPendingCode() }
             }
         }.also { listener ->
@@ -175,6 +201,39 @@ class AdbPairingService : Service() {
                 )
             }
         }
+        autoReconnectReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_ON -> mainHandler.postDelayed(autoReconnectRunnable, 1_200L)
+                    ConnectivityManager.CONNECTIVITY_ACTION -> mainHandler.postDelayed(autoReconnectRunnable, 1_200L)
+                }
+            }
+        }.also { receiver ->
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            }
+            runCatching {
+                ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            }.onFailure { Log.w("SaltfishAdbPairing", "Unable to register auto reconnect receiver", it) }
+        }
+    }
+
+    /** Screen-on / network-switch silent reconnect, as required by the Android 10+ baseline flow. */
+    private fun autoReconnectIfNeeded() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val state = prefs.getString("state", "idle")
+        if (state == "connected") {
+            // A live session is validated by the watchdog every 15 seconds.
+            return
+        }
+        if (state in setOf("searching", "found", "working")) return
+        val hasTcpRecord = prefs.getString(KEY_TRANSPORT, null) == TRANSPORT_TCP || prefs.contains(KEY_TCP_PORT)
+        val hasTarget = hasPairedKey() || hasTcpRecord || AdbSavedConnections.savedEndpoints(this).isNotEmpty()
+        if (!hasTarget) return
+        if (connectLoopJob?.isActive == true || pairingInFlight || verifyingConnection) return
+        Log.i("SaltfishAdbPairing", "Screen/network changed while state=$state; silent reconnect")
+        beginReconnect()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -215,6 +274,11 @@ class AdbPairingService : Service() {
                     Log.e("SaltfishAdbPairing", "Unable to start wireless pairing", error)
                     finishWithMessage(getString(R.string.pairing_discovery_failed))
                 }
+            }
+            ACTION_TCP_CONNECT -> {
+                val host = intent.getStringExtra(EXTRA_HOST).orEmpty().trim().ifBlank { DEFAULT_TCP_HOST }
+                val port = intent.getIntExtra(EXTRA_PORT, DEFAULT_TCP_PORT).coerceIn(1, 65535)
+                beginTcpConnect(host, port)
             }
             ACTION_REPAIR -> {
                 // Only an explicit "重新配对" starts a fresh pairing-code exchange.
@@ -273,11 +337,12 @@ class AdbPairingService : Service() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val edit = prefs.edit()
             .putString("state", "searching").putString("result", "")
+            .putString(KEY_TRANSPORT, TRANSPORT_WIRELESS)
             .putBoolean("auto_capture_active", true)
             .putBoolean("auto_capture_submitted", false)
             .putBoolean(KEY_NEEDS_WIRELESS, false)
-            .remove("found_host").putInt("found_port", -1)
-        if (!preserveCode) edit.remove(KEY_PENDING_CODE).remove(KEY_CODE_CAPTURED_AT)
+            .remove("found_host").remove("captured_pair_host").putInt("found_port", -1)
+        if (!preserveCode) edit.remove(KEY_PENDING_CODE).remove(KEY_CODE_CAPTURED_AT).remove("captured_pair_host")
         edit.apply()
         discoveredConnect = null
         startAsForeground(searchingNotification())
@@ -319,9 +384,46 @@ class AdbPairingService : Service() {
     private fun hasPairedKey(): Boolean =
         getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).getBoolean("paired", false)
 
+    private fun transport(): String = getSharedPreferences(PREFS, MODE_PRIVATE)
+        .getString(KEY_TRANSPORT, TRANSPORT_WIRELESS) ?: TRANSPORT_WIRELESS
+
+    /** Android 10 and below always use classic TCP; Android 11+ can opt into the TCP fallback. */
+    private fun isTcpMode(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || transport() == TRANSPORT_TCP
+
     private fun isWirelessDebuggingEnabled(): Boolean = runCatching {
         Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1
     }.getOrDefault(false)
+
+    private fun savedTcpEndpoint(): Pair<String, Int> {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val host = prefs.getString(KEY_TCP_HOST, null)?.trim().orEmpty().ifBlank { DEFAULT_TCP_HOST }
+        val port = prefs.getInt(KEY_TCP_PORT, DEFAULT_TCP_PORT).let { if (it in 1..65535) it else DEFAULT_TCP_PORT }
+        return host to port
+    }
+
+    private fun beginTcpConnect(host: String, port: Int) {
+        verifyingConnection = false
+        pairingInFlight = false
+        cancelConnectionJobs()
+        stopMdns()
+        AdbSessionManager.close()
+        deactivateShellSession()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_TRANSPORT, TRANSPORT_TCP)
+            .putString(KEY_TCP_HOST, host)
+            .putInt(KEY_TCP_PORT, port)
+            .putString("state", "connecting")
+            .putString("result", getString(R.string.pairing_working_text))
+            .putBoolean("auto_capture_active", false)
+            .putBoolean("auto_capture_submitted", false)
+            .putBoolean(KEY_NEEDS_WIRELESS, false)
+            .remove("found_host").remove("captured_pair_host").putInt("found_port", -1)
+            .apply()
+        discoveredConnect = null
+        startAsForeground(workingNotification())
+        startConnectLoop()
+    }
 
     private fun savedEndpoint(): Pair<String, Int>? =
         AdbSavedConnections.savedEndpoints(this).firstOrNull()
@@ -352,8 +454,14 @@ class AdbPairingService : Service() {
             .putBoolean("auto_capture_active", false)
             .putBoolean("auto_capture_submitted", false)
             .putBoolean(KEY_NEEDS_WIRELESS, false)
-            .remove("found_host").putInt("found_port", -1).apply()
+            .remove("found_host").remove("captured_pair_host").putInt("found_port", -1).apply()
         startAsForeground(workingNotification())
+        if (isTcpMode()) {
+            // Android 10 / explicit TCP fallback: do not depend on adb_wifi_enabled.
+            discoveredConnect = savedTcpEndpoint()
+            startConnectLoop()
+            return
+        }
         if (!isWirelessDebuggingEnabled()) {
             setWaitingWireless()
             return
@@ -372,11 +480,12 @@ class AdbPairingService : Service() {
         connectLoopJob = serviceScope.launch {
             var attempt = 0
             var connectingSince = 0L
+            val tcpMode = isTcpMode()
             while (isActive) {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
                 val state = prefs.getString("state", "idle")
                 if (state == "connected") return@launch
-                if (!isWirelessDebuggingEnabled()) {
+                if (!tcpMode && !isWirelessDebuggingEnabled()) {
                     connectingSince = 0L
                     if (state != "waiting_wireless") setWaitingWireless()
                     delay(1_500L)
@@ -399,17 +508,26 @@ class AdbPairingService : Service() {
                 if (connectingSince == 0L) connectingSince = now
                 // Keep mDNS discovery alive and refresh it periodically: some OEM
                 // stacks (including HarmonyOS / ColorOS) stop emitting events after a while.
-                if (connectMdns == null || now - connectMdnsLastStart > 15_000L) {
+                if (!tcpMode && (connectMdns == null || now - connectMdnsLastStart > 15_000L)) {
                     startConnectMdns()
                 }
                 if (!verifyingConnection) {
                     val candidates = buildList {
-                        discoveredConnect?.let(::add)
-                        AdbSavedConnections.savedEndpoints(this@AdbPairingService).forEach(::add)
-                        probeSystemAdbPort()?.let { add("127.0.0.1" to it) }
-                        // aShell You falls back to well-known adb tcp ports when
-                        // mDNS is blocked; the UID 2000 check keeps this safe.
-                        COMMON_LOCAL_ADB_PORTS.forEach { add("127.0.0.1" to it) }
+                        if (tcpMode) {
+                            // Classic ADB TCP: saved host:port first, then the
+                            // requested/default localhost:5555. Never reuse a
+                            // wireless pairing port as a connect endpoint.
+                            discoveredConnect?.let(::add)
+                            savedTcpEndpoint().let(::add)
+                            AdbSavedConnections.savedEndpoints(this@AdbPairingService).forEach(::add)
+                        } else {
+                            discoveredConnect?.let(::add)
+                            AdbSavedConnections.savedEndpoints(this@AdbPairingService).forEach(::add)
+                            probeSystemAdbPort()?.let { add("127.0.0.1" to it) }
+                            // aShell You falls back to well-known adb tcp ports when
+                            // mDNS is blocked; the UID 2000 check keeps this safe.
+                            COMMON_LOCAL_ADB_PORTS.forEach { add("127.0.0.1" to it) }
+                        }
                     }.distinct()
                     for ((host, port) in candidates) {
                         if (!isActive) return@launch
@@ -442,7 +560,12 @@ class AdbPairingService : Service() {
                 // instead of spinning forever with no feedback.
                 val elapsed = System.currentTimeMillis() - connectingSince
                 if (attempt >= 5 && elapsed > 45_000L && !verifyingConnection) {
-                    finishWithMessage(getString(R.string.pairing_connect_timeout))
+                    finishWithMessage(
+                        getString(
+                            if (tcpMode) R.string.adb_tcp_connect_timeout
+                            else R.string.pairing_connect_timeout,
+                        ),
+                    )
                     return@launch
                 }
                 delay(if (attempt <= 3) 1_200L else 3_000L)
@@ -477,13 +600,17 @@ class AdbPairingService : Service() {
 
     private fun maybeSubmitPendingCode() {
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        if (prefs.getString("state", "idle") != "found") return
+        val state = prefs.getString("state", "idle")
+        if (state !in setOf("searching", "found")) return
         val code = prefs.getString(KEY_PENDING_CODE, null)?.trim().orEmpty()
         if (!code.matches(Regex("\\d{6}"))) return
-        val host = prefs.getString("found_host", "").orEmpty()
+        val host = prefs.getString("found_host", "").orEmpty().trim()
         val port = prefs.getInt("found_port", -1)
         if (host.isBlank() || port <= 0) return
         if (pairingInFlight) return
+        if (state == "searching") {
+            prefs.edit().putString("state", "found").apply()
+        }
         startPairing(host, port, code)
     }
 
@@ -502,10 +629,10 @@ class AdbPairingService : Service() {
             .apply()
         startAsForeground(workingNotification())
         serviceScope.launch {
+            val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
+            val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
             val result = runCatching {
-                val keyPrefs = getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE)
-                val key = AdbKey(PreferenceAdbKeyStore(keyPrefs), "Saltfish Shell")
-                AdbPairingClient(host, port, code, key).use { it.start() }
+                pairAtEndpoint(host, port, code, key)
             }
             result.exceptionOrNull()?.let {
                 if (it is kotlinx.coroutines.CancellationException) throw it
@@ -516,10 +643,12 @@ class AdbPairingService : Service() {
                 // future starts skip pairing and reconnect directly.
                 getSharedPreferences("saltfish_adb_keys", MODE_PRIVATE).edit().putBoolean("paired", true).apply()
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_TRANSPORT, TRANSPORT_WIRELESS)
                     .putString("state", "connecting")
                     .putString("result", getString(R.string.pairing_connecting))
                     .remove(KEY_PENDING_CODE)
                     .remove(KEY_CODE_CAPTURED_AT)
+                    .remove("found_host").remove("captured_pair_host").putInt("found_port", -1)
                     .putBoolean("auto_capture_submitted", false)
                     .apply()
                 startAsForeground(workingNotification())
@@ -530,14 +659,7 @@ class AdbPairingService : Service() {
             } else {
                 val reason = result.exceptionOrNull()?.let { error ->
                     Log.w("SaltfishAdbPairing", "Pairing failed", error)
-                    when (error) {
-                        is AdbInvalidPairingCodeException -> getString(R.string.pairing_wrong_code)
-                        else -> getString(
-                            R.string.pairing_failed_detail,
-                            error.message?.take(120)?.ifBlank { error.javaClass.simpleName }
-                                ?: error.javaClass.simpleName,
-                        )
-                    }
+                    pairingFailureMessage(error)
                 } ?: getString(R.string.pairing_failed)
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .remove(KEY_PENDING_CODE).remove(KEY_CODE_CAPTURED_AT)
@@ -545,6 +667,40 @@ class AdbPairingService : Service() {
                 finishWithMessage(reason)
             }
         }
+    }
+
+    /**
+     * Tries 127.0.0.1 first (matches Shizuku) and falls back to the Wi-Fi IP
+     * captured from the system pairing dialog, which covers OEMs where adbd's
+     * pairing listener is reachable only through the LAN address.
+     */
+    private fun pairAtEndpoint(host: String, port: Int, code: String, key: AdbKey): Boolean {
+        val first = runCatching { AdbPairingClient(host, port, code, key).use { it.start() } }
+        if (first.isSuccess && first.getOrDefault(false)) return true
+        val firstError = first.exceptionOrNull()
+        val captured = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("captured_pair_host", null)?.trim().orEmpty()
+        val isLoopback = host == "127.0.0.1" || host.equals("localhost", ignoreCase = true)
+        if (isLoopback && captured.isNotBlank() && captured != "127.0.0.1" && captured != host) {
+            Log.i("SaltfishAdbPairing", "Loopback pairing failed, retrying captured LAN host")
+            val second = runCatching { AdbPairingClient(captured, port, code, key).use { it.start() } }
+            if (second.isSuccess && second.getOrDefault(false)) return true
+            throw (second.exceptionOrNull() ?: firstError ?: IllegalStateException("Pairing failed"))
+        }
+        if (first.isSuccess) return first.getOrDefault(false)
+        throw (firstError ?: IllegalStateException("Pairing failed"))
+    }
+
+    private fun pairingFailureMessage(error: Throwable): String = when (error) {
+        is AdbInvalidPairingCodeException -> getString(R.string.pairing_wrong_code)
+        is SSLException, is EOFException -> getString(R.string.pairing_wrong_port_error)
+        is ConnectException, is UnknownHostException -> getString(R.string.pairing_connect_error)
+        is SocketTimeoutException -> getString(R.string.pairing_timeout_error)
+        else -> getString(
+            R.string.pairing_failed_detail,
+            error.message?.take(120)?.ifBlank { error.javaClass.simpleName }
+                ?: error.javaClass.simpleName,
+        )
     }
 
     private suspend fun connectAndVerify(host: String, port: Int): Int {
@@ -628,9 +784,10 @@ class AdbPairingService : Service() {
                     .putBoolean(KEY_NEEDS_WIRELESS, false)
                     .apply()
                 startAsForeground(workingNotification())
-                if (!isWirelessDebuggingEnabled()) {
+                if (!isTcpMode() && !isWirelessDebuggingEnabled()) {
                     setWaitingWireless()
                 } else {
+                    if (isTcpMode()) discoveredConnect = savedTcpEndpoint()
                     startConnectLoop()
                 }
                 return@launch
@@ -639,6 +796,7 @@ class AdbPairingService : Service() {
     }
 
     private fun handleWirelessChanged() {
+        if (isTcpMode()) return
         val wirelessOn = isWirelessDebuggingEnabled()
         val state = getSharedPreferences(PREFS, MODE_PRIVATE).getString("state", "idle")
         if (!wirelessOn) {
@@ -843,6 +1001,9 @@ class AdbPairingService : Service() {
         codePrefsListener = null
         wirelessObserver?.let { runCatching { contentResolver.unregisterContentObserver(it) } }
         wirelessObserver = null
+        mainHandler.removeCallbacks(autoReconnectRunnable)
+        autoReconnectReceiver?.let { runCatching { unregisterReceiver(it) } }
+        autoReconnectReceiver = null
         pairingMdns?.stop()
         connectMdns?.stop()
         pairingMdns = null

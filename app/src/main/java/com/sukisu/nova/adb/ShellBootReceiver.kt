@@ -23,7 +23,12 @@ class ShellBootReceiver : BroadcastReceiver() {
         if (!autostartPrefs.getBoolean(KEY_ENABLED, false)) return
 
         val keyPrefs = context.getSharedPreferences(ADB_KEY_PREFS, Context.MODE_PRIVATE)
-        if (!keyPrefs.getBoolean(KEY_PAIRED, false)) return
+        val hasPairingKey = keyPrefs.getBoolean(KEY_PAIRED, false)
+        // Android 10 TCP direct mode has no pairing key; its saved endpoint is
+        // enough to attempt a reconnect after reboot (adb tcpip may have reset,
+        // in which case the activation page explains how to run it again).
+        val hasSavedTcpEndpoint = AdbSavedConnections.load(context).isNotEmpty()
+        if (!hasPairingKey && !hasSavedTcpEndpoint) return
 
         // A reboot ends any in-flight pairing session; clear stale state so the
         // activation screen does not show a phantom "connected" status.

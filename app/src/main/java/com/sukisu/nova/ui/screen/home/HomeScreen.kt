@@ -215,14 +215,18 @@ fun HomePager(
     LaunchedEffect(Unit) {
         val pairingPrefs = context.getSharedPreferences("saltfish_adb_keys", 0)
         val savedPrefs = context.getSharedPreferences(AdbPairingService.SAVED_PREFS, 0)
+        val transportPrefs = context.getSharedPreferences(AdbPairingService.PREFS, 0)
         val hasPairedKey = pairingPrefs.getBoolean("paired", false)
+        val tcpMode = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+            transportPrefs.getString(AdbPairingService.KEY_TRANSPORT, AdbPairingService.TRANSPORT_WIRELESS) ==
+            AdbPairingService.TRANSPORT_TCP
         val hasSavedEndpoint = !savedPrefs.getString("host", null).isNullOrBlank()
-        if (hasPairedKey && hasSavedEndpoint && !AdbSessionManager.isConnected() && !activationValid) {
-            val wirelessOn = runCatching {
+        if ((hasPairedKey || tcpMode) && hasSavedEndpoint && !AdbSessionManager.isConnected() && !activationValid) {
+            val wirelessOn = tcpMode || runCatching {
                 Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
             }.getOrDefault(false)
             if (wirelessOn) {
-                // Auto reconnect in the background using the single saved endpoint.
+                // Auto reconnect in the background using the saved endpoint.
                 runCatching { ContextCompat.startForegroundService(context, AdbPairingService.reconnectIntent(context)) }
             } else {
                 showWirelessPrompt = true

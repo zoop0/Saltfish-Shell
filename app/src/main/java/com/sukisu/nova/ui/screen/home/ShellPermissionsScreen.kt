@@ -3,6 +3,7 @@ package com.sukisu.nova.ui.screen.home
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -32,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -52,10 +55,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,6 +90,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.core.content.ContextCompat
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.ShellPermissionManager
@@ -116,6 +125,8 @@ fun ShellPermissionsPager(
     var sortAscending by remember { mutableStateOf(true) }
     var showSystemApps by remember { mutableStateOf(false) }
     var refreshToken by remember { mutableIntStateOf(0) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var removeTarget by remember { mutableStateOf<ShellPermissionManager.AppItem?>(null) }
 
     var selectedApp by remember { mutableStateOf<ShellPermissionManager.AppItem?>(null) }
     var permissions by remember { mutableStateOf<List<ShellPermissionManager.PermissionState>>(emptyList()) }
@@ -150,6 +161,59 @@ fun ShellPermissionsPager(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         refreshAuthorizedCount()
         if (isCurrentPage && shellActive) refreshToken++
+    }
+
+    // Install / update / uninstall automatically re-runs the scan (cache is
+    // keyed by packageName + versionCode, so unchanged packages stay cached).
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: android.content.Context?, intent: Intent?) {
+                val changedPackage = intent?.data?.schemeSpecificPart.orEmpty()
+                if (changedPackage == context.packageName) return
+                if (shellActive && isCurrentPage) refreshToken++
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        runCatching { ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED) }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    removeTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removeTarget = null },
+            title = { Text("从 Shell 授权列表移除？") },
+            text = {
+                Text("仅移除“${target.label}”的筛查/历史记录，不会卸载应用。之后仍可在右上角“添加”里手动搜索并重新加入。")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ShellPermissionManager.removeCandidate(context, target.packageName)
+                    if (selectedApp?.packageName == target.packageName) selectedApp = null
+                    removeTarget = null
+                    refreshToken++
+                }) { Text("移除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeTarget = null }) { Text("取消") }
+            },
+        )
+    }
+
+    if (showAddDialog) {
+        ManualAddCandidateDialog(
+            context = context,
+            onDismiss = { showAddDialog = false },
+            onAdded = { packageName ->
+                ShellPermissionManager.addManualCandidate(context, packageName)
+                showAddDialog = false
+                refreshToken++
+            },
+        )
     }
 
     fun loadPermissionDetails(app: ShellPermissionManager.AppItem, keepMessage: Boolean = false) {
@@ -344,13 +408,18 @@ fun ShellPermissionsPager(
                     onClick = { sortAscending = !sortAscending },
                 )
                 HeaderAction(
-                    label = "显示系统应用",
+                    label = "系统应用",
                     icon = if (showSystemApps) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     active = showSystemApps,
                     onClick = {
                         showSystemApps = !showSystemApps
                         activeLetter = null
                     },
+                )
+                HeaderAction(
+                    label = "添加",
+                    icon = Icons.Rounded.Add,
+                    onClick = { showAddDialog = true },
                 )
             }
             Row(
@@ -411,7 +480,7 @@ fun ShellPermissionsPager(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Text("正在读取声明了运行时权限的应用…", style = MaterialTheme.typography.bodySmall)
+                                Text("正在筛查需要 Shizuku / Shell 权限的应用…", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -440,15 +509,15 @@ fun ShellPermissionsPager(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = if (query.isBlank()) "没有需要管理的应用" else "没有匹配“$query”的应用",
+                                text = if (query.isBlank()) "没有检测到 Shizuku / Shell 目标应用" else "没有匹配“$query”的应用",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = if (query.isBlank()) {
-                                    if (showSystemApps) "当前设备没有声明运行时权限的应用。" else "可以点右上角“显示系统应用”查看系统应用。"
+                                    "已自动排除游戏、普通工具和无关系统预装应用。可点右上角“系统应用”展开系统应用，或点“添加”手动搜索包名加入授权列表。"
                                 } else {
-                                    "试试应用名或包名中的其他关键词。"
+                                    "试试应用名或包名中的其他关键词，或点“添加”手动搜索包名。"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -480,6 +549,7 @@ fun ShellPermissionsPager(
                             ShellPermissionAppRow(
                                 app = app,
                                 onClick = { openApp(app) },
+                                onLongClick = { removeTarget = app },
                             )
                         }
                     }
@@ -662,10 +732,12 @@ private fun ShellPermissionStatusCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShellPermissionAppRow(
     app: ShellPermissionManager.AppItem,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appInfo = remember(app.packageName) {
@@ -679,7 +751,7 @@ private fun ShellPermissionAppRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 20.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -733,8 +805,13 @@ private fun ShellPermissionAppRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val reasonText = app.reasons.joinToString(" / ").ifBlank { "Shell 目标" }
             Text(
-                text = "需 ${app.requiredPermissionCount} 项权限 · 已授 ${app.grantedPermissionCount} 项",
+                text = if (app.requiredPermissionCount > 0) {
+                    "需 ${app.requiredPermissionCount} 项运行时权限 · 已授 ${app.grantedPermissionCount} 项 · 命中：$reasonText"
+                } else {
+                    "命中：$reasonText"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = grantedColor,
                 fontWeight = if (app.grantedPermissionCount > 0) FontWeight.SemiBold else FontWeight.Normal,
@@ -817,6 +894,96 @@ private fun AlphabetIndexBar(
 }
 
 @Composable
+private fun ManualAddCandidateDialog(
+    context: android.content.Context,
+    onDismiss: () -> Unit,
+    onAdded: (String) -> Unit,
+) {
+    var allApps by remember { mutableStateOf<List<ShellPermissionManager.InstalledApp>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        loading = true
+        allApps = runCatching { ShellPermissionManager.listAllInstalledApps(context) }.getOrDefault(emptyList())
+        loading = false
+    }
+    val keyword = query.trim().lowercase(Locale.ROOT)
+    val filtered = remember(allApps, keyword) {
+        if (keyword.isEmpty()) allApps.take(80) else allApps.filter {
+            it.label.lowercase(Locale.ROOT).contains(keyword) || it.packageName.lowercase(Locale.ROOT).contains(keyword)
+        }.take(120)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("手动添加授权应用") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "极少数漏检场景可按应用名或包名搜索并加入 Shell 授权列表；仅靠包名包含 shizuku 的应用不会自动误判。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    label = { Text("搜索应用名或包名") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (loading) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("正在读取已安装应用…", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(filtered, key = { it.packageName }) { app ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onAdded(app.packageName) }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val appInfo = remember(app.packageName) {
+                                    runCatching { context.packageManager.getApplicationInfo(app.packageName, 0) }.getOrNull()
+                                }
+                                if (appInfo != null) {
+                                    AppIconImage(
+                                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)),
+                                        applicationInfo = appInfo,
+                                        label = app.label,
+                                    )
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (app.isSystem) {
+                                    Text("系统", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        if (filtered.isEmpty()) {
+                            item {
+                                Text("没有匹配的应用，请尝试其他包名关键词。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+    )
+}
+
+@Composable
 private fun PermissionDetailDialog(
     app: ShellPermissionManager.AppItem,
     permissions: List<ShellPermissionManager.PermissionState>,
@@ -882,6 +1049,13 @@ private fun PermissionDetailDialog(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        if (app.reasons.isNotEmpty()) {
+                            Text(
+                                text = "命中：${app.reasons.joinToString(" / ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     IconButton(onClick = onDismiss, enabled = actionPermission == null) {
                         Icon(Icons.Rounded.Close, contentDescription = "关闭")
@@ -928,7 +1102,7 @@ private fun PermissionDetailDialog(
                         }
 
                         permissions.isEmpty() -> Text(
-                            text = "该应用未声明可管理的运行时权限。",
+                            text = "已判定为 Shizuku / Shell 目标应用；该应用未声明可由 Shell 管理的运行时权限。",
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

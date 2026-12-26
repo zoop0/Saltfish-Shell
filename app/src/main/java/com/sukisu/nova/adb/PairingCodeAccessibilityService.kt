@@ -138,17 +138,28 @@ class PairingCodeAccessibilityService : AccessibilityService() {
         if (!isPairingCodePage(joined)) return
 
         val code = extractPairingCode(visibleText, joined) ?: return
-        val host = prefs.getString("found_host", "").orEmpty()
-        val port = prefs.getInt("found_port", -1).let { if (it > 0) it else -1 }
+        // The system pairing dialog shows both "IP address & port" and the
+        // six-digit code. Capture the pairing port from that dialog too, so
+        // pairing does not depend on mDNS / MulticastLock / AP isolation.
+        val endpoint = extractPairingEndpoint(visibleText, joined)
+        val host = "127.0.0.1"
+        val port = endpoint?.second
+            ?: prefs.getInt("found_port", -1).let { if (it > 0) it else -1 }
 
         // The code can appear before mDNS resolves the pairing port. Queue it
         // immediately; the service will submit it as soon as the endpoint is
         // discovered, and the island overlay shows "正在配对中" meanwhile.
-        prefs.edit()
+        val editor = prefs.edit()
             .putBoolean(KEY_SUBMITTED, true)
             .putString(AdbPairingService.KEY_PENDING_CODE, code)
             .putLong(AdbPairingService.KEY_CODE_CAPTURED_AT, System.currentTimeMillis())
-            .apply()
+        if (port > 0) {
+            editor.putString("found_host", host)
+                .putInt("found_port", port)
+                .putString("captured_pair_host", endpoint?.first?.takeIf { it.isNotBlank() } ?: host)
+            if (state == "searching") editor.putString("state", "found")
+        }
+        editor.apply()
         // The pairing service is already running in the foreground. Do NOT call
         // startForegroundService here: on Android 12+ the app is in the background
         // while system Settings is on screen, and background FGS starts are blocked.
@@ -186,6 +197,26 @@ class PairingCodeAccessibilityService : AccessibilityService() {
             "pairing code", "pair device with pairing code", "pair with pairing code",
             "pair code", "配对码", "配對碼", "使用配对码", "使用配對碼",
         ).any(value::contains)
+    }
+
+    private fun extractPairingEndpoint(nodes: List<String>, joined: String): Pair<String, Int>? {
+        val ipPort = Regex(
+            "(?<![0-9.])((?:\\d{1,3}\\.){3}\\d{1,3})\\s*[:：]\\s*(\\d{2,5})(?![0-9])",
+        ).find(joined)
+        if (ipPort != null) {
+            val host = ipPort.groupValues[1]
+            val port = ipPort.groupValues[2].toIntOrNull()
+            if (port != null && port in 1024..65535) return host to port
+        }
+        val labelledPort = Regex(
+            "(?i)(?:port|端口|連接埠)\\s*[:：]?\\s*(\\d{2,5})(?![0-9])",
+        ).find(joined)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (labelledPort != null && labelledPort in 1024..65535) {
+            val ip = Regex("(?<![0-9.])((?:\\d{1,3}\\.){3}\\d{1,3})(?![0-9.])")
+                .find(joined)?.groupValues?.getOrNull(1)
+            return (ip ?: "127.0.0.1") to labelledPort
+        }
+        return null
     }
 
     private fun extractPairingCode(nodes: List<String>, joined: String): String? {

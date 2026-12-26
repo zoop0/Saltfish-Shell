@@ -26,6 +26,13 @@ object ShellPermissionManager {
         val requiredPermissionCount: Int,
         val grantedPermissionCount: Int,
         val sortLetter: String,
+        val reasons: List<String> = emptyList(),
+    )
+
+    data class InstalledApp(
+        val packageName: String,
+        val label: String,
+        val isSystem: Boolean,
     )
 
     data class PermissionState(
@@ -64,12 +71,22 @@ object ShellPermissionManager {
         val current = prefs.getStringSet(KEY_PACKAGES, emptySet()).orEmpty().toMutableSet()
         if (grantedAny) current.add(packageName) else current.remove(packageName)
         prefs.edit().putStringSet(KEY_PACKAGES, current).apply()
+        // Behaviour-history fallback: once the user authorises an app it stays
+        // in the Shell target list even if it later stops matching DEX/component detection.
+        ShellTargetScanner.recordAuthorized(context, packageName, grantedAny)
     }
 
+    private const val PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS or
+        PackageManager.GET_ACTIVITIES or
+        PackageManager.GET_SERVICES or
+        PackageManager.GET_RECEIVERS or
+        PackageManager.GET_PROVIDERS or
+        PackageManager.GET_META_DATA
+
     /**
-     * Lists apps that actually declare at least one runtime (dangerous) permission.
-     * Apps without manageable permissions are filtered out instead of opening an
-     * empty "no permission information" dialog.
+     * Lists ONLY apps that actually talk to Shizuku / need Shell access. The
+     * six-layer [ShellTargetScanner] filters out games, ordinary tools and
+     * unrelated preinstalled system apps; results are cached by versionCode.
      */
     suspend fun listApps(
         context: Context,
@@ -77,16 +94,17 @@ object ShellPermissionManager {
     ): List<AppItem> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val installed = runCatching {
-            pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            pm.getInstalledPackages(PACKAGE_FLAGS)
         }.getOrElse { emptyList() }
+        val detected = ShellTargetScanner.scan(context, installed, includeSystem)
 
         installed.mapNotNull { pkg ->
             val info = pkg.applicationInfo ?: return@mapNotNull null
             if (info.packageName == context.packageName) return@mapNotNull null
             val isSystem = isSystemApp(info)
             if (!includeSystem && isSystem) return@mapNotNull null
+            val scan = detected[info.packageName] ?: return@mapNotNull null
             val dangerous = dangerousPermissions(pm, pkg)
-            if (dangerous.isEmpty()) return@mapNotNull null
             val label = appLabel(pm, info).ifBlank { info.packageName }
             val flags: IntArray = pkg.requestedPermissionsFlags ?: IntArray(0)
             val raw = pkg.requestedPermissions.orEmpty()
@@ -102,6 +120,7 @@ object ShellPermissionManager {
                 requiredPermissionCount = dangerous.size,
                 grantedPermissionCount = granted,
                 sortLetter = sortLetterFor(label),
+                reasons = scan.reasons,
             )
         }.sortedWith(
             compareBy(
@@ -110,6 +129,32 @@ object ShellPermissionManager {
                 { it.packageName },
             ),
         )
+    }
+
+    /** All installed apps for the manual whitelist search dialog (no DEX scan). */
+    suspend fun listAllInstalledApps(context: Context): List<InstalledApp> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val installed = runCatching {
+            pm.getInstalledPackages(0)
+        }.getOrElse { emptyList() }
+        installed.mapNotNull { pkg ->
+            val info = pkg.applicationInfo ?: return@mapNotNull null
+            if (info.packageName == context.packageName) return@mapNotNull null
+            InstalledApp(
+                packageName = info.packageName,
+                label = appLabel(pm, info).ifBlank { info.packageName },
+                isSystem = isSystemApp(info),
+            )
+        }.sortedWith(compareBy({ it.label.lowercase(Locale.ROOT) }, { it.packageName }))
+    }
+
+    fun addManualCandidate(context: Context, packageName: String) {
+        if (!safePackage.matches(packageName)) return
+        ShellTargetScanner.addManualCandidate(context, packageName)
+    }
+
+    fun removeCandidate(context: Context, packageName: String) {
+        ShellTargetScanner.removeCandidate(context, packageName)
     }
 
     suspend fun listUserApps(context: Context): List<AppItem> = listApps(context, includeSystem = false)
@@ -203,7 +248,9 @@ object ShellPermissionManager {
         val pm = context.packageManager
         val permissions = requestedDangerousPermissions(pm, packageName)
         if (permissions.isEmpty()) {
-            return@withContext PermissionLoad(emptyList(), "该应用未声明可由 Shell 管理的运行时权限")
+            // A genuine Shizuku target app may declare no Android runtime
+            // permissions; keep it in the list and show a neutral detail page.
+            return@withContext PermissionLoad(emptyList(), null)
         }
         val dump = if (AdbSessionManager.isConnected()) {
             runCatching { AdbSessionManager.execute("dumpsys package $packageName") }.getOrDefault("")
