@@ -150,6 +150,9 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_more)) {
                 SettingsAction(stringResource(R.string.settings_more), stringResource(R.string.settings_more_desc), Icons.Rounded.Settings,
                     onClick = { navigator.push(Route.MoreSettings) })
+            }
+
+            SettingsSection(stringResource(R.string.about)) {
                 SettingsAction(stringResource(R.string.about), "关于 Saltfish Shell 与作者信息", Icons.Rounded.Info,
                     onClick = { navigator.push(Route.About) })
             }

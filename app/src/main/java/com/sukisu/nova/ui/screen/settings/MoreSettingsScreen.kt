@@ -240,13 +240,7 @@ fun MoreSettingsScreen(
                     checkForUpdates()
                 },
             )
-            MoreSettingsAction(
-                title = "关于",
-                summary = "关于 Saltfish Shell 与作者信息",
-                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                onClick = { navigator.push(Route.About) },
-            )
-        }
+            }
     }
 
     if (updateDialogVisible) {

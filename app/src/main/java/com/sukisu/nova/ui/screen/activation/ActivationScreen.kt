@@ -137,6 +137,8 @@ fun ActivationScreen(onBack: () -> Unit) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { statePrefs, key ->
             if (key == "state") {
                 pairingState = statePrefs.getString("state", "idle") ?: "idle"
+                isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
+                if (pairingState in setOf("connected", "failed", "idle", "waiting_wireless")) isConnecting = false
                 if (pairingState in setOf("searching", "found") && selected == ActivationMethod.WIRELESS) {
                     val discoveredPort = statePrefs.getInt("found_port", -1)
                     if (discoveredPort > 0) pairingPortInput = discoveredPort.toString()
@@ -150,17 +152,19 @@ fun ActivationScreen(onBack: () -> Unit) {
             if (key == "result" || key == AdbPairingService.KEY_NEEDS_WIRELESS) {
                 val activated = hasCurrentActivation()
                 val needsWireless = statePrefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)
-                if (pairingState in setOf("connected", "success", "failed", "idle")) isConnecting = false
+                val currentPairingState = statePrefs.getString("state", pairingState) ?: pairingState
+                pairingState = currentPairingState
+                if (currentPairingState in setOf("connected", "success", "failed", "idle", "waiting_wireless")) isConnecting = false
                 if (activated) {
                     status = context.getString(R.string.activation_connected)
                     pairingError = null
                     wirelessReminder = false
                 } else {
                     status = context.getString(R.string.activation_not_activated)
-                    if (pairingState == "failed" && needsWireless) {
+                    if ((currentPairingState == "failed" || currentPairingState == "waiting_wireless") && needsWireless) {
                         pairingError = null
                         wirelessReminder = true
-                    } else if (pairingState == "failed") {
+                    } else if (currentPairingState == "failed") {
                         pairingError = statePrefs.getString("result", null)?.takeIf { it.isNotBlank() }
                     }
                 }
@@ -180,13 +184,14 @@ fun ActivationScreen(onBack: () -> Unit) {
             showPairingDialog = true
         }
         isConnecting = pairingState in setOf("searching", "found", "working", "connecting")
+        if (pairingState == "waiting_wireless") wirelessReminder = true
         if (hasCurrentActivation()) {
             status = context.getString(R.string.activation_connected)
             pairingError = null
             wirelessReminder = false
         } else {
             status = context.getString(R.string.activation_not_activated)
-            if (pairingState == "failed") {
+            if (pairingState == "failed" || pairingState == "waiting_wireless") {
                 if (pairingPrefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)) {
                     pairingError = null
                     wirelessReminder = true

@@ -1856,7 +1856,7 @@
     <string name="activation_collapse">Collapse</string>
     <string name="activation_expand">Expand</string>
     <string name="activation_no_debug">"Hands-free activation"</string>
-    <string name="activation_no_debug_desc">"Guided activation that opens Wireless debugging and lets Accessibility read and submit the pairing code automatically."</string>
+    <string name="activation_no_debug_desc">"Island-guided activation that opens Wireless debugging and lets Accessibility read and submit the pairing code automatically."</string>
 
     <string name="activation_wireless">Wireless debugging</string>
     <string name="activation_wireless_desc">Android 11 and later: use the system wireless debugging pairing code</string>

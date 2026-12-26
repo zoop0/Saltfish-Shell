@@ -5,4 +5,4 @@
     android:notificationTimeout="80"
     android:canRetrieveWindowContent="true"
     android:description="@string/pairing_accessibility_service_description"
-    android:accessibilityFlags="flagReportViewIds" />
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows" />

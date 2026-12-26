@@ -282,6 +282,12 @@ fun SettingPagerMiuix(
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.LiveFps) },
                         )
+                    }
+
+                    AppCard(
+                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                        colors = backgroundAwareCardColors(),
+                    ) {
                         SwitchPreference(
                             title = "降权（SU 仅走 ADB/Shell）",
                             summary = when (uiState.shellSuAdbOnlyStatus) {
@@ -305,12 +311,24 @@ fun SettingPagerMiuix(
                                 bootAutostartPrefs.edit().putBoolean("enabled", it).apply()
                             },
                         )
+                    }
+
+                    AppCard(
+                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                        colors = backgroundAwareCardColors(),
+                    ) {
                         ArrowPreference(
                             title = stringResource(R.string.settings_more),
                             summary = stringResource(R.string.settings_more_desc),
                             startAction = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.MoreSettings) },
                         )
+                    }
+
+                    AppCard(
+                        modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                        colors = backgroundAwareCardColors(),
+                    ) {
                         val about = customText(CustomTextKey.PAGE_ABOUT)
                         ArrowPreference(
                             title = about,

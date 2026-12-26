@@ -302,6 +302,16 @@
             tools:targetApi="UPSIDE_DOWN_CAKE" />
 
         <service
+            android:name=".adb.ActivationIslandService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            tools:targetApi="UPSIDE_DOWN_CAKE">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Wireless debugging activation guidance overlay" />
+        </service>
+
+        <service
             android:name=".adb.PairingCodeAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">

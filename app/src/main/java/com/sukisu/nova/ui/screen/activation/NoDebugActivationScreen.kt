@@ -3,6 +3,7 @@ package com.sukisu.nova.ui.screen.activation
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,20 +48,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
+import com.sukisu.nova.adb.ActivationIslandService
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.PairingCodeAccessibilityService
-import com.sukisu.nova.ui.screen.activation.ActivationStatusCodePill
 
 /**
  * "免调试激活": guided flow that opens system Wireless debugging, waits for the
  * pairing-code dialog and lets the Accessibility service read + submit the six
- * digit code automatically.
+ * digit code automatically. A top "island" overlay (shown when overlay
+ * permission is granted) walks through developer options -> wireless debugging
+ * -> pairing code -> pairing -> success check animation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoDebugActivationScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
+    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var notificationReady by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 33 ||
@@ -70,9 +74,18 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
     var started by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
+        overlayGranted = Settings.canDrawOverlays(context)
     }
 
     fun openWirelessSettings() {
+        val devOptionsEnabled = runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+        }.getOrDefault(false)
+        if (!devOptionsEnabled) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+            return
+        }
         val wireless = Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")
         runCatching {
             if (wireless.resolveActivity(context.packageManager) != null) context.startActivity(wireless)
@@ -80,8 +93,29 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
         }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
     }
 
+    fun requestOverlayPermission() {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            )
+        }.onFailure {
+            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
+        }
+    }
+
     fun launchNoDebug() {
-        runCatching { ContextCompat.startForegroundService(context, AdbPairingService.repairIntent(context)) }
+        runCatching { ContextCompat.startForegroundService(context, ActivationIslandService.startIntent(context)) }
+        val alreadyPaired = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
+        // Reuse an existing key: only an unpaired device needs a fresh pairing code.
+        val serviceIntent = if (alreadyPaired) {
+            AdbPairingService.reconnectIntent(context)
+        } else {
+            AdbPairingService.repairIntent(context)
+        }
+        runCatching { ContextCompat.startForegroundService(context, serviceIntent) }
         started = true
         openWirelessSettings()
     }
@@ -98,8 +132,12 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
             runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             return
         }
+        if (!overlayGranted) {
+            requestOverlayPermission()
+            return
+        }
         if (!notificationReady) {
-            notificationLauncher@ notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
         launchNoDebug()
@@ -136,7 +174,7 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        "不用手动输入配对码：开启无障碍后，本页会引导你打开系统无线调试，并自动读取配对码完成配对与连接。",
+                        "类似 Shizuku 增强版的无线调试自动激活：开启无障碍与顶部悬浮窗后，本页会引导你打开系统无线调试，顶部灵动岛会逐步提示，读取到配对码后自动完成配对与连接。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -151,10 +189,10 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("步骤", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     listOf(
-                        "1. 开启开发者选项与系统“无线调试”（需已连接 Wi-Fi）。",
-                        "2. 在本页开启“无障碍自动读取配对码”权限。",
-                        "3. 点击下方“开始免调试激活”，自动跳转到系统无线调试页面。",
-                        "4. 点击“使用配对码配对设备”，弹出配对码页面后会自动读取并提交，无需手动输入。",
+                        "1. 开启开发者选项（已开启会自动跳过这一步）。",
+                        "2. 在顶部灵动岛引导下找到并打开“无线调试”。",
+                        "3. 点击“使用配对码配对设备”，无障碍会自动读取六位配对码并提交。",
+                        "4. 灵动岛显示“正在配对中…”，连接成功后收缩为方块并播放圆圈对勾动画。",
                     ).forEach { step ->
                         Text(step, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -174,8 +212,7 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("需要的权限", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("无障碍 · 自动读取配对码", style = MaterialTheme.typography.bodyMedium)
+                        Text("无障碍 · 自动读取配对码", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
                             if (accessibilityEnabled) "已授权：无需手动输入配对码" else "未授权：点击跳转系统无障碍页面开启 Saltfish Shell 自动读取配对码",
                             style = MaterialTheme.typography.bodySmall,
@@ -186,6 +223,29 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                 }
             }
 
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { requestOverlayPermission() },
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("悬浮窗 · 顶部灵动岛引导", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (overlayGranted) "已授权：顶部会逐步显示激活引导与成功动画"
+                            else "未授权：点击开启“显示在其他应用上层”，用于顶部灵动岛提示",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    ActivationStatusCodePill(active = overlayGranted, activeText = "已授权", inactiveText = "未授权")
+                }
+            }
+
             if (started && !accessibilityEnabled) {
                 Text(
                     "请先开启无障碍自动读取权限，再点击开始。",
@@ -193,9 +253,16 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (started && accessibilityEnabled) {
+            if (started && accessibilityEnabled && !overlayGranted) {
                 Text(
-                    "已发起免调试配对，正在等待系统配对码页面出现；若页面没有自动跳转，请点击下方按钮再次打开无线调试。",
+                    "请先开启悬浮窗权限，才能显示顶部灵动岛引导。",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (started && accessibilityEnabled && overlayGranted) {
+                Text(
+                    "已发起免调试配对，顶部灵动岛会提示操作；若页面没有自动跳转，请点击下方按钮再次打开无线调试。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -206,7 +273,11 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 Text(
-                    if (!accessibilityEnabled) "先开启无障碍权限" else "开始免调试激活",
+                    when {
+                        !accessibilityEnabled -> "先开启无障碍权限"
+                        !overlayGranted -> "开启悬浮窗权限（灵动岛）"
+                        else -> "开始免调试激活"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
             }

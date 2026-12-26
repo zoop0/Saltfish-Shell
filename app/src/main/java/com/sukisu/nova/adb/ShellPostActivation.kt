@@ -21,7 +21,7 @@ object ShellPostActivation {
     const val KEY_NOTICE_AT = "post_activation_notice_at"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun runAsync(context: Context) {
+    fun runAsync(context: Context, showToast: Boolean = true) {
         val appContext = context.applicationContext
         scope.launch {
             val started = runCatching {
@@ -47,8 +47,10 @@ object ShellPostActivation {
                 .edit()
                 .putLong(KEY_NOTICE_AT, System.currentTimeMillis())
                 .commit()
-            Handler(Looper.getMainLooper()).post {
-                Toast.makeText(appContext, "已成功获取权限", Toast.LENGTH_LONG).show()
+            if (showToast) {
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(appContext, "已成功获取权限", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

@@ -79,6 +79,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var stopRequested by remember { mutableStateOf(false) }
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
+    var startupDone by rememberSaveable { mutableStateOf(!runStartupCheck) }
     // Keep the buffer inside the SaveableStateRegistry limit: an unbounded
     // terminal transcript ends in a TransactionTooLargeException on rotation or
     // process death, so only the tail is retained.
@@ -125,6 +126,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             output += context.getString(R.string.terminal_auto_check_no_permission)
             output += "\n\n" + context.getString(R.string.terminal_android10_requires_external)
             running = false
+            startupDone = true
             return@LaunchedEffect
         }
         val result = runCatching { AdbSessionManager.execute(diagnostic) }
@@ -162,6 +164,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             output += "\n\n" + context.getString(R.string.terminal_android10_requires_external)
         }
         running = false
+        startupDone = true
     }
 
     fun executeConfirmed() {
@@ -243,7 +246,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
         runStartupCheck -> stringResource(R.string.terminal_backend_missing)
         else -> stringResource(R.string.terminal_backend_missing)
     }
-    val commandEntryAllowed = !runStartupCheck && shellConnected && allFilesGranted
+    val commandEntryAllowed = (!runStartupCheck || startupDone) && shellConnected && allFilesGranted
 
     if (confirmVisible) {
         AlertDialog(

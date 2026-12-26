@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -43,6 +44,53 @@ class PairingCodeAccessibilityService : AccessibilityService() {
     private val prefs by lazy { getSharedPreferences(AdbPairingService.PREFS, MODE_PRIVATE) }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val captureRunnable = Runnable { capturePairingCode() }
+    private var returnToAppAttempts = 0
+    private var connectedFirstSeenAt = 0L
+    private val returnToAppRunnable = object : Runnable {
+        override fun run() {
+            val state = prefs.getString("state", "idle")
+            if (state == "connected" && AdbSessionManager.isConnected()) {
+                if (connectedFirstSeenAt == 0L) connectedFirstSeenAt = SystemClock.uptimeMillis()
+                // Let the top island finish its success animation before jumping
+                // back into Saltfish Shell.
+                if (SystemClock.uptimeMillis() - connectedFirstSeenAt >= 2_500L) {
+                    launchApp()
+                    returnToAppAttempts = 0
+                    connectedFirstSeenAt = 0L
+                    return
+                }
+                mainHandler.postDelayed(this, 300L)
+                return
+            }
+            connectedFirstSeenAt = 0L
+            if (state in setOf("failed", "idle") || returnToAppAttempts >= 40) {
+                returnToAppAttempts = 0
+                return
+            }
+            returnToAppAttempts++
+            mainHandler.postDelayed(this, 500L)
+        }
+    }
+
+    private fun launchApp() {
+        runCatching {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+            if (launch != null) {
+                launch.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                )
+                startActivity(launch)
+            } else {
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+        }.onFailure {
+            Log.w(TAG, "Unable to return to Saltfish Shell after pairing submission", it)
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || !prefs.getBoolean(KEY_ACTIVE, false)) return
@@ -54,7 +102,19 @@ class PairingCodeAccessibilityService : AccessibilityService() {
         // Keep this allow-filter in addition to the active-session flag so the
         // service never parses arbitrary app content.
         val sourcePackage = event.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
-        if (!sourcePackage.contains("settings") && !sourcePackage.contains("systemui")) return
+        // Most OEMs keep "settings" in the package, but HarmonyOS / ColorOS /
+        // MIUI pairing dialogs can be hosted by other system packages. The
+        // active-session guard plus the pairing-code page text check below are
+        // the real safeguards; this list just excludes ordinary third-party apps.
+        val allowedPackage = sourcePackage.contains("settings") ||
+            sourcePackage.contains("systemui") ||
+            sourcePackage.startsWith("com.android.") ||
+            sourcePackage.contains("huawei") || sourcePackage.contains("honor") ||
+            sourcePackage.contains("miui") || sourcePackage.contains("oplus") ||
+            sourcePackage.contains("coloros") || sourcePackage.contains("heytap") ||
+            sourcePackage.contains("vivo") || sourcePackage.contains("bbk") ||
+            sourcePackage.contains("samsung")
+        if (!allowedPackage) return
 
         // Settings often builds the pairing dialog in several accessibility
         // updates. Retry briefly so a partially populated node tree is not missed.
@@ -65,9 +125,10 @@ class PairingCodeAccessibilityService : AccessibilityService() {
     }
 
     private fun capturePairingCode() {
+        val state = prefs.getString("state", "idle")
         if (!prefs.getBoolean(KEY_ACTIVE, false) ||
             prefs.getBoolean(KEY_SUBMITTED, false) ||
-            prefs.getString("state", "idle") != "found"
+            state !in setOf("searching", "found")
         ) return
 
         val root = rootInActiveWindow ?: return
@@ -78,10 +139,16 @@ class PairingCodeAccessibilityService : AccessibilityService() {
 
         val code = extractPairingCode(visibleText, joined) ?: return
         val host = prefs.getString("found_host", "").orEmpty()
-        val port = prefs.getInt("found_port", -1)
-        if (host.isBlank() || port !in 1..65535) return
+        val port = prefs.getInt("found_port", -1).let { if (it > 0) it else -1 }
 
-        prefs.edit().putBoolean(KEY_SUBMITTED, true).apply()
+        // The code can appear before mDNS resolves the pairing port. Queue it
+        // immediately; the service will submit it as soon as the endpoint is
+        // discovered, and the island overlay shows "正在配对中" meanwhile.
+        prefs.edit()
+            .putBoolean(KEY_SUBMITTED, true)
+            .putString(AdbPairingService.KEY_PENDING_CODE, code)
+            .putLong(AdbPairingService.KEY_CODE_CAPTURED_AT, System.currentTimeMillis())
+            .apply()
         try {
             ContextCompat.startForegroundService(
                 this,
@@ -89,26 +156,12 @@ class PairingCodeAccessibilityService : AccessibilityService() {
             )
             setCaptureActive(this, false)
 
-            // Open the app directly after submitting. A fixed number of BACK
-            // actions is OEM-dependent and can accidentally leave the app too.
-            mainHandler.postDelayed({
-                runCatching {
-                    val launch = packageManager.getLaunchIntentForPackage(packageName)
-                    if (launch != null) {
-                        launch.addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                        )
-                        startActivity(launch)
-                    } else {
-                        performGlobalAction(GLOBAL_ACTION_BACK)
-                    }
-                }.onFailure {
-                    Log.w(TAG, "Unable to return to Saltfish Shell after pairing submission", it)
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                }
-            }, 320L)
+            // Keep the user on the system page while pairing runs in the
+            // background so the top island can show progress and its success
+            // animation; return to the app only once the Shell session is real.
+            returnToAppAttempts = 0
+            mainHandler.removeCallbacks(returnToAppRunnable)
+            mainHandler.postDelayed(returnToAppRunnable, 400L)
         } catch (error: Throwable) {
             prefs.edit().putBoolean(KEY_SUBMITTED, false).apply()
             Log.w(TAG, "Automatic submission failed; manual pairing remains available", error)
@@ -134,11 +187,33 @@ class PairingCodeAccessibilityService : AccessibilityService() {
         }
 
         val candidates = nodes.mapNotNull { value ->
-            Regex("^\\s*(\\d{3})[\\s-]?(\\d{3})\\s*$").matchEntire(value)?.let {
-                it.groupValues[1] + it.groupValues[2]
+            val compact = value.trim()
+            when {
+                Regex("^\\d{6}$").matches(compact) -> compact
+                Regex("^\\s*(\\d{3})[\\s-]?(\\d{3})\\s*$").matches(compact) ->
+                    compact.filter(Char::isDigit)
+                else -> null
             }
         }.distinct()
-        return candidates.singleOrNull()
+        if (candidates.isNotEmpty()) return candidates.singleOrNull()
+
+        // Some OEM dialogs expose the six code digits as six separate text nodes.
+        var runStart = -1
+        var runLength = 0
+        for (index in nodes.indices) {
+            val singleDigit = nodes[index].trim().length == 1 && nodes[index].trim()[0].isDigit()
+            if (singleDigit) {
+                if (runLength == 0) runStart = index
+                runLength++
+                if (runLength == 6) {
+                    return nodes.subList(runStart, runStart + 6).joinToString("") { it.trim() }
+                }
+            } else {
+                runLength = 0
+                runStart = -1
+            }
+        }
+        return null
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, output: MutableList<String>, depth: Int) {
@@ -152,10 +227,12 @@ class PairingCodeAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         mainHandler.removeCallbacks(captureRunnable)
+        mainHandler.removeCallbacks(returnToAppRunnable)
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(captureRunnable)
+        mainHandler.removeCallbacks(returnToAppRunnable)
         super.onDestroy()
     }
 }

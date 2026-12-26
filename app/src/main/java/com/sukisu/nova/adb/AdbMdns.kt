@@ -29,12 +29,52 @@ class AdbMdns(
     private var serviceName: String? = null
     private val listener = DiscoveryListener(this)
     private val nsdManager: NsdManager = context.getSystemService(NsdManager::class.java)
+    private val modernApi: Any? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hasTExtension7()) {
+            runCatching { AdbMdnsApi33(nsdManager) }.getOrNull()
+        } else {
+            null
+        }
+
+    private fun hasTExtension7(): Boolean = runCatching {
+        val clazz = Class.forName("android.os.ext.SdkExtensions")
+        val method = clazz.getMethod("getExtensionVersion", Int::class.javaPrimitiveType)
+        ((method.invoke(null, Build.VERSION_CODES.TIRAMISU) as? Int) ?: 0) >= 7
+    }.getOrDefault(false)
+
+    private val modernListener: AdbMdnsApi33.Listener by lazy {
+        object : AdbMdnsApi33.Listener {
+            override fun onServiceUpdated(info: NsdServiceInfo, hosts: List<InetAddress>) {
+                if (running) onServiceResolvedWithHosts(info, hosts)
+            }
+
+            override fun onServiceLost(name: String) {
+                if (running && serviceName == name) observer.onChanged(ServiceEndpoint("", -1))
+            }
+
+            override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                Log.w(TAG, "ServiceInfoCallback failed for ${info.serviceName}: $errorCode; falling back to resolve")
+                if (running) {
+                    resolveQueue.addLast(info)
+                    resolveNext()
+                }
+            }
+
+            override fun onUnregistered(name: String) = Unit
+        }
+    }
 
     fun start() {
         if (running) return
         running = true
         if (!registered) {
-            nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+            try {
+                nsdManager.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, listener)
+            } catch (error: Throwable) {
+                running = false
+                Log.w(TAG, "Unable to start ADB mDNS discovery", error)
+                observer.onChanged(ServiceEndpoint("", -2))
+            }
         }
     }
 
@@ -42,6 +82,7 @@ class AdbMdns(
         if (!running) return
         running = false
         resolveQueue.clear()
+        runCatching { (modernApi as? AdbMdnsApi33)?.unregisterAll() }
         // Discovery callbacks are asynchronous. Stop even if onDiscoveryStarted
         // has not arrived yet; the matching callback also closes that race below.
         runCatching { nsdManager.stopServiceDiscovery(listener) }
@@ -67,6 +108,14 @@ class AdbMdns(
 
     private fun onServiceFound(info: NsdServiceInfo) {
         if (!running) return
+        val api33 = if (modernApi != null) modernApi as? AdbMdnsApi33 else null
+        if (api33 != null) {
+            // Android 13+ (with extension 7+) can receive host/port updates without
+            // blocking on a single serialized resolveService call. This is the same
+            // strategy aShell You uses to survive devices that throttle legacy NSD.
+            api33.register(info, modernListener)
+            return
+        }
         // Android < 14 allows only one active resolveService() call. Multiple
         // advertised ADB endpoints (for example a stale pairing dialog) used to
         // make every later resolve fail with FAILURE_ALREADY_ACTIVE, so queue them.
@@ -106,22 +155,22 @@ class AdbMdns(
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
         onResolveFinished()
-        val resolvedHost = resolvedService.host?.hostAddress
+        onServiceResolvedWithHosts(resolvedService, listOfNotNull(resolvedService.host))
+    }
+
+    private fun onServiceResolvedWithHosts(resolvedService: NsdServiceInfo, hosts: List<InetAddress>) {
         // Android may format the same IPv6 address differently when one side
         // includes an interface scope (for example, "%wlan0"). Compare address
         // bytes instead of textual hostAddress values so the local adbd endpoint
         // is not discarded during the TLS-connect discovery phase.
-        val resolvedAddress = resolvedHost
-            ?.substringBefore('%')
-            ?.let { host -> runCatching { InetAddress.getByName(host).address }.getOrNull() }
+        val resolvedAddresses = hosts.mapNotNull { address ->
+            runCatching { InetAddress.getByName(address.hostAddress.orEmpty().substringBefore('%')).address }.getOrNull()
+        }
         val belongsToThisDevice = runCatching {
-            resolvedAddress != null && NetworkInterface.getNetworkInterfaces()
+            resolvedAddresses.isNotEmpty() && NetworkInterface.getNetworkInterfaces()
                 .asSequence()
-                .any { networkInterface ->
-                    networkInterface.inetAddresses
-                        .asSequence()
-                        .any { resolvedAddress.contentEquals(it.address) }
-                }
+                .flatMap { it.inetAddresses.asSequence() }
+                .any { local -> resolvedAddresses.any { it.contentEquals(local.address) } }
         }.getOrDefault(false)
         // Match Shizuku's discovery rule: accept only an ADB service whose
         // advertised port is already bound on this device.
