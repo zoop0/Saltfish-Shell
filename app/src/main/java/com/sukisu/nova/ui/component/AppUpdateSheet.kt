@@ -91,6 +91,7 @@ import com.sukisu.nova.R
 import com.sukisu.nova.data.model.AppUpdateManifestParser
 import com.sukisu.nova.data.repository.CiManagerUpdater
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
+import com.sukisu.nova.data.repository.TianaBackend
 import com.sukisu.nova.ksuApp
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import kotlinx.coroutines.Dispatchers
@@ -102,13 +103,29 @@ import kotlin.random.Random
 object AppUpdateChecker {
     suspend fun check(betaChannel: Boolean): Result<LatestVersionInfo?> = withContext(Dispatchers.IO) {
         runCatching {
-            val path = if (betaChannel) "docs/app-update-beta.json" else "docs/app-update.json"
-            val rawUrl = if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL
-            val raw = com.sukisu.nova.data.repository.RemoteManifestClient.fetchText(
-                ksuApp.okhttpClient,
-                path,
-                rawUrl,
-            )
+            val channel = if (betaChannel) "beta" else "stable"
+            // The permanent Saltfish backend is the primary source. Older
+            // manifests on GitHub remain a read-only fallback so devices that
+            // have not migrated yet can still update to this build.
+            var backendRaw: String? = null
+            for (attempt in 0 until 2) {
+                backendRaw = runCatching {
+                    ksuApp.okhttpClient.newCall(TianaBackend.request("/manifest/$channel").build()).execute().use { response ->
+                        if (!response.isSuccessful) null else response.body.string()
+                    }
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                if (backendRaw != null) break
+                if (attempt == 0) Thread.sleep(250)
+            }
+            val raw = backendRaw ?: run {
+                val path = if (betaChannel) "docs/app-update-beta.json" else "docs/app-update.json"
+                val rawUrl = if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL
+                com.sukisu.nova.data.repository.RemoteManifestClient.fetchText(
+                    ksuApp.okhttpClient,
+                    path,
+                    rawUrl,
+                )
+            }
             AppUpdateManifestParser.parse(raw, BuildConfig.APPLICATION_ID)
                 ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE.toLong() }
         }

@@ -5,14 +5,14 @@
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
   "versionName": "1.0",
-  "versionCode": 42660,
-  "title": "Saltfish Shell 1.0 (42660)",
-  "changelog": "本次更新：\n1. 全应用开关换成「果冻开关」：滑动约 350ms 带弹簧回弹，途中横向拉长成胶囊并在终点回弹复原，底色由灰渐变为绿。\n2. 无线激活重做成 Shizuku 式一次性流程：配对一次并复用同一把 ADB 密钥，配对成功后后台自动连接并校验 UID 2000，页面只显示等待，成功后直接进入「已激活 · 工作中」。\n3. 彻底删除连接记录、断线自动重连、开机自动恢复、看门狗检查与「禁止权限监控」反复配置提示，修掉连上就断和弹窗不消失的问题。\n4. 移除「终端激活 / 终端调试」入口。Android 10 及以下没有系统无线调试，普通应用无法免电脑自行取得 UID 2000：需电脑执行一次 adb tcpip 5555（或设备已 Root / 厂商提供网络 ADB 开关）后使用 TCP 直连。\n5. 更新弹窗改为屏幕正中浮动卡片并限制高度、内部滚动；启动时后台并行预取公告和更新清单，无后台信息直接放行，有更新立即弹出。\n6. 运行时长在断开连接后自动归零，重新连接后从 00:00:00 开始计时。\n7. 主页大方块在 Shell 标签旁新增自动切换模式标识：ADB / Root / 越狱模式；Root 失效后会如实回退 ADB。\n8. 激活方式新增「Root 调试」：真实执行 su 扫描本机 Root，永久 Root（Magisk / KernelSU / APatch 等）标识 Root，临时 Root 标识越狱模式，无 Root 时如实提示，不伪报成功。\n9. 更新弹窗改版为磨砂玻璃卡片：当前版本红色、更新版本绿色；底部进度条在检测/下载时从左向右扫动；卡片支持上下滑动，连续上拉两次可置顶。",
-  "publishedAt": "2026-12-26T07:52:00.000Z",
+  "versionCode": 42662,
+  "title": "Saltfish Shell 1.0 (42662)",
+  "changelog": "本次更新：\n1. 后台改用永久云端配对，不再需要粘贴 GitHub Token；上传 APK、公告、版本清单和指令都直接写入 Saltfish 永久后台并即时生效。\n2. 更新弹窗点「跳过」后会永久记住该版本，切换主题、返回或重启都不会再重复推送同一版本；只有出现更高版本号才会再次提示。\n3. 启动初始化改为进程级：在应用内切换页面/主题不会重新初始化；划掉后台冷启动才重新向后台确认公告与更新。\n4. 首页右上角新增「指令商店」入口：后台可上传「标题 + 命令指令 + 说明 + 是否修改系统」，卡片采用圆角小标签样式。\n5. 点击指令先弹出「是否执行该指令？」确认框；标记修改系统的指令会在卡片和弹窗中显示红字「指令可能会更改系统设置及功能」，执行后展示真实输出与退出码。\n6. 主卡 Shell 激活后的第二个模式标签改为红色底白字小方块，继续自动显示 ADB / Root / 越狱模式。\n7. 更新检查优先读取永久后台清单，APK 支持分片校验下载；旧版 42660 仍可通过 GitHub 清单升级到本版本。",
+  "publishedAt": "2026-12-26T09:35:00.000Z",
   "apk": {
-    "fileName": "Saltfish_Shell_1.0_42660.apk",
-    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42660/Saltfish_Shell_1.0_42660.apk",
-    "sha256": "b4ddcb7e5368e0b77b2b6aa07ad70ca445e7e819f449efcb3eaa4c5b3bf6bc07",
-    "sizeBytes": 37873321
+    "fileName": "Saltfish_Shell_1.0_42662.apk",
+    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42662/Saltfish_Shell_1.0_42662.apk",
+    "sha256": "a8d1af849bb40982eec0934226ec559c4f500eb85c498db3fe822befaeb6c3fe",
+    "sizeBytes": 37914397
   }
 }

@@ -35,7 +35,7 @@ data class StartupBackendState(
 )
 
 object AppStartupPrefetch {
-    private const val FAST_DEADLINE_MS = 2200L
+    private const val FAST_DEADLINE_MS = 3000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(StartupBackendState())
     val state: StateFlow<StartupBackendState> = _state.asStateFlow()

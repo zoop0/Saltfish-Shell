@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +32,21 @@ internal const val STABLE_UPDATE_MANIFEST_URL =
 internal const val BETA_UPDATE_MANIFEST_URL =
     "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/app-update-beta.json"
 
+/** Persists the version the user chose to skip so theme changes/restarts never nag again. */
+internal object AppUpdateSkipStore {
+    private const val PREFS = "saltfish_update_skip"
+    private const val KEY_VERSION_CODE = "skipped_version_code"
+
+    fun skippedVersion(context: android.content.Context): Long =
+        context.getSharedPreferences(PREFS, 0).getLong(KEY_VERSION_CODE, 0L)
+
+    fun markSkipped(context: android.content.Context, versionCode: Long) {
+        context.getSharedPreferences(PREFS, 0).edit()
+            .putLong(KEY_VERSION_CODE, versionCode)
+            .apply()
+    }
+}
+
 @Composable
 fun AppUpdateGate(enabled: Boolean) {
     val context = LocalContext.current
@@ -38,7 +54,7 @@ fun AppUpdateGate(enabled: Boolean) {
     val startupState by AppStartupPrefetch.state.collectAsState()
     var update by remember { mutableStateOf<LatestVersionInfo?>(null) }
     var updateIsBeta by remember { mutableStateOf(false) }
-    var skippedVersionCode by remember { mutableStateOf(0L) }
+    var skippedVersionCode by remember { mutableLongStateOf(AppUpdateSkipStore.skippedVersion(context)) }
     var handledManualRequestId by remember { mutableIntStateOf(0) }
     var resumeCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -103,11 +119,15 @@ fun AppUpdateGate(enabled: Boolean) {
             forceUpdate = currentUpdate.forceUpdate,
             isBeta = updateIsBeta,
             onDismiss = {
-                if (updateIsBeta || !currentUpdate.forceUpdate) skippedVersionCode = currentUpdate.versionCode
+                if (updateIsBeta || !currentUpdate.forceUpdate) {
+                    skippedVersionCode = currentUpdate.versionCode
+                    AppUpdateSkipStore.markSkipped(context, currentUpdate.versionCode)
+                }
                 update = null
             },
             onSkip = {
                 skippedVersionCode = currentUpdate.versionCode
+                AppUpdateSkipStore.markSkipped(context, currentUpdate.versionCode)
                 update = null
             },
         )

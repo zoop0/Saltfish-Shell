@@ -152,7 +152,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
       <div class="hero-logo">🐟</div>
       <div style="flex:1;min-width:180px">
         <h1>Saltfish Shell 后台</h1>
-        <div class="muted" style="font-size:12px;margin-top:2px">发布更新 · 公告 · 代码商店</div>
+        <div class="muted" style="font-size:12px;margin-top:2px">发布更新 · 公告 · 指令商店</div>
       </div>
       <div class="badge" id="backendState">正在读取线上状态…</div>
     </div>
@@ -166,7 +166,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
     <button data-tab="announcement">公告</button>
     <button data-tab="stable">正式版（手动）</button>
     <button data-tab="beta">测试版（手动）</button>
-    <button data-tab="codestore">代码商店</button>
+    <button data-tab="instructions">指令商店</button>
     <button data-tab="reserved">预留功能</button>
   </div>
 
@@ -198,13 +198,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
     <label for="uploadChangelog">更新公告</label>
     <textarea id="uploadChangelog" placeholder="写下这次更新内容，例如：修复无线调试配对重复问题；优化底栏液态玻璃动效。"></textarea>
 
-    <details class="cred" id="tokenDetails">
-      <summary>发布凭据 · GitHub Token（只保存在当前浏览器会话）</summary>
-      <div class="cred-body">
-        <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：仓库 zoop0/Saltfish-Shell，Contents 设为 Read and write">
-        <div class="muted" style="margin-top:7px;font-size:11px">Token 仅用于本次上传发布，不会写入仓库；当前标签页会话内自动保留，关闭标签页即清除。</div>
-      </div>
-    </details>
+    <div class="manual-note" style="margin-top:0">已连接 Saltfish 永久后台（Tiana Cloud），无需填写 Token；每次上传会自动按分片走后台并直接发布到正式版 / 测试版。</div>
 
     <div class="btns"><button class="primary" id="uploadApkBtn" type="button" disabled>上传并自动发布</button></div>
     <div class="status-box" id="uploadApkState"></div>
@@ -252,38 +246,23 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
     <div class="btns"><button class="primary" data-submit="beta">提交到后台</button><button class="secondary" data-copy="beta">复制提交内容</button></div>
   </div>
 
-  <div class="card hidden" id="panel-codestore">
-    <h2>代码商店（预留）</h2>
-    <p class="lead">Shell 权限 / 终端代码商店的审核后台。当前只保存配置和待审核条目，App 端代码商店上线后读取 <code>docs/community/admin-config.json</code> 的 <code>codeStore</code> 字段。</p>
-    <label>商店状态</label>
-    <select id="csStatus">
-      <option value="reserved">预留（未开放）</option>
-      <option value="review">内测审核中</option>
-      <option value="open">已开放</option>
-      <option value="closed">暂停提交</option>
-    </select>
-    <label>审核方式</label>
-    <select id="csReviewMode">
-      <option value="manual">人工审核</option>
-      <option value="manual_with_scan">自动静态扫描 + 人工复核</option>
-    </select>
-    <label>商店公告（可留空）</label>
-    <input id="csNotice" placeholder="例如：仅收录 Shell 权限 / 终端相关代码，投稿需注明来源与风险">
-    <label>代码条目（JSON 数组）</label>
-    <textarea id="csEntries" style="min-height:190px">[
-  {
-    "id": "example-uid",
-    "name": "查看当前 Shell UID",
-    "category": "shell-permission",
-    "description": "示例条目，status 为 pending 时等待审核",
-    "code": "id -u",
-    "author": "Side小涵",
-    "version": "1.0",
-    "status": "pending",
-    "reviewNote": ""
-  }
-]</textarea>
-    <div class="btns"><button class="primary" data-submit="codestore">提交到后台</button><button class="secondary" data-copy="codestore">复制提交内容</button></div>
+  <div class="card hidden" id="panel-instructions">
+    <h2>指令商店</h2>
+    <p class="lead">上传后在 App 首页右上角「指令商店」展示；用户点击卡片会先弹出确认框，勾选「修改系统」的指令会在 App 内和弹窗里显示红字风险提示。</p>
+    <label>标题</label>
+    <input id="insTitle" maxlength="120" placeholder="例如：查看设备型号">
+    <label>命令指令</label>
+    <textarea id="insCommand" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;min-height:130px" placeholder="例如：getprop ro.product.model"></textarea>
+    <label>说明（可选）</label>
+    <input id="insDesc" placeholder="显示在确认弹窗里的补充说明">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:4px">
+      <input id="insModifies" type="checkbox" style="width:auto;margin:0">
+      <span>该指令会修改系统设置或功能（红字提醒）</span>
+    </label>
+    <div class="btns"><button class="primary" id="insAddBtn" type="button">上传指令</button></div>
+    <div class="status-box" id="insState"></div>
+    <h3 style="margin-top:18px">已上传指令</h3>
+    <div id="insList" class="muted">正在读取指令…</div>
   </div>
 
   <div class="card hidden" id="panel-reserved">
@@ -329,9 +308,40 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
 <script>
 const RAW = "https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/";
 const PKG = "com.sukisu.nova";
+const TIANA_BASE = "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com";
+const TIANA_TOKEN = "tia_1iK1p4kInNCGctjcY1sOwN4XUs8ydUxSvwoOoFB9jItU";
 const $ = id => document.getElementById(id);
 let currentTab = "upload";
 let submitting = "";
+let instructionItems = [];
+
+function sleepMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function tianaFetch(path, options = {}) {
+  const headers = {Authorization: "Bearer " + TIANA_TOKEN, ...(options.headers || {})};
+  let body = options.body;
+  if (body && typeof body === "object" && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(body);
+  }
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const response = await fetch(TIANA_BASE + path, {...options, headers, body, cache: "no-store"});
+      const text = await response.text();
+      if (!response.ok) {
+        lastError = new Error("后台 " + response.status + "：" + text.slice(0, 300));
+        if (response.status >= 400 && response.status < 500 && response.status !== 429) break;
+      } else {
+        try { return text ? JSON.parse(text) : {}; } catch (_) { return {}; }
+      }
+    } catch (e) {
+      lastError = e;
+    }
+    if (attempt < 3) await sleepMs(700 * (attempt + 1));
+  }
+  throw lastError || new Error("后台连接失败");
+}
 
 async function getJson(path, fallback) {
   try {
@@ -354,24 +364,13 @@ function buildPayload(kind) {
       note: "APK 文件上传请直接在「上传 APK」栏目操作：上传成功会自动发布到对应更新清单并上线，无需再提交 Issue。"
     }};
   }
-  if (kind === "codestore") {
-    let entries;
-    try { entries = JSON.parse($("csEntries").value); } catch (_) { throw new Error("代码商店条目 JSON 格式有误"); }
-    if (!Array.isArray(entries)) throw new Error("代码商店条目必须是 JSON 数组");
-    entries.forEach((entry, index) => {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("代码商店第 " + (index + 1) + " 条必须是 JSON 对象");
-      if (!entry.id || !entry.name || !entry.code) throw new Error("代码商店第 " + (index + 1) + " 条缺少 id / name / code");
-      if (entry.category && !["shell-permission", "terminal"].includes(entry.category)) throw new Error("代码商店第 " + (index + 1) + " 条 category 只能是 shell-permission 或 terminal");
-      if (entry.status && !["pending", "approved", "rejected"].includes(entry.status)) throw new Error("代码商店第 " + (index + 1) + " 条 status 只能是 pending / approved / rejected");
-    });
-    return {schema: 1, action: "reserved", data: {codeStore: {
-      schema: 1,
-      status: $("csStatus").value,
-      reviewMode: $("csReviewMode").value,
-      notice: $("csNotice").value.trim(),
-      entries: entries,
-      updatedAt: new Date().toISOString()
-    }}};
+  if (kind === "instructions") {
+    return {
+      title: $("insTitle").value.trim(),
+      command: $("insCommand").value.trim(),
+      description: $("insDesc").value.trim(),
+      modifiesSystem: $("insModifies").checked
+    };
   }
   if (kind === "announcement") {
     return {schema: 1, action: "announcement", data: {
@@ -415,12 +414,18 @@ function isAllowedApkUrl(url) {
   const value = String(url || "").trim();
   const path = value.split(/[?#]/)[0];
   return (value.startsWith("https://github.com/zoop0/Saltfish-Shell/releases/download/") ||
-    value.startsWith("https://zoop0.github.io/Saltfish-Shell/apk/")) &&
+    value.startsWith("https://zoop0.github.io/Saltfish-Shell/apk/") ||
+    value.startsWith(TIANA_BASE + "/apk/")) &&
     /\.apk$/i.test(path);
 }
 
 function validate(kind) {
   const p = buildPayload(kind);
+  if (kind === "instructions") {
+    if (!p.title) throw new Error("请填写指令标题");
+    if (!p.command) throw new Error("请填写命令指令");
+    return p;
+  }
   if (kind === "announcement" && p.data.status === "published" && (!p.data.id || !p.data.title || !p.data.body)) throw new Error("发布公告需要填写公告 ID、标题和正文");
   if (kind === "stable" || kind === "beta") {
     const d = p.data;
@@ -434,15 +439,119 @@ function validate(kind) {
   return p;
 }
 
-function submit(kind) {
+async function submit(kind) {
   try {
     submitting = kind;
-    validate(kind);
+    const payload = validate(kind);
     updatePreview();
-    $("issueForm").submit();
+    if (kind === "announcement") {
+      await tianaFetch("/announcement", {method: "POST", body: payload.data});
+      showResult("公告已保存", "公告已写入永久后台，App 下次启动会重新读取。", true);
+    } else if (kind === "stable" || kind === "beta") {
+      await tianaFetch("/release-meta", {method: "POST", body: payload.data});
+      showResult("版本已发布", (kind === "beta" ? "测试版" : "正式版") + "清单已写入永久后台。", true);
+    } else if (kind === "reserved") {
+      showResult("预留功能", "预留功能仅本地预览，不写入后台。", true);
+      return;
+    }
+    await loadState();
   } catch (e) {
-    alert(e.message || String(e));
+    showResult("提交失败", e.message || String(e), false);
   }
+}
+
+async function submitInstruction() {
+  const btn = $("insAddBtn");
+  const state = $("insState");
+  try {
+    const payload = validate("instructions");
+    btn.disabled = true;
+    state.className = "status-box";
+    state.textContent = "正在上传指令到永久后台…";
+    await tianaFetch("/instructions", {method: "POST", body: payload});
+    state.className = "status-box good";
+    state.textContent = "✅ 指令已上传：" + payload.title;
+    $("insTitle").value = "";
+    $("insCommand").value = "";
+    $("insDesc").value = "";
+    $("insModifies").checked = false;
+    await loadState();
+  } catch (e) {
+    state.className = "status-box bad";
+    state.textContent = "上传失败：" + (e.message || String(e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteInstruction(id, title) {
+  if (!confirm("确定删除指令「" + title + "」吗？")) return;
+  try {
+    $("insState").className = "status-box";
+    $("insState").textContent = "正在删除…";
+    await tianaFetch("/instructions/delete", {method: "POST", body: {id: id}});
+    $("insState").className = "status-box good";
+    $("insState").textContent = "已删除指令：" + title;
+    await loadState();
+  } catch (e) {
+    $("insState").className = "status-box bad";
+    $("insState").textContent = "删除失败：" + (e.message || String(e));
+  }
+}
+
+function renderInstructions(items) {
+  instructionItems = Array.isArray(items) ? items : [];
+  const box = $("insList");
+  box.innerHTML = "";
+  if (!instructionItems.length) {
+    box.className = "muted";
+    box.textContent = "后台还没有指令，填写上方表单即可上传。";
+    return;
+  }
+  box.className = "";
+  instructionItems.forEach(item => {
+    const card = document.createElement("div");
+    card.style.cssText = "border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;background:rgba(255,255,255,.04)";
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
+    const title = document.createElement("b");
+    title.textContent = item.title || "未命名指令";
+    title.style.marginRight = "auto";
+    head.appendChild(title);
+    const badge = document.createElement("span");
+    badge.textContent = "指令";
+    badge.style.cssText = "font-size:11px;padding:3px 8px;border-radius:7px;background:rgba(127,127,127,.18)";
+    head.appendChild(badge);
+    if (item.modifiesSystem) {
+      const warn = document.createElement("span");
+      warn.textContent = "修改系统";
+      warn.style.cssText = "font-size:11px;padding:3px 8px;border-radius:7px;background:#e5484d;color:#fff";
+      head.appendChild(warn);
+    }
+    card.appendChild(head);
+    if (item.description) {
+      const desc = document.createElement("div");
+      desc.className = "muted";
+      desc.style.cssText = "margin-top:6px;font-size:12px";
+      desc.textContent = item.description;
+      card.appendChild(desc);
+    }
+    const pre = document.createElement("pre");
+    pre.textContent = item.command || "";
+    pre.style.cssText = "margin:10px 0 0;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.14);white-space:pre-wrap;word-break:break-all;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace";
+    card.appendChild(pre);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:flex-end;margin-top:10px";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "secondary";
+    del.style.cssText = "padding:6px 12px;font-size:12px";
+    del.textContent = "删除";
+    del.addEventListener("click", () => deleteInstruction(item.id, item.title));
+    row.appendChild(del);
+    card.appendChild(row);
+    box.appendChild(card);
+  });
 }
 
 async function copyPayload(kind) {
@@ -450,7 +559,7 @@ async function copyPayload(kind) {
     const text = JSON.stringify(validate(kind), null, 2);
     await navigator.clipboard.writeText(text);
     $("payloadPreview").value = text;
-    alert("已复制完整 JSON，可粘贴到标题带 [Saltfish Admin] 的 Issue 中。");
+    alert("已复制完整 JSON。");
   } catch (e) { alert(e.message || String(e)); }
 }
 
@@ -458,11 +567,7 @@ function switchTab(tab) {
   currentTab = tab;
   submitting = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ["upload", "announcement", "stable", "beta", "codestore", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
-  if (tab === "upload") {
-    const td = $("tokenDetails");
-    if (td) td.open = !$("uploadToken").value.trim();
-  }
+  ["upload", "announcement", "stable", "beta", "instructions", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
   try { updatePreview(); } catch (_) {}
 }
 
@@ -479,12 +584,25 @@ function fillUpdate(prefix, data) {
 }
 
 async function loadState() {
-  const [ann, stable, beta, reserved] = await Promise.all([
-    getJson("app-announcement.json", null),
-    getJson("app-update.json", null),
-    getJson("app-update-beta.json", null),
-    getJson("community/admin-config.json", null)
-  ]);
+  let ann = null, stable = null, beta = null, instructions = [];
+  let reserved = null;
+  let fromBackend = false;
+  try {
+    const state = await tianaFetch("/state");
+    ann = state.announcement || null;
+    stable = state.stable || null;
+    beta = state.beta || null;
+    instructions = Array.isArray(state.instructions) ? state.instructions : [];
+    fromBackend = true;
+  } catch (_) {
+    const [fallbackAnn, fallbackStable, fallbackBeta] = await Promise.all([
+      getJson("app-announcement.json", null),
+      getJson("app-update.json", null),
+      getJson("app-update-beta.json", null)
+    ]);
+    ann = fallbackAnn; stable = fallbackStable; beta = fallbackBeta;
+  }
+  reserved = await getJson("community/admin-config.json", null);
   if (ann) {
     $("annStatus").value = ann.status === "published" ? "published" : "disabled";
     $("annId").value = ann.id || "";
@@ -496,26 +614,22 @@ async function loadState() {
   if (reserved) {
     if (reserved.featureFlags) $("resFeatures").value = JSON.stringify(reserved.featureFlags, null, 2);
     if (reserved.stateEngine) $("resEngine").value = JSON.stringify(reserved.stateEngine, null, 2);
-    const cs = reserved.codeStore;
-    if (cs) {
-      if (cs.status) $("csStatus").value = cs.status;
-      if (cs.reviewMode) $("csReviewMode").value = cs.reviewMode;
-      $("csNotice").value = cs.notice || "";
-      if (Array.isArray(cs.entries)) $("csEntries").value = JSON.stringify(cs.entries, null, 2);
-    }
   }
-  $("backendState").textContent = "已同步线上状态";
+  renderInstructions(instructions);
+  $("backendState").textContent = fromBackend ? "已连接永久后台" : "已同步 GitHub 线上状态";
+  $("backendState").style.color = "";
   $("backendSummary").textContent =
     "公告：" + (ann && ann.status === "published" ? "发布中《" + (ann.title || "") + "》" : "已关闭") +
     " ｜ 正式版：" + (stable && stable.status === "published" ? (stable.versionName || "已发布") : "已关闭") +
-    " ｜ 测试版：" + (beta && beta.status === "published" ? (beta.versionName || "已发布") : "已关闭");
+    " ｜ 测试版：" + (beta && beta.status === "published" ? (beta.versionName || "已发布") : "已关闭") +
+    " ｜ 指令商店：" + instructions.length + " 条";
   switchTab(currentTab);
 }
 
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 document.querySelectorAll("[data-submit]").forEach(b => b.addEventListener("click", () => submit(b.dataset.submit)));
 document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyPayload(b.dataset.copy)));
-["upload", "announcement", "stable", "beta", "codestore", "reserved"].forEach(k => {
+["upload", "announcement", "stable", "beta", "instructions", "reserved"].forEach(k => {
   const panel = $("panel-" + k);
   if (!panel) return;
   panel.addEventListener("input", () => { submitting = currentTab; try { updatePreview(); } catch (_) {} });
@@ -765,45 +879,39 @@ async function refreshUploadFileMeta() {
     currentApkInfo = null;
   }
 }
-function utf8ToBase64(value) {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-}
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
-async function waitForPagesFile(url, maxMs) {
-  const deadline = Date.now() + maxMs;
-  while (Date.now() < deadline) {
+
+async function tianaUploadChunk(fileName, index, blob) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const r = await fetch(url + "?t=" + Date.now(), {cache: "no-store", method: "HEAD"});
-      if (r.ok) return true;
-    } catch (_) {}
-    await sleep(3000);
+      const url = TIANA_BASE + "/release/chunk?fileName=" + encodeURIComponent(fileName) + "&index=" + index;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + TIANA_TOKEN,
+          "Content-Type": "application/octet-stream"
+        },
+        body: blob,
+        cache: "no-store"
+      });
+      const text = await response.text();
+      if (response.ok) return;
+      lastError = new Error("分片 " + index + " 上传失败（" + response.status + "）：" + text.slice(0, 220));
+      if (response.status >= 400 && response.status < 500 && response.status !== 429) break;
+    } catch (e) {
+      lastError = e;
+    }
+    await sleep(900 * (attempt + 1));
   }
-  return false;
+  throw lastError || new Error("分片 " + index + " 上传失败");
 }
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || "");
-      const comma = result.indexOf(",");
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.onerror = () => reject(new Error("读取 APK 文件失败"));
-    reader.readAsDataURL(file);
-  });
-}
+
 async function uploadApkFile() {
   const file = $("uploadApkFile").files && $("uploadApkFile").files[0];
-  const token = $("uploadToken").value.trim();
   if (!file) return setUploadState("请先选择 APK 文件。", true);
   if (!/\.apk$/i.test(file.name)) return setUploadState("只能上传 .apk 文件。", true);
-  if (file.size > 95 * 1024 * 1024) return setUploadState("APK 超过 GitHub 内容接口约 100 MB 的单文件上限。", true);
-  if (!token) return setUploadState("请先填写 GitHub Token（仅当前页面内存使用）。", true);
+  if (file.size > 280 * 1024 * 1024) return setUploadState("APK 超过后台 300 MB 上限。", true);
   if (!currentApkInfo || currentApkFileKey !== (file.name + "|" + file.size + "|" + file.lastModified)) {
     return setUploadState("请等待 APK 真实版本读取完成后再上传（读取失败请重新选择有效的 APK）。", true);
   }
@@ -820,84 +928,54 @@ async function uploadApkFile() {
   }, 1000);
   try {
     const channel = $("uploadChannel").value === "beta" ? "beta" : "stable";
-    setUploadState("① 正在读取 APK 并计算 SHA-256…");
+    setUploadState("① 正在计算 APK 的 SHA-256…");
     const sha256 = await sha256OfFile(file);
     const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "") || ("Saltfish_Shell_" + Date.now() + ".apk");
     const finalName = /\.apk$/i.test(safeName) ? safeName : (safeName + ".apk");
-    const relPath = "docs/admin/apk/" + finalName;
-    const apiPath = "/contents/" + relPath.split("/").map(encodeURIComponent).join("/");
-    const pagesUrl = "https://zoop0.github.io/Saltfish-Shell/apk/" + encodeURIComponent(finalName);
-
-    setUploadState("② 正在验证 GitHub Token 并检查是否已有同名文件…");
-    await githubApi("", token);
-    const existing = await githubApi(apiPath + "?ref=master", token, {allow404: true});
-    if (existing && existing.sha) {
-      if (!confirm("仓库已存在 " + finalName + "，是否覆盖旧文件并重新发布？")) {
-        setUploadState("已取消上传。", true);
-        return;
-      }
+    const CHUNK_SIZE = 3 * 1024 * 1024;
+    const parts = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
+    for (let i = 0; i < parts; i++) {
+      const start = i * CHUNK_SIZE;
+      const end = Math.min(file.size, start + CHUNK_SIZE);
+      stageText = "② 正在上传到永久后台：" + finalName + "（分片 " + (i + 1) + "/" + parts + "，共 " + formatBytes(file.size) + "）…";
+      setUploadState(stageText);
+      await tianaUploadChunk(finalName, i, file.slice(start, end));
     }
-
-    setUploadState("③ 正在上传 " + formatBytes(file.size) + " 到 GitHub（" + finalName + "），请勿关闭页面…");
-    const base64 = await fileToBase64(file);
-    const putBody = {
-      message: "upload(admin): add APK " + finalName,
-      content: base64,
-      branch: "master"
-    };
-    if (existing && existing.sha) putBody.sha = existing.sha;
-    await githubApi(apiPath, token, {method: "PUT", body: putBody});
-
-    stageText = "④ 正在等待 GitHub Pages 部署新 APK（通常 30–90 秒）…";
-    const live = await waitForPagesFile(pagesUrl, 180000);
-    if (!live) throw new Error("APK 已上传到仓库，但 GitHub Pages 超过 3 分钟仍未生效；请稍后重试（会覆盖同名文件）");
-
-    stageText = "⑤ 正在自动写入" + (channel === "beta" ? "测试版" : "正式版") + "更新清单并上线…";
+    stageText = "③ 正在校验分片并写入" + (channel === "beta" ? "测试版" : "正式版") + "更新清单…";
     setUploadState(stageText);
-    const manifestPath = channel === "beta" ? "/contents/docs/app-update-beta.json" : "/contents/docs/app-update.json";
-    const currentManifest = await githubApi(manifestPath + "?ref=master", token, {allow404: true});
     const changelog = $("uploadChangelog").value.trim() || ("上传新版本 APK：" + file.name);
-    const manifest = {
-      schema: 1,
-      channel: channel,
-      status: "published",
-      forceUpdate: false,
-      packageName: currentApkInfo.packageName || "com.sukisu.nova",
-      versionName: versionName,
-      versionCode: versionCode,
-      title: "Saltfish Shell " + versionName + " (" + versionCode + ")",
-      changelog: changelog,
-      publishedAt: new Date().toISOString(),
-      apk: {
-        fileName: file.name,
-        downloadUrl: pagesUrl,
+    const result = await tianaFetch("/release/complete", {
+      method: "POST",
+      body: {
+        uploadId: "upload-" + Date.now(),
+        channel: channel,
+        versionName: versionName,
+        versionCode: versionCode,
+        fileName: finalName,
+        changelog: changelog,
+        title: "Saltfish Shell " + versionName + " (" + versionCode + ")",
+        forceUpdate: false,
+        sizeBytes: file.size,
         sha256: sha256,
-        sizeBytes: file.size
+        parts: parts
       }
-    };
-    const manifestBody = {
-      message: "release(admin): publish " + versionName + " (" + versionCode + ") to " + channel,
-      content: utf8ToBase64(JSON.stringify(manifest, null, 2) + "\n"),
-      branch: "master"
-    };
-    if (currentManifest && currentManifest.sha) manifestBody.sha = currentManifest.sha;
-    await githubApi(manifestPath, token, {method: "PUT", body: manifestBody});
-
-    const doneText = "✅ 已自动发布到「" + (channel === "beta" ? "测试版" : "正式版") + "」：Saltfish Shell " + versionName + " (" + versionCode + ")，无需其他操作";
+    });
+    const downloadUrl = result.downloadUrl || (TIANA_BASE + "/apk/" + encodeURIComponent(finalName));
+    const doneText = "✅ 已发布到「" + (channel === "beta" ? "测试版" : "正式版") + "」：Saltfish Shell " + versionName + " (" + versionCode + ")，后台已即时生效";
     stageText = doneText;
-    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
+    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + downloadUrl, false);
     $("uploadApkFile").value = "";
     currentApkInfo = null;
     currentApkFileKey = "";
     $("uploadApkBtn").disabled = true;
     $("uploadVersionName").value = "";
     $("uploadVersionCode").value = "";
-    $("uploadFileMeta").textContent = "尚未选择文件 · 支持 .apk，最大约 95 MB";
+    $("uploadFileMeta").textContent = "尚未选择文件 · 支持 .apk，最大约 280 MB";
     $("uploadChangelog").value = "";
     resetAutoInfo();
     try { await loadState(); } catch (_) {}
-    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
-    showNotice(doneText + " 下载地址：" + pagesUrl);
+    setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + downloadUrl, false);
+    showNotice(doneText + " 下载地址：" + downloadUrl);
     showResult("更新已发布", doneText + "\n\n版本：" + versionName + " (" + versionCode + ")\n大小：" + formatBytes(file.size) + "\nSHA-256：" + sha256, true);
   } catch (e) {
     const failText = "自动发布失败：" + (e.message || String(e));
@@ -915,13 +993,7 @@ $("resultClose").addEventListener("click", () => $("resultDialog").close());
 $("resultDialog").addEventListener("click", (event) => {
   if (event.target === $("resultDialog")) $("resultDialog").close();
 });
-try {
-  const rememberedToken = sessionStorage.getItem("saltfish_admin_upload_token");
-  if (rememberedToken) $("uploadToken").value = rememberedToken;
-} catch (_) {}
-$("uploadToken").addEventListener("input", () => {
-  try { sessionStorage.setItem("saltfish_admin_upload_token", $("uploadToken").value.trim()); } catch (_) {}
-});
+$("insAddBtn").addEventListener("click", submitInstruction);
 loadState();
 </script>
 </body>

@@ -1,9 +1,11 @@
 package com.sukisu.nova.data.model
 
+import com.sukisu.nova.data.repository.TianaBackend
+
 /**
  * Trusted download locations for official Saltfish Shell update packages.
  * Releases are used by CI builds; the admin panel publishes uploads to the
- * project's GitHub Pages /apk/ directory, so both locations must be accepted.
+ * project's GitHub Pages /apk/ directory or the permanent Saltfish backend.
  */
 object AppUpdateUrls {
     const val RELEASE_ASSET_PREFIX =
@@ -13,9 +15,10 @@ object AppUpdateUrls {
 
     fun isAllowed(url: String): Boolean {
         val value = url.trim()
-        if (!value.startsWith(RELEASE_ASSET_PREFIX) && !value.startsWith(PAGES_ASSET_PREFIX)) {
-            return false
-        }
+        val trusted = value.startsWith(RELEASE_ASSET_PREFIX) ||
+            value.startsWith(PAGES_ASSET_PREFIX) ||
+            value.startsWith("${TianaBackend.BASE_URL}/apk/")
+        if (!trusted) return false
         return value.substringBefore('?').endsWith(".apk", ignoreCase = true)
     }
 }

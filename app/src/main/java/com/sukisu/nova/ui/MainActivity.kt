@@ -96,9 +96,11 @@ import com.sukisu.nova.ui.kernelFlash.KernelFlashScreen
 import com.sukisu.nova.ui.navigation3.IntentDispatcher
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Navigator
+import com.sukisu.nova.ui.navigation3.CommandStoreRoute
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.navigation3.rememberNavigator
 import com.sukisu.nova.ui.screen.about.AboutScreen
+import com.sukisu.nova.ui.screen.commandstore.CommandStoreScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.AnimationSpeedScreen
 import com.sukisu.nova.ui.screen.settings.DisplayScaleScreen
@@ -391,6 +393,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.Donation>(swipeDismiss = swipeDismiss) { DonationScreen(onBack = { navigator.pop() }) }
+                            entry<CommandStoreRoute>(swipeDismiss = swipeDismiss) { CommandStoreScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.AnimationSpeed>(swipeDismiss = swipeDismiss) { AnimationSpeedScreen(onBack = { navigator.pop() }) }
                             entry<Route.MemoryCleanup>(swipeDismiss = swipeDismiss) { MemoryCleanupScreen(onBack = { navigator.pop() }) }

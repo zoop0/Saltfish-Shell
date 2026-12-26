@@ -4,6 +4,7 @@ import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -36,6 +37,7 @@ object AppUpdateManifestParser {
         val url = apk["downloadUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val sha256 = apk["sha256"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val sizeBytes = apk["sizeBytes"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0L } ?: 0L
+        val parts = apk["parts"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 } ?: 0
         require(AppUpdateUrls.isAllowed(url))
         require(sha256.matches(Regex("[0-9a-fA-F]{64}")))
 
@@ -48,6 +50,7 @@ object AppUpdateManifestParser {
             forceUpdate = forceUpdate,
             title = title,
             sizeBytes = sizeBytes,
+            parts = parts,
         )
     }.getOrNull()
 }

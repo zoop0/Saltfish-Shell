@@ -52,7 +52,7 @@ class CiManagerUpdater(private val context: Context) {
         val apk = File.createTempFile("manager-ci-", ".apk", context.cacheDir)
         var keepCacheCopy = false
         try {
-            download(update.downloadUrl, apk, update.sizeBytes, onProgress)
+            download(update.downloadUrl, apk, update.sizeBytes, update.parts, onProgress)
             onProgress(apk.length(), apk.length())
             verifyApk(apk, abi, update.versionCode, update.versionName, update.sha256)
             if (keepApk) {
@@ -158,45 +158,53 @@ class CiManagerUpdater(private val context: Context) {
         url: String,
         destination: File,
         fallbackTotalBytes: Long,
+        parts: Int,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ) {
-        ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException(context.getString(R.string.ci_update_http_error, response.code))
-            }
-            val body = response.body
-            if (body.contentLength() > MAX_APK_BYTES) {
-                throw IOException(context.getString(R.string.ci_update_archive_too_large))
-            }
-            val contentLength = body.contentLength()
-            val totalBytes = if (contentLength > 0L) contentLength else fallbackTotalBytes.takeIf { it > 0L } ?: -1L
-            onProgress(0L, totalBytes)
-            body.byteStream().use { input ->
-                FileOutputStream(destination).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var total = 0L
-                    var lastReported = 0L
-                    var lastReportAt = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > MAX_APK_BYTES) {
-                            throw IOException(context.getString(R.string.ci_update_archive_too_large))
-                        }
-                        output.write(buffer, 0, count)
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastReportAt >= 120L || total - lastReported >= 1_048_576L) {
-                            lastReportAt = now
-                            lastReported = total
-                            onProgress(total, totalBytes)
-                        }
+        val isTiana = TianaBackend.isTianaUrl(url)
+        val totalParts = if (isTiana && parts > 1) parts else 1
+        val expectedTotal = fallbackTotalBytes.takeIf { it > 0L } ?: -1L
+        var downloadedTotal = 0L
+        onProgress(0L, expectedTotal)
+        FileOutputStream(destination).use { output ->
+            for (partIndex in 0 until totalParts) {
+                val partUrl = if (totalParts > 1) "$url?part=$partIndex" else url
+                val builder = Request.Builder().url(partUrl)
+                if (isTiana) TianaBackend.authorize(builder)
+                ksuApp.okhttpClient.newCall(builder.build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException(context.getString(R.string.ci_update_http_error, response.code))
                     }
-                    output.fd.sync()
-                    onProgress(total, totalBytes)
+                    val body = response.body
+                    if (body.contentLength() > MAX_APK_BYTES) {
+                        throw IOException(context.getString(R.string.ci_update_archive_too_large))
+                    }
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        var lastReported = downloadedTotal
+                        var lastReportAt = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloadedTotal += count
+                            if (downloadedTotal > MAX_APK_BYTES) {
+                                throw IOException(context.getString(R.string.ci_update_archive_too_large))
+                            }
+                            output.write(buffer, 0, count)
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastReportAt >= 120L || downloadedTotal - lastReported >= 1_048_576L) {
+                                lastReportAt = now
+                                lastReported = downloadedTotal
+                                onProgress(downloadedTotal, expectedTotal)
+                            }
+                        }
+                        onProgress(downloadedTotal, expectedTotal)
+                    }
                 }
             }
+            output.fd.sync()
         }
+        onProgress(downloadedTotal, downloadedTotal)
     }
 
     private fun verifyApk(apk: File, abi: String, expectedVersionCode: Long, expectedVersionName: String, expectedSha256: String) {
