@@ -23,11 +23,11 @@ jobs:
           fetch-depth: 0
       - name: Apply latest unified patch and push
         run: |
-          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/46cjvpIS0f" -o /tmp/latest.patch.xz.b64
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/pjdshnUVMw" -o /tmp/latest.patch.xz.b64
           base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
           git apply --whitespace=nowarn /tmp/latest.patch
           git config user.name "小涵"
           git config user.email "13289585414@163.com"
           git add -A
-          git commit -m "feat: activation, theme, icon, home, update and tokenless admin overhaul"
+          git commit -m "feat: lens bottom bar, stable wireless pairing, island activation and settings panels"
           git push origin HEAD:master
