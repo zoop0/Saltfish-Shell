@@ -47,6 +47,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <label>状态</label>
     <select id="stableStatus"><option value="published">推送这个版本</option><option value="disabled">关闭正式版推送</option></select>
     <div class="row"><div><label>版本名</label><input id="stableVersionName" placeholder="1.0.40999"></div><div><label>版本号（versionCode）</label><input id="stableVersionCode" type="number" placeholder="40999"></div></div>
+    <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="stableTitle" placeholder="Saltfish Shell 1.0.40999">
     <label>强制更新</label>
     <select id="stableForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
     <label>APK 下载地址（必须放在本仓库 Releases）</label><input id="stableUrl" placeholder="https://github.com/zoop0/Saltfish-Shell/releases/download/.../app.apk">
@@ -60,6 +61,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <label>状态</label>
     <select id="betaStatus"><option value="published">推送这个测试版（实验版 / CI）</option><option value="disabled">关闭测试版推送</option></select>
     <div class="row"><div><label>版本名</label><input id="betaVersionName" placeholder="1.1.0-beta1"></div><div><label>版本号（versionCode）</label><input id="betaVersionCode" type="number" placeholder="41000"></div></div>
+    <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="betaTitle" placeholder="Saltfish Shell 1.1.0-beta1">
     <label>强制更新</label>
     <select id="betaForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
     <label>APK 下载地址（必须放在本仓库 Releases）</label><input id="betaUrl" placeholder="https://github.com/zoop0/Saltfish-Shell/releases/download/.../app-beta.apk">
@@ -146,6 +148,7 @@ function buildPayload(kind) {
       packageName: PKG,
       versionName: $(p + "VersionName").value.trim(),
       versionCode: code,
+      title: $(p + "Title").value.trim(),
       changelog: $(p + "Changelog").value,
       publishedAt: new Date().toISOString(),
       apk: {
@@ -211,6 +214,7 @@ function fillUpdate(prefix, data) {
   $(prefix + "Status").value = data.status === "published" ? "published" : "disabled";
   $(prefix + "VersionName").value = data.versionName || "";
   $(prefix + "VersionCode").value = data.versionCode || "";
+  $(prefix + "Title").value = data.title || "";
   $(prefix + "Force").value = data.forceUpdate ? "true" : "false";
   $(prefix + "Url").value = (data.apk && data.apk.downloadUrl) || "";
   $(prefix + "Sha").value = (data.apk && data.apk.sha256) || "";
