@@ -1845,6 +1845,8 @@
     <string name="activation_select_method">选择调试方式</string>
     <string name="activation_collapse">收起</string>
     <string name="activation_expand">展开</string>
+    <string name="activation_root_debug">Root 调试</string>
+    <string name="activation_root_debug_desc">扫描本机真实 Root：永久 Root 标识 Root，临时 Root 标识越狱模式</string>
     <string name="activation_no_debug">"免调试激活"</string>
     <string name="activation_no_debug_desc">免输入配对码：顶部灵动岛逐步引导，自动读取配对码完成配对与连接，成功后显示圆圈对勾动画。</string>
 

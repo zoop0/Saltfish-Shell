@@ -1,9 +1,11 @@
 package com.sukisu.nova.adb
 
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
+import java.util.concurrent.TimeUnit
 
 data class AdbShellExecutionResult(
     val stdout: String,
@@ -13,24 +15,51 @@ data class AdbShellExecutionResult(
 )
 
 /**
- * Keeps the verified ADB TLS transport alive while the pairing foreground service runs.
- * Commands are serialized because ADB packets share one socket.
+ * Keeps either the verified ADB TLS transport or a real Root (su) transport alive.
+ * Commands are serialized because ADB packets share one socket / root processes
+ * are executed one at a time.
  */
 object AdbSessionManager {
     private val stateLock = Any()
     private val commandLock = Any()
     private var client: AdbClient? = null
+    private var rootActive = false
+    private var rootPermanent = false
+    @Volatile
+    private var activeRootProcess: Process? = null
 
     fun install(newClient: AdbClient) {
         synchronized(commandLock) {
+            destroyRootProcess()
             val previous = synchronized(stateLock) {
+                rootActive = false
+                rootPermanent = false
                 client.also { client = newClient }
             }
             previous?.close()
         }
     }
 
-    fun isConnected(): Boolean = synchronized(stateLock) { client != null }
+    /** Switches the active command transport to the device's real `su` binary. */
+    fun installRoot(permanent: Boolean) {
+        synchronized(commandLock) {
+            destroyRootProcess()
+            val previous = synchronized(stateLock) {
+                val old = client
+                client = null
+                rootActive = true
+                rootPermanent = permanent
+                old
+            }
+            previous?.close()
+        }
+    }
+
+    fun isConnected(): Boolean = synchronized(stateLock) { client != null || rootActive }
+
+    fun isRootBackend(): Boolean = synchronized(stateLock) { rootActive }
+
+    fun isPermanentRootBackend(): Boolean = synchronized(stateLock) { rootActive && rootPermanent }
 
     /**
      * A short legacy-shell echo keeps the wireless ADB transport observable while idle.
@@ -38,6 +67,7 @@ object AdbSessionManager {
      * A failure drops the dead transport so the caller can pause uptime and reconnect.
      */
     fun ping(): Boolean = synchronized(commandLock) {
+        if (synchronized(stateLock) { rootActive }) return@synchronized true
         val active = synchronized(stateLock) { client } ?: return@synchronized false
         val marker = "__SALTFISH_ADB_HEALTH__"
         val output = StringBuilder()
@@ -57,6 +87,9 @@ object AdbSessionManager {
     }
 
     fun execute(command: String): String = synchronized(commandLock) {
+        if (synchronized(stateLock) { rootActive }) {
+            return@synchronized runRootCommand(command)
+        }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
         }
@@ -82,6 +115,10 @@ object AdbSessionManager {
      * that happen to be split across packet boundaries.
      */
     fun executeStreaming(command: String, onOutput: (String) -> Unit): String = synchronized(commandLock) {
+        if (synchronized(stateLock) { rootActive }) {
+            val result = runRootStreamingWithExit(command, onStdout = onOutput, onStderr = onOutput)
+            return@synchronized result.stdout + result.stderr
+        }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
         }
@@ -127,6 +164,9 @@ object AdbSessionManager {
         command: String,
         onOutput: (isStderr: Boolean, text: String) -> Unit,
     ): AdbShellExecutionResult = synchronized(commandLock) {
+        if (synchronized(stateLock) { rootActive }) {
+            return@synchronized runRootStreamingWithExit(command, onStdout = { onOutput(false, it) }, onStderr = { onOutput(true, it) })
+        }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
         }
@@ -179,6 +219,10 @@ object AdbSessionManager {
      * session survives; false when the whole transport had to be dropped.
      */
     fun cancelActiveCommand(): Boolean {
+        if (synchronized(stateLock) { rootActive }) {
+            runCatching { activeRootProcess?.destroy() }
+            return true
+        }
         val active = synchronized(stateLock) { client } ?: return false
         if (active.cancelOpenStream()) return true
         // No open stream to close, so the only way to interrupt a blocked read is
@@ -196,9 +240,83 @@ object AdbSessionManager {
      */
     fun close() {
         val active = synchronized(stateLock) {
+            rootActive = false
+            rootPermanent = false
             client.also { client = null }
         }
         active?.close()
+        destroyRootProcess()
+    }
+
+    private fun destroyRootProcess() {
+        val process = activeRootProcess
+        activeRootProcess = null
+        runCatching { process?.destroy() }
+    }
+
+    private fun runRootCommand(command: String): String {
+        val process = ProcessBuilder("su", "-c", command)
+            .redirectErrorStream(true)
+            .start()
+        activeRootProcess = process
+        return try {
+            val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            process.waitFor()
+            output
+        } finally {
+            if (activeRootProcess === process) activeRootProcess = null
+            runCatching { process.destroy() }
+        }
+    }
+
+    private fun runRootStreamingWithExit(
+        command: String,
+        onStdout: (String) -> Unit,
+        onStderr: (String) -> Unit,
+    ): AdbShellExecutionResult {
+        val process = ProcessBuilder("su", "-c", command)
+            .redirectErrorStream(false)
+            .start()
+        activeRootProcess = process
+        val stdout = StringBuilder()
+        val stderr = StringBuilder()
+        val callbackLock = Any()
+        val stderrThread = Thread {
+            runCatching {
+                process.errorStream.reader(Charsets.UTF_8).use { reader ->
+                    val buffer = CharArray(2048)
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count <= 0) break
+                        val chunk = String(buffer, 0, count)
+                        synchronized(callbackLock) {
+                            stderr.append(chunk)
+                            onStderr(chunk)
+                        }
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            process.inputStream.reader(Charsets.UTF_8).use { reader ->
+                val buffer = CharArray(2048)
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count <= 0) break
+                    val chunk = String(buffer, 0, count)
+                    synchronized(callbackLock) {
+                        stdout.append(chunk)
+                        onStdout(chunk)
+                    }
+                }
+            }
+            val exit = process.waitFor()
+            stderrThread.join(1_000L)
+            return AdbShellExecutionResult(stdout.toString(), stderr.toString(), exit)
+        } finally {
+            if (activeRootProcess === process) activeRootProcess = null
+            runCatching { process.destroy() }
+        }
     }
 
     private class Utf8StreamDecoder(private val onText: (String) -> Unit) {

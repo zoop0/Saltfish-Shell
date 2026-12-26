@@ -1837,6 +1837,8 @@
     <string name="activation_select_method">選擇偵錯方式</string>
     <string name="activation_collapse">收合</string>
     <string name="activation_expand">展開</string>
+    <string name="activation_root_debug">Root 偵錯</string>
+    <string name="activation_root_debug_desc">掃描本機真實 Root：永久 Root 標識 Root，臨時 Root 標識越獄模式</string>
     <string name="activation_no_debug">"免偵錯啟用"</string>
     <string name="activation_no_debug_desc">免輸入配對碼：頂部靈動島逐步引導，自動讀取配對碼完成配對與連線，成功後顯示圓圈打勾動畫。</string>
 

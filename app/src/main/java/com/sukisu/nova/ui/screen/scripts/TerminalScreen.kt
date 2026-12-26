@@ -395,7 +395,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                                 } else if (!AdbSessionManager.cancelActiveCommand()) {
                                     shellConnected = false
                                     val activationPrefs = context.getSharedPreferences(ShellUptime.PREFS, 0)
-                                    ShellUptime.stop(activationPrefs)
+                                    ShellUptime.reset(activationPrefs)
                                     activationPrefs.edit()
                                         .putBoolean("activated", false)
                                         .remove("backend")

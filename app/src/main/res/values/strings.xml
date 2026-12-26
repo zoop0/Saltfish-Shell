@@ -1855,6 +1855,8 @@
     <string name="activation_select_method">Select debugging method</string>
     <string name="activation_collapse">Collapse</string>
     <string name="activation_expand">Expand</string>
+    <string name="activation_root_debug">Root debugging</string>
+    <string name="activation_root_debug_desc">Scan real root: permanent root shows Root, temporary root shows Jailbreak mode</string>
     <string name="activation_no_debug">"Hands-free activation"</string>
     <string name="activation_no_debug_desc">"Island-guided activation that opens Wireless debugging and lets Accessibility read and submit the pairing code automatically."</string>
 

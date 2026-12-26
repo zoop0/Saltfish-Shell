@@ -270,9 +270,13 @@ class HomeViewModel(
         // session stores shell_uid; report it so the badge stops claiming that
         // nothing is active while the transport is up.
         val shellUid: Int? = if (AdbSessionManager.isConnected()) {
-            val stored = ksuApp.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
-                .getInt("shell_uid", 2000)
-            stored.takeIf { it == 2000 }
+            val prefs = ksuApp.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+            val stored = prefs.getInt("shell_uid", 2000)
+            val backend = prefs.getString("backend", "adb_shell")
+            stored.takeIf {
+                (backend == "adb_shell" && it == 2000) ||
+                    (backend in setOf("root", "jailbreak") && it == 0)
+            }
         } else {
             null
         }

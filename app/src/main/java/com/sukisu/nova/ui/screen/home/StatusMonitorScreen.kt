@@ -62,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.ShellMonitor
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.adb.ShellUptime
@@ -254,7 +255,7 @@ fun StatusPager(
                         )
                         Text(
                             text = if (activeSession) {
-                                "UID 2000 · 后端 ADB Shell · " + if (monitorRunning) "持续监测中" else "正在启动监测"
+                                "${ShellActivation.backendLabel(context)} · " + if (monitorRunning) "持续监测中" else "正在启动监测"
                             } else {
                                 "等待无线调试配对与激活"
                             },
@@ -283,7 +284,7 @@ fun StatusPager(
                     )
                     DetectionTile(
                         label = "Shell 身份",
-                        value = if (activeSession) "UID 2000" else "—",
+                        value = if (activeSession) ShellActivation.uidLabel(context) else "—",
                         modifier = Modifier.weight(1f),
                     )
                 }

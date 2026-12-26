@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +71,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.RootAccess
+import com.sukisu.nova.adb.RootActivation
+import com.sukisu.nova.adb.RootProbeResult
 import com.sukisu.nova.adb.PairingCodeAccessibilityService
 import com.sukisu.nova.adb.ShellActivation
+import com.sukisu.nova.adb.ShellMode
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.util.rememberShellActivationActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,6 +90,7 @@ import java.util.Locale
 private enum class ActivationMethod(val titleRes: Int, val detailRes: Int) {
     WIRELESS(R.string.activation_wireless, R.string.activation_wireless_desc),
     TCP_DIRECT(R.string.activation_tcp_direct, R.string.activation_tcp_direct_desc),
+    ROOT_DEBUG(R.string.activation_root_debug, R.string.activation_root_debug_desc),
     NO_DEBUG(R.string.activation_no_debug, R.string.activation_no_debug_desc),
     PC_CODE(R.string.activation_pc_code, R.string.activation_pc_code_desc),
     PC_TOOL(R.string.activation_pc_tool, R.string.activation_pc_tool_desc),
@@ -100,6 +109,7 @@ fun ActivationScreen(onBack: () -> Unit) {
         val allowed = if (legacyTcpOnly) {
             last != null && last in setOf(
                 ActivationMethod.TCP_DIRECT,
+                ActivationMethod.ROOT_DEBUG,
                 ActivationMethod.PC_CODE,
                 ActivationMethod.PC_TOOL,
             )
@@ -142,6 +152,38 @@ fun ActivationScreen(onBack: () -> Unit) {
     var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
     var pendingOpenSettings by remember { mutableStateOf(true) }
     var pendingFreshPairing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var rootProbe by remember { mutableStateOf<RootProbeResult?>(null) }
+    var rootScanning by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selected) {
+        if (selected == ActivationMethod.ROOT_DEBUG && rootProbe == null) {
+            rootScanning = true
+            rootProbe = withContext(Dispatchers.IO) { RootAccess.probe(force = false) }
+            rootScanning = false
+        }
+    }
+
+    fun activateRootDebug() {
+        if (rootScanning || isConnecting) return
+        pairingError = null
+        isConnecting = true
+        rootScanning = true
+        status = "正在扫描 Root…"
+        prefs.edit().putString("last_method", ActivationMethod.ROOT_DEBUG.name).apply()
+        scope.launch {
+            val result = RootActivation.activate(context)
+            rootProbe = withContext(Dispatchers.IO) { RootAccess.probe(force = false) }
+            rootScanning = false
+            isConnecting = false
+            if (result.isSuccess) {
+                status = context.getString(R.string.activation_connected)
+            } else {
+                pairingError = result.exceptionOrNull()?.message ?: "Root 调试失败：未取得真实 Root 权限"
+                status = context.getString(R.string.activation_not_activated)
+            }
+        }
+    }
 
     fun applyPairingState(currentState: String, resultText: String? = null) {
         pairingState = currentState
@@ -529,7 +571,7 @@ fun ActivationScreen(onBack: () -> Unit) {
 
     pairingError?.let { message ->
         val pairedKey = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
-        if (pairedKey) {
+        if (pairedKey && selected != ActivationMethod.ROOT_DEBUG) {
             AlertDialog(
                 onDismissRequest = { pairingError = null },
                 title = { Text(stringResource(R.string.pairing_result_title)) },
@@ -628,6 +670,9 @@ fun ActivationScreen(onBack: () -> Unit) {
                                     ActivationMethod.TCP_DIRECT -> {
                                         connectTcpDirect()
                                     }
+                                    ActivationMethod.ROOT_DEBUG -> {
+                                        activateRootDebug()
+                                    }
                                     ActivationMethod.NO_DEBUG -> {
                                         navigator.push(Route.NoDebugActivation)
                                         isConnecting = false
@@ -692,6 +737,8 @@ fun ActivationScreen(onBack: () -> Unit) {
                         } else {
                             MethodRow(ActivationMethod.TCP_DIRECT, selected) { selected = it }
                         }
+                        MethodSectionHeader("Root · 本机")
+                        MethodRow(ActivationMethod.ROOT_DEBUG, selected) { selected = it }
                         MethodSectionHeader(stringResource(R.string.activation_pc))
                         MethodRow(ActivationMethod.PC_CODE, selected) { selected = it }
                         MethodRow(ActivationMethod.PC_TOOL, selected) { selected = it }
@@ -715,6 +762,13 @@ fun ActivationScreen(onBack: () -> Unit) {
                         status = context.getString(R.string.activation_not_activated)
                     },
                 )
+            } else if (selected == ActivationMethod.ROOT_DEBUG) {
+                RootDebugPanel(
+                    probe = rootProbe,
+                    scanning = rootScanning || isConnecting,
+                    currentActive = shellActive,
+                    onActivate = { activateRootDebug() },
+                )
             } else if (selected == ActivationMethod.WIRELESS) {
                 WirelessAdbPanel(
                     pairingState = pairingState,
@@ -737,6 +791,85 @@ fun ActivationScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RootDebugPanel(
+    probe: RootProbeResult?,
+    scanning: Boolean,
+    currentActive: Boolean,
+    onActivate: () -> Unit,
+) {
+    val context = LocalContext.current
+    val currentMode = if (currentActive) {
+        when (context.getSharedPreferences("saltfish_activation", 0).getString("backend", "adb_shell")) {
+            "root" -> ShellMode.ROOT
+            "jailbreak" -> ShellMode.JAILBREAK
+            else -> ShellMode.ADB
+        }
+    } else {
+        ShellMode.ADB
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Root 调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "真实执行 su 扫描本机 Root，并自动识别成三种模式：\n" +
+                        "· ADB：仅无线调试 / ADB Shell 权限\n" +
+                        "· Root：永久 Root（Magisk / KernelSU / APatch 等）\n" +
+                        "· 越狱模式：临时 Root（例如通过无线调试取得的临时提权）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            when {
+                                scanning -> "正在扫描 Root…"
+                                probe == null -> "尚未扫描"
+                                else -> "当前扫描：${probe.mode.label}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            probe?.summary ?: "点击下方按钮扫描 Root 状态；未取得 Root 时会如实提示，不会伪报成功。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (currentActive) {
+                            Text(
+                                "当前 Shell 已激活，模式标识：${currentMode.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+                Button(onClick = onActivate, enabled = !scanning, modifier = Modifier.fillMaxWidth()) {
+                    if (scanning) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    Text(
+                        when {
+                            scanning -> "正在扫描 Root…"
+                            currentActive -> "重新扫描并切换 Root 模式"
+                            else -> "扫描并使用 Root 启动"
+                        },
+                    )
+                }
+            }
         }
     }
 }

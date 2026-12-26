@@ -676,6 +676,7 @@ private fun ShellPermissionStatusCard(
     totalApps: Int,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val tint = if (active) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -720,7 +721,7 @@ private fun ShellPermissionStatusCard(
                 )
                 Text(
                     text = if (active) {
-                        "UID 2000 · 已授权 $authorizedApps 个应用 · 可管理 $totalApps 个应用"
+                        "${ShellActivation.uidLabel(context)} · 已授权 $authorizedApps 个应用 · 可管理 $totalApps 个应用"
                     } else {
                         "请先完成无线调试配对与激活"
                     },

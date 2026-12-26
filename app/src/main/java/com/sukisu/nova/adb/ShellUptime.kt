@@ -8,10 +8,8 @@ import android.os.SystemClock
  * unit tested on the JVM.
  *
  * Product rules:
- *  - the clock starts once a session is verified (UID 2000) and pauses when the
- *    session ends, so a disconnect stops the counter,
- *  - reconnecting continues from the accumulated value instead of restarting it,
- *  - the accumulated value is persisted, so leaving the app does not lose time,
+ *  - the clock starts at 00:00:00 once a session is verified and runs while active,
+ *  - a disconnect resets the counter to zero; the next activation starts from zero,
  *  - a run recorded in a previous boot never leaks into the current one, because
  *    [SystemClock.elapsedRealtime] restarts at zero on every boot.
  */
@@ -73,6 +71,7 @@ object ShellUptime {
         nowElapsed: Long = SystemClock.elapsedRealtime(),
     ) {
         prefs.edit()
+            .putLong(KEY_ACCUMULATED, 0L)
             .putLong(KEY_STARTED, nowElapsed)
             .putInt(KEY_BOOT, bootCount)
             .apply()

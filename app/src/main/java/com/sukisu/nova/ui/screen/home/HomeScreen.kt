@@ -88,6 +88,8 @@ import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.ShellMode
+import com.sukisu.nova.adb.ShellModeDetector
 import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.data.repository.AccountRepository
@@ -109,8 +111,10 @@ import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.drawPainterCover
 import com.sukisu.nova.ui.viewmodel.HomeViewModel
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
@@ -208,8 +212,20 @@ fun HomePager(
     var activationStarted by remember { mutableLongStateOf(activationPrefs.getLong("activated_elapsed_realtime", 0L)) }
     var activationBootCount by remember { mutableIntStateOf(activationPrefs.getInt("activation_boot_count", -1)) }
     var activationAccumulated by remember { mutableLongStateOf(activationPrefs.getLong("uptime_accumulated_ms", 0L)) }
-    // Only a verified ADB Shell (UID 2000) session counts as activated; never Root.
+    // Only a verified ADB Shell (UID 2000) or real Root transport counts as activated.
     val activationValid = rememberShellActivationActive()
+    var shellMode by remember { mutableStateOf(ShellMode.ADB) }
+    LaunchedEffect(activationValid, shellSessionConnected) {
+        if (!activationValid || !shellSessionConnected) {
+            shellMode = ShellMode.ADB
+            return@LaunchedEffect
+        }
+        while (true) {
+            // Auto-scan: permanent root -> Root, temporary root -> 越狱模式, otherwise ADB.
+            shellMode = withContext(Dispatchers.IO) { ShellModeDetector.detect(context, force = false) }
+            delay(8_000L)
+        }
+    }
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == "activated" || key == "backend") {
@@ -351,6 +367,7 @@ fun HomePager(
         ) {
         ShellHeroCard(
             activated = activationValid,
+            mode = shellMode,
             versionName = versionName,
             imagePath = heroImagePath,
             hideDecoration = themeHideDecoration,
@@ -426,6 +443,7 @@ fun HomePager(
 @Composable
 private fun ShellHeroCard(
     activated: Boolean,
+    mode: ShellMode,
     versionName: String,
     imagePath: String,
     hideDecoration: Boolean,
@@ -435,10 +453,10 @@ private fun ShellHeroCard(
 ) {
     when (LocalUiMode.current) {
         UiMode.Miuix -> MiuixShellHeroCard(
-            activated, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
         )
         UiMode.Material -> MaterialShellHeroCard(
-            activated, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
         )
     }
 }
@@ -459,6 +477,7 @@ private fun rememberCardImagePainter(path: String) = path
 @Composable
 private fun MaterialShellHeroCard(
     activated: Boolean,
+    mode: ShellMode,
     versionName: String,
     imagePath: String,
     hideDecoration: Boolean,
@@ -507,6 +526,7 @@ private fun MaterialShellHeroCard(
                 if (activated) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HeroTag("Shell", colors.onPrimary, colors.primary)
+                        HeroTag(mode.label, contentColor.copy(alpha = 0.22f), contentColor)
                     }
                 }
                 Column {
@@ -539,6 +559,7 @@ private fun MaterialShellHeroCard(
 @Composable
 private fun MiuixShellHeroCard(
     activated: Boolean,
+    mode: ShellMode,
     versionName: String,
     imagePath: String,
     hideDecoration: Boolean,
@@ -610,6 +631,7 @@ private fun MiuixShellHeroCard(
                 if (activated) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         HeroTag("Shell", accentColor, accentContent)
+                        HeroTag(mode.label, heroContentColor.copy(alpha = 0.18f), heroContentColor)
                     }
                 }
                 Column {

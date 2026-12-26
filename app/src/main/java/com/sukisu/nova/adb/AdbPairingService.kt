@@ -189,7 +189,9 @@ class AdbPairingService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                if (getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE).getBoolean("activated", false) &&
+                val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+                if (activationPrefs.getBoolean("activated", false) &&
+                    activationPrefs.getString("backend", "") == "adb_shell" &&
                     AdbSessionManager.isConnected() &&
                     runCatching { ShellActivation.isActive(this) }.getOrDefault(false)
                 ) {
@@ -693,7 +695,7 @@ class AdbPairingService : Service() {
 
     private fun deactivateShellSession() {
         val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
-        ShellUptime.stop(activationPrefs)
+        ShellUptime.reset(activationPrefs)
         activationPrefs.edit()
             .putBoolean("activated", false)
             .remove("backend")

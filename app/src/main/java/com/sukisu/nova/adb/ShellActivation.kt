@@ -5,21 +5,44 @@ import android.os.SystemClock
 import android.provider.Settings
 
 /**
- * Single source of truth for whether the verified Shell (uid 2000) session is active.
- * Uses the same rules as the home hero card and activation screen: the activation
- * marker must exist, the backend must still be connected, and the recorded boot
- * must match the current boot so a stale prefs entry cannot unlock Shell pages.
+ * Single source of truth for whether the verified Shell (ADB uid 2000 or real
+ * Root uid 0) session is active. Uses the same rules as the home hero card and
+ * activation screen: the activation marker must exist, the backend must still
+ * be connected, and the recorded boot must match so a stale entry cannot
+ * unlock Shell pages.
  */
 object ShellActivation {
+    fun backendLabel(context: Context): String {
+        val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+        return when (prefs.getString("backend", "adb_shell")) {
+            "root" -> "UID 0 · Root 模式"
+            "jailbreak" -> "UID 0 · 越狱模式"
+            else -> "UID 2000 · 后端 ADB Shell"
+        }
+    }
+
+    fun uidLabel(context: Context): String {
+        val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+        return when (prefs.getString("backend", "adb_shell")) {
+            "root", "jailbreak" -> "UID 0"
+            else -> "UID 2000"
+        }
+    }
+
     fun isActive(context: Context): Boolean {
         val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean("activated", false)) return false
-        // This app's permission manager only supports the real ADB Shell (UID 2000)
-        // backend. Root/other backends must never unlock Shell pages.
-        if (prefs.getString("backend", "") != "adb_shell") return false
+        val backend = prefs.getString("backend", "")
+        if (backend != "adb_shell" && backend != "root" && backend != "jailbreak") return false
         if (!AdbSessionManager.isConnected()) return false
         val shellUid = prefs.getInt("shell_uid", -1)
-        if (shellUid != 2000) return false
+        when (backend) {
+            "adb_shell" -> if (shellUid != 2000) return false
+            "root", "jailbreak" -> {
+                if (shellUid != 0) return false
+                if (!AdbSessionManager.isRootBackend()) return false
+            }
+        }
         val started = prefs.getLong("activated_elapsed_realtime", 0L)
         if (started <= 0L || started > SystemClock.elapsedRealtime()) return false
         val savedBoot = prefs.getInt("activation_boot_count", -1)
