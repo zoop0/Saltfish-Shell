@@ -108,6 +108,8 @@ import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
+import com.sukisu.nova.ui.screen.activation.NoDebugActivationScreen
+import com.sukisu.nova.ui.screen.activation.TerminalActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
 import com.sukisu.nova.ui.screen.appicon.AppIconScreen
@@ -397,7 +399,9 @@ class MainActivity : ComponentActivity() {
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
                             entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
-                            entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, runStartupCheck = true) }
+                            entry<Route.NoDebugActivation>(swipeDismiss = swipeDismiss) { NoDebugActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.TerminalActivation>(swipeDismiss = swipeDismiss) { TerminalActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.TerminalDebug>(swipeDismiss = swipeDismiss) { TerminalActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
                             entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {

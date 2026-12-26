@@ -3,6 +3,7 @@ package com.sukisu.nova.ui.screen.home
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Wifi
@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -86,8 +87,12 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
+import com.sukisu.nova.adb.PermissionMonitor
+import com.sukisu.nova.data.repository.AccountRepository
+import com.sukisu.nova.data.repository.ThemeStoreRepository
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.component.HomeCardStickerOverlays
 import com.sukisu.nova.ui.component.miuix.AppCard
@@ -142,6 +147,21 @@ fun HomePager(
             genericThemeHomeTitle.ifBlank { stringResource(R.string.app_name) }
         }
     }
+    val accountRepository = remember(context) { AccountRepository(context) }
+    val accountSessions by accountRepository.sessions.collectAsState()
+    val accountSession = remember(accountSessions) {
+        accountSessions.values.firstOrNull { it.activeAuthor?.avatarPath?.isNotBlank() == true }
+            ?: accountSessions.values.firstOrNull { it.user.avatar?.isNotBlank() == true }
+            ?: accountSessions.values.firstOrNull()
+    }
+    val accountAvatarUrl = remember(accountSession) {
+        val session = accountSession ?: return@remember null
+        val path = session.activeAuthor?.avatarPath?.takeIf { it.isNotBlank() }
+            ?: session.user.avatar?.takeIf { it.isNotBlank() }
+            ?: return@remember null
+        if (path.startsWith("http://") || path.startsWith("https://")) path
+        else ThemeStoreRepository.assetUrl(session.baseUrl, path)
+    }
     val homeViewModel = viewModel<HomeViewModel>()
     val homeLoadState by homeViewModel.uiState.collectAsState()
     var shellAuthorizedCount by remember { mutableIntStateOf(ShellPermissionManager.authorizedPackageCount(context)) }
@@ -170,6 +190,36 @@ fun HomePager(
     var activationAccumulated by remember { mutableLongStateOf(activationPrefs.getLong("uptime_accumulated_ms", 0L)) }
     // Only a verified ADB Shell (UID 2000) session counts as activated; never Root.
     val activationValid = rememberShellActivationActive()
+    var showWirelessPrompt by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val pairingPrefs = context.getSharedPreferences("saltfish_adb_keys", 0)
+        val savedPrefs = context.getSharedPreferences(AdbPairingService.SAVED_PREFS, 0)
+        val hasPairedKey = pairingPrefs.getBoolean("paired", false)
+        val hasSavedEndpoint = !savedPrefs.getString("host", null).isNullOrBlank()
+        if (hasPairedKey && hasSavedEndpoint && !AdbSessionManager.isConnected() && !activationValid) {
+            val wirelessOn = runCatching {
+                Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
+            }.getOrDefault(false)
+            if (wirelessOn) {
+                // Auto reconnect in the background using the single saved endpoint.
+                runCatching { ContextCompat.startForegroundService(context, AdbPairingService.reconnectIntent(context)) }
+            } else {
+                showWirelessPrompt = true
+            }
+        }
+    }
+    var permissionMonitorOff by remember { mutableStateOf(PermissionMonitor.shouldWarn(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        permissionMonitorOff = PermissionMonitor.shouldWarn(context)
+    }
+    LaunchedEffect(activationValid, permissionMonitorOff) {
+        if (!activationValid || !permissionMonitorOff) return@LaunchedEffect
+        while (true) {
+            permissionMonitorOff = PermissionMonitor.shouldWarn(context)
+            if (!permissionMonitorOff) break
+            delay(2_000L)
+        }
+    }
     DisposableEffect(activationPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == null || key == "activated" || key == "backend") {
@@ -252,20 +302,9 @@ fun HomePager(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = backgroundAwareColor(activePrimaryContainer)
-            ) {
-                Icon(
-                    Icons.Rounded.Home,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp),
-                    tint = activeOnPrimaryContainer
-                )
-            }
             Text(
                 themeAppName,
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -282,8 +321,28 @@ fun HomePager(
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { navigator.push(Route.About) }) {
-                Icon(Icons.Rounded.AccountCircle, contentDescription = stringResource(R.string.about))
+            IconButton(onClick = { navigator.push(Route.ThemeAccount()) }) {
+                if (accountAvatarUrl != null) {
+                    Surface(
+                        modifier = Modifier.size(38.dp),
+                        shape = CircleShape,
+                        color = backgroundAwareColor(activeSecondaryContainer),
+                    ) {
+                        Image(
+                            painter = rememberAsyncImagePainter(
+                                ImageRequest.Builder(context)
+                                    .data(accountAvatarUrl)
+                                    .crossfade(true)
+                                    .build(),
+                            ),
+                            contentDescription = "主题商店账户头像",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                } else {
+                    Icon(Icons.Rounded.AccountCircle, contentDescription = "主题商店账户")
+                }
             }
         }
         Column(
@@ -314,6 +373,32 @@ fun HomePager(
             }
         }
 
+        if (activationValid && permissionMonitorOff) {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    PermissionMonitor.openDeveloperOptions(context)
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Rounded.Security, contentDescription = null, tint = Color.White)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("禁止权限监控尚未开启", fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(
+                            "系统可能会拦截 ADB 授权命令，点击前往开发者选项打开“禁止权限监控”。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f),
+                        )
+                    }
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -326,11 +411,6 @@ fun HomePager(
             SmallStatTile(
                 value = runtimeCompactText,
                 label = stringResource(R.string.home_runtime),
-                modifier = Modifier.weight(1f),
-            )
-            SmallStatTile(
-                value = if (activationValid) "2000" else "—",
-                label = "Shell UID",
                 modifier = Modifier.weight(1f),
             )
         }
@@ -369,6 +449,21 @@ fun HomePager(
             }
         }
     }
+    }
+    if (showWirelessPrompt) {
+        AlertDialog(
+            onDismissRequest = { showWirelessPrompt = false },
+            title = { Text("无线调试未打开") },
+            text = { Text("已保存过无线调试连接，但系统无线调试当前没有开启。打开系统“无线调试”后，应用会在后台自动连接。") },
+            confirmButton = {
+                Button(onClick = {
+                    showWirelessPrompt = false
+                    runCatching { context.startActivity(android.content.Intent("android.settings.WIRELESS_DEBUGGING_SETTINGS")) }
+                        .onFailure { runCatching { context.startActivity(android.content.Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } }
+                }) { Text("去打开") }
+            },
+            dismissButton = { TextButton(onClick = { showWirelessPrompt = false }) { Text("稍后") } },
+        )
     }
 }
 

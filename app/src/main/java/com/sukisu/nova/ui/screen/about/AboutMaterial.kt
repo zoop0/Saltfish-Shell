@@ -139,24 +139,6 @@ fun AboutScreenMaterial(
                 SegmentedColumn(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    item {
-                        SegmentedSwitchItem(
-                            icon = Icons.Filled.SystemUpdate,
-                            title = stringResource(id = R.string.settings_check_update),
-                            summary = stringResource(id = R.string.settings_check_update_summary),
-                            checked = state.checkUpdate,
-                            onCheckedChange = actions.onSetCheckUpdate,
-                        )
-                    }
-                    item(visible = state.checkUpdate) {
-                        SegmentedSwitchItem(
-                            icon = Icons.Filled.Science,
-                            title = stringResource(id = R.string.settings_check_ci_update),
-                            summary = stringResource(id = R.string.settings_check_ci_update_summary),
-                            checked = state.checkCiUpdate,
-                            onCheckedChange = actions.onSetCheckCiUpdate,
-                        )
-                    }
                     item(visible = isKsuValid) {
                         SegmentedSwitchItem(
                             icon = Icons.Filled.SystemUpdateAlt,

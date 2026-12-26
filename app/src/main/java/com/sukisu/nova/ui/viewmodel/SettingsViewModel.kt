@@ -1652,14 +1652,16 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 showHomeCardImageWithoutBackground = false,
             )
         }
-        if (options.appIcon && updated.appIconId != BuiltinAppIcons.DEFAULT_ID) {
-            repo.appIconId = BuiltinAppIcons.DEFAULT_ID
+        if (options.appIcon && updated.appIconId != BuiltinAppIcons.LOGO_ID) {
+            // Theme-store auto icon switching always uses the Saltfish Shell text logo,
+            // never an upstream SukiSU / 杂鱼 icon.
+            repo.appIconId = BuiltinAppIcons.LOGO_ID
             BuiltinAppIcons.apply(
                 context = context,
-                icon = BuiltinAppIcons.find(BuiltinAppIcons.DEFAULT_ID),
+                icon = BuiltinAppIcons.find(BuiltinAppIcons.LOGO_ID),
                 dynamicColor = repo.appIconDynamicColor,
             )
-            updated = updated.copy(appIconId = BuiltinAppIcons.DEFAULT_ID)
+            updated = updated.copy(appIconId = BuiltinAppIcons.LOGO_ID)
         }
         if (options.interfaceSwitches) {
             // The import replaces the interface-switch group as a whole: switches the package
@@ -2023,14 +2025,16 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
             )
             val targetIconId = data.appIconId?.takeIf { it in builtinIconIds }
             if (targetIconId != null) {
-                repo.appIconId = targetIconId
-                val icon = BuiltinAppIcons.find(targetIconId)
+                // Always land on Saltfish Shell text logo instead of an upstream icon.
+                val appliedIconId = BuiltinAppIcons.LOGO_ID
+                repo.appIconId = appliedIconId
+                val icon = BuiltinAppIcons.find(appliedIconId)
                 BuiltinAppIcons.apply(
                     context = context,
                     icon = icon,
                     dynamicColor = repo.appIconDynamicColor,
                 )
-                effectiveIconId = targetIconId
+                effectiveIconId = appliedIconId
             }
         }
 

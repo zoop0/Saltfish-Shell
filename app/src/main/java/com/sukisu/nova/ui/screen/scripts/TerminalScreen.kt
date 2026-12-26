@@ -54,6 +54,7 @@ import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbClient
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellUptime
+import com.sukisu.nova.adb.ShellPostActivation
 import com.sukisu.nova.ui.util.AllFilesAccess
 import com.sukisu.nova.ui.util.AllFilesAccessCard
 import com.sukisu.nova.ui.util.TerminalCommandHistory
@@ -89,8 +90,8 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     val allFilesGranted = rememberAllFilesAccessGranted()
     val requestAllFiles = rememberAllFilesAccessRequester()
-    LaunchedEffect(allFilesGranted, shellConnected, runStartupCheck) {
-        if (!runStartupCheck && !allFilesGranted && shellConnected) {
+    LaunchedEffect(allFilesGranted, shellConnected) {
+        if (!allFilesGranted && shellConnected) {
             AllFilesAccess.tryGrantViaShell(context)
         }
     }
@@ -146,6 +147,7 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
                 if (!ShellUptime.snapshot(activationPrefs, currentBoot).running) {
                     ShellUptime.start(activationPrefs, currentBoot)
                 }
+                ShellPostActivation.runAsync(context)
                 output += "\n\n" + context.getString(R.string.terminal_auto_check_adb_success)
             } else {
                 output += "\n\n" + context.getString(R.string.terminal_auto_check_no_permission)
@@ -165,14 +167,14 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
     fun executeConfirmed() {
         val input = pendingCommand.trim()
         if (input.isEmpty()) return
-        if (!runStartupCheck && !AllFilesAccess.isGranted(context)) {
+        if (!AllFilesAccess.isGranted(context)) {
             confirmVisible = false
             running = false
             output = "需要先授予“管理所有文件”权限，再执行终端命令。"
             return
         }
         confirmVisible = false
-        if (runStartupCheck || !shellConnected) {
+        if (!shellConnected) {
             output = context.getString(R.string.terminal_backend_missing)
             return
         }

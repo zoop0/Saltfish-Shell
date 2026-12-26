@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "featureFlags": {
+    "terminal": true,
+    "performanceBoost": true,
+    "memoryCleanup": true,
+    "rootTools": false
+  },
+  "instructionStore": [],
+  "stateEngine": {
+    "enabled": false,
+    "weather": "snow",
+    "shakeToClear": true
+  },
+  "updatedAt": ""
+}

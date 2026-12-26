@@ -97,6 +97,10 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
     var commandInput by rememberSaveable { mutableStateOf("") }
     var commandMessage by remember { mutableStateOf<String?>(null) }
     val usb = rememberPcUsbState()
+    var usbDebugEnabled by remember { mutableStateOf(isUsbDebugEnabled(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        usbDebugEnabled = isUsbDebugEnabled(context)
+    }
     val downloaded = packagePath != null
     val flipped = downloaded && usb.connected
 
@@ -131,6 +135,54 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            ActivationGuideHeader(
+                title = "Saltfish Shell PC",
+                subtitle = "电脑端工具 · 下载后用 USB 连接电脑，卡片会自动翻到反面显示电脑信息与连接状态。",
+                active = shellActive,
+            )
+
+            ActivationStepsCard(
+                title = "步骤",
+                steps = listOf(
+                    "点击下方下载 Saltfish Shell PC 电脑端工具。",
+                    "用 USB 数据线把手机连接到电脑，并开启手机的“USB 调试”。",
+                    "下载完成且检测到 USB 连接后，本页卡片会自动翻到反面显示电脑信息与状态。",
+                    "点击“启动”，在手机端输入电脑工具内置的获取 ADB 权限指令。",
+                    "指令执行完成后后台会自动执行 Shizuku 启动命令并打开“禁止权限监控”，底部提示已成功获取权限。",
+                ),
+            )
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("提醒的权限与状态", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    ActivationPermissionRow(
+                        label = "ADB Shell 权限",
+                        granted = shellActive,
+                        grantedText = "已激活",
+                        missingText = "未激活",
+                    )
+                    ActivationPermissionRow(
+                        label = "USB 调试",
+                        granted = usbDebugEnabled,
+                        grantedText = "已授权",
+                        missingText = "未开启",
+                        actionText = "跳转开关",
+                        onAction = { openDeveloperSettings(context) },
+                    )
+                    ActivationPermissionRow(
+                        label = "USB 连接电脑",
+                        granted = usb.connected,
+                        grantedText = "已连接",
+                        missingText = "未连接",
+                    )
+                }
+            }
+
+            Text("下载信息和状态面板", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Card(
                 modifier = Modifier.fillMaxWidth().height(268.dp)
                     .graphicsLayer {
@@ -167,6 +219,14 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
                 }
             }
 
+            if (shellActive) {
+                Text(
+                    "已成功获取权限：后台已自动执行 Shizuku 启动命令，并尝试开启“禁止权限监控”。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
             if (!started) {
                 Button(
                     onClick = {
@@ -199,7 +259,7 @@ fun PcToolActivationScreen(onBack: () -> Unit) {
                         } else if (ShellActivation.isActive(context)) {
                             commandMessage = "ADB Shell 权限已获取（UID 2000）"
                         } else {
-                            commandMessage = "已收到内置指令。请确认电脑端 Saltfish Shell PC 已运行并完成 USB ADB 授权，手机端会自动检测。"
+                            commandMessage = "已收到内置指令。请确认电脑端 Saltfish Shell PC 已运行并完成 USB ADB 授权；授权成功后手机端会自动验证并提示“已成功获取权限”。"
                         }
                     },
                     onCopyCommand = {
