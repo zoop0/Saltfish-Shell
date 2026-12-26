@@ -93,6 +93,7 @@ jobs:
                       "packageName": str(data.get("packageName", "com.sukisu.nova")),
                       "versionName": str(data.get("versionName", "")),
                       "versionCode": version_code,
+                      "title": str(data.get("title", "")).strip(),
                       "changelog": str(data.get("changelog", "")),
                       "publishedAt": now if status == "published" else "",
                       "apk": {
