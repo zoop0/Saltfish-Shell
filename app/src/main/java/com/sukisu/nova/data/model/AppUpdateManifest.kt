@@ -13,9 +13,6 @@ import kotlinx.serialization.json.longOrNull
  * incompatible with this schema: only a manually published manifest is accepted.
  */
 object AppUpdateManifestParser {
-    private const val RELEASE_ASSET_PREFIX =
-        "https://github.com/zoop0/Saltfish-Shell/releases/download/"
-
     fun parse(raw: String, expectedPackageName: String): LatestVersionInfo? = runCatching {
         val root = Json.parseToJsonElement(raw).jsonObject
         require(root["schema"]?.jsonPrimitive?.contentOrNull == "1")
@@ -38,7 +35,8 @@ object AppUpdateManifestParser {
         val apk = root["apk"]?.jsonObject ?: error("Missing APK metadata")
         val url = apk["downloadUrl"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val sha256 = apk["sha256"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        require(url.startsWith(RELEASE_ASSET_PREFIX))
+        val sizeBytes = apk["sizeBytes"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0L } ?: 0L
+        require(AppUpdateUrls.isAllowed(url))
         require(sha256.matches(Regex("[0-9a-fA-F]{64}")))
 
         LatestVersionInfo(
@@ -49,6 +47,7 @@ object AppUpdateManifestParser {
             versionName = versionName,
             forceUpdate = forceUpdate,
             title = title,
+            sizeBytes = sizeBytes,
         )
     }.getOrNull()
 }

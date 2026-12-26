@@ -70,7 +70,7 @@ fun normalizeOnboardingLanguage(tag: String): String = when {
 fun OnboardingScreen(
     initialLanguage: String,
     initialUiMode: String,
-    onFinished: (languageTag: String, uiMode: String, announcementId: String?) -> Unit,
+    onFinished: (languageTag: String, uiMode: String) -> Unit,
 ) {
     val context = LocalContext.current
     var language by remember { mutableStateOf(normalizeOnboardingLanguage(initialLanguage)) }
@@ -189,7 +189,8 @@ fun OnboardingScreen(
                             if (pagerState.currentPage < 2) {
                                 scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                             } else {
-                                onFinished(language, uiMode, announcement?.id)
+                                announcement?.let { AnnouncementDismissStore.dismiss(context, it) }
+                                onFinished(language, uiMode)
                             }
                         },
                     ) {

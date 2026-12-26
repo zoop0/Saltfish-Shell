@@ -317,12 +317,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             initialUiMode = uiState.uiMode.value,
-                            onFinished = { language, selectedUiMode, announcementId ->
+                            onFinished = { language, selectedUiMode ->
                                 val previousLanguage = LocaleHelper.getCurrentLanguage(hostContext)
-                                if (!announcementId.isNullOrBlank()) {
-                                    hostContext.getSharedPreferences("saltfish_announcements", android.content.Context.MODE_PRIVATE)
-                                        .edit().putString("dismissed_announcement_id", announcementId).apply()
-                                }
                                 settingsViewModel.setUiMode(selectedUiMode)
                                 localUiMode = UiMode.fromValue(selectedUiMode)
                                 OnboardingStore.markCompleted(hostContext)

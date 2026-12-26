@@ -9,4 +9,6 @@ data class LatestVersionInfo(
     val forceUpdate: Boolean = false,
     /** Optional release title published by the admin panel; falls back to the app name + version. */
     val title: String = "",
+    /** Published APK size, used as the progress total when the server omits Content-Length. */
+    val sizeBytes: Long = 0L,
 )

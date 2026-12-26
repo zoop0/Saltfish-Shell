@@ -60,11 +60,12 @@ fun AppUpdateGate(enabled: Boolean) {
         // that was already shown. A successfully fetched disabled/invalid manifest may clear it.
         if (result.isSuccess) {
             val candidate = result.getOrNull()
-            // Optional updates are only shown after an explicit click on
-            // "Check for updates" (More settings) or the version row (About).
-            // Forced releases still gate app startup automatically.
+            // Every cold start (and every return to foreground) re-reads the
+            // backend manifest and immediately shows a newly published release.
+            // "Skip" only suppresses that version for the current process so a
+            // later cold start can still detect a newly posted update.
             update = candidate?.takeIf {
-                it.forceUpdate || (manualCheck && it.versionCode != skippedVersionCode)
+                it.forceUpdate || manualCheck || it.versionCode != skippedVersionCode
             }
             if (manualCheck) {
                 AppUpdateRequest.reportResult(
@@ -87,7 +88,10 @@ fun AppUpdateGate(enabled: Boolean) {
         AppUpdateBottomSheet(
             update = currentUpdate,
             forceUpdate = currentUpdate.forceUpdate,
-            onDismiss = { update = null },
+            onDismiss = {
+                if (!currentUpdate.forceUpdate) skippedVersionCode = currentUpdate.versionCode
+                update = null
+            },
             onSkip = {
                 skippedVersionCode = currentUpdate.versionCode
                 update = null

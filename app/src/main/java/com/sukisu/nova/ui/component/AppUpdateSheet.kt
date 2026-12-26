@@ -58,8 +58,11 @@ import okhttp3.Request
 object AppUpdateChecker {
     suspend fun check(betaChannel: Boolean): Result<LatestVersionInfo?> = withContext(Dispatchers.IO) {
         runCatching {
+            val baseUrl = if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL
             val request = Request.Builder()
-                .url(if (betaChannel) BETA_UPDATE_MANIFEST_URL else STABLE_UPDATE_MANIFEST_URL)
+                // Query timestamp bypasses the raw.githubusercontent.com CDN
+                // cache so a freshly published update is visible immediately.
+                .url("$baseUrl?t=${System.currentTimeMillis()}")
                 .header("Cache-Control", "no-cache")
                 .build()
             ksuApp.okhttpClient.newCall(request).execute().use { response ->
@@ -91,7 +94,9 @@ fun AppUpdateBottomSheet(
     val scope = rememberCoroutineScope()
     var isDownloading by remember(update.versionCode) { mutableStateOf(false) }
     var downloadedBytes by remember(update.versionCode) { mutableLongStateOf(0L) }
-    var totalBytes by remember(update.versionCode) { mutableLongStateOf(-1L) }
+    var totalBytes by remember(update.versionCode) {
+        mutableLongStateOf(update.sizeBytes.takeIf { it > 0L } ?: -1L)
+    }
     var verifying by remember(update.versionCode) { mutableStateOf(false) }
     var installSubmitted by remember(update.versionCode) { mutableStateOf(false) }
     var error by remember(update.versionCode) { mutableStateOf<String?>(null) }
@@ -112,13 +117,31 @@ fun AppUpdateBottomSheet(
     val currentVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     val newVersion = "${update.versionName} (${update.versionCode})"
 
+    fun openInstallPermissionSettings() {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            )
+        }
+    }
+
     fun startDownload() {
         if (isDownloading) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            // Ask for "install unknown apps" before downloading the whole APK.
+            openInstallPermissionSettings()
+            return
+        }
         isDownloading = true
         verifying = false
         installSubmitted = false
         downloadedBytes = 0L
-        totalBytes = -1L
+        totalBytes = update.sizeBytes.takeIf { it > 0L } ?: -1L
         error = null
         scope.launch {
             try {
@@ -130,8 +153,13 @@ fun AppUpdateBottomSheet(
                         onProgress = { done, total ->
                             scope.launch {
                                 downloadedBytes = done
-                                totalBytes = total
-                                if (total > 0L && done >= total) verifying = true
+                                val effectiveTotal = when {
+                                    total > 0L -> total
+                                    update.sizeBytes > 0L -> update.sizeBytes
+                                    else -> -1L
+                                }
+                                totalBytes = effectiveTotal
+                                if (effectiveTotal > 0L && done >= effectiveTotal) verifying = true
                             }
                         },
                     )
@@ -213,7 +241,7 @@ fun AppUpdateBottomSheet(
                 } else {
                     null
                 }
-                if (fraction != null && !verifying) {
+                if (fraction != null) {
                     LinearProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier.fillMaxWidth(),
@@ -250,16 +278,7 @@ fun AppUpdateBottomSheet(
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !canInstallPackages && !installSubmitted) {
                 OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        }
-                    },
+                    onClick = ::openInstallPermissionSettings,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -299,7 +318,17 @@ fun AppUpdateBottomSheet(
                     ) {
                         Text(
                             when {
-                                isDownloading -> stringResource(R.string.app_update_installing)
+                                isDownloading && verifying -> stringResource(R.string.app_update_verifying)
+                                isDownloading -> {
+                                    val fraction = if (totalBytes > 0L) {
+                                        (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                    } else null
+                                    if (fraction != null) {
+                                        stringResource(R.string.app_update_downloading, (fraction * 100f).toInt().coerceIn(0, 100))
+                                    } else {
+                                        stringResource(R.string.app_update_installing)
+                                    }
+                                }
                                 error != null -> stringResource(R.string.app_update_retry)
                                 else -> stringResource(R.string.app_update_download)
                             },

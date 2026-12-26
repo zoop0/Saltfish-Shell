@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.os.Environment
 import android.provider.MediaStore
 import android.media.MediaScannerConnection
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
+import com.sukisu.nova.data.model.AppUpdateUrls
 import com.sukisu.nova.ksuApp
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
 import com.sukisu.nova.ui.util.getRootShell
@@ -36,19 +38,21 @@ class CiManagerUpdater(private val context: Context) {
         keepApk: Boolean = true,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): Boolean {
-        val isSaltfishRelease = update.downloadUrl.startsWith(SALT_FISH_RELEASE_ASSET_PREFIX)
+        val isOfficialSaltfishRelease = AppUpdateUrls.isAllowed(update.downloadUrl)
         val isCiRelease = update.downloadUrl.startsWith(CI_RELEASE_ASSET_PREFIX)
-        if (!isSaltfishRelease && !isCiRelease) {
+        if (!isOfficialSaltfishRelease && !isCiRelease) {
             throw IOException(context.getString(R.string.ci_update_request_failed))
         }
-        if (isSaltfishRelease && !update.sha256.matches(Regex("[0-9a-fA-F]{64}"))) {
+        if (isOfficialSaltfishRelease && !update.sha256.matches(Regex("[0-9a-fA-F]{64}"))) {
             throw IOException(context.getString(R.string.ci_update_checksum_mismatch))
         }
         val abi = Build.SUPPORTED_ABIS.firstOrNull()?.takeIf { it in SUPPORTED_ABIS }
             ?: throw IOException(context.getString(R.string.ci_update_unsupported_arch))
+        clearOldCachedUpdateApks()
         val apk = File.createTempFile("manager-ci-", ".apk", context.cacheDir)
+        var keepCacheCopy = false
         try {
-            download(update.downloadUrl, apk, onProgress)
+            download(update.downloadUrl, apk, update.sizeBytes, onProgress)
             onProgress(apk.length(), apk.length())
             verifyApk(apk, abi, update.versionCode, update.versionName, update.sha256)
             if (keepApk) {
@@ -66,17 +70,44 @@ class CiManagerUpdater(private val context: Context) {
                     })
                 }
                 return true
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                    throw IOException(context.getString(R.string.ci_update_install_permission))
-                }
-                submitInstall(apk)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                throw IOException(context.getString(R.string.ci_update_install_permission))
+            }
+            // Open the system installer directly with the verified cache file.
+            // Keep the cache copy alive while the installer reads it; it is
+            // cleared before the next update download.
+            if (launchSystemInstaller(apk)) {
+                keepCacheCopy = true
                 return false
             }
+            submitInstall(apk)
+            return false
         } finally {
-            apk.delete()
+            if (!keepCacheCopy) apk.delete()
         }
     }
+
+    private fun clearOldCachedUpdateApks() {
+        runCatching {
+            context.cacheDir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("manager-ci-") && it.name.endsWith(".apk") }
+                ?.forEach { it.delete() }
+        }
+    }
+
+    private fun launchSystemInstaller(apk: File): Boolean = runCatching {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${BuildConfig.APPLICATION_ID}.fileprovider",
+            apk,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }.isSuccess
 
     private fun saveToDownloads(apk: File, url: String) {
         val name = url.toUri().lastPathSegment
@@ -126,6 +157,7 @@ class CiManagerUpdater(private val context: Context) {
     private fun download(
         url: String,
         destination: File,
+        fallbackTotalBytes: Long,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ) {
         ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
@@ -136,7 +168,8 @@ class CiManagerUpdater(private val context: Context) {
             if (body.contentLength() > MAX_APK_BYTES) {
                 throw IOException(context.getString(R.string.ci_update_archive_too_large))
             }
-            val totalBytes = body.contentLength()
+            val contentLength = body.contentLength()
+            val totalBytes = if (contentLength > 0L) contentLength else fallbackTotalBytes.takeIf { it > 0L } ?: -1L
             onProgress(0L, totalBytes)
             body.byteStream().use { input ->
                 FileOutputStream(destination).use { output ->
@@ -284,8 +317,6 @@ class CiManagerUpdater(private val context: Context) {
     }
 
     companion object {
-        private const val SALT_FISH_RELEASE_ASSET_PREFIX =
-            "https://github.com/zoop0/Saltfish-Shell/releases/download/"
         private const val CI_RELEASE_ASSET_PREFIX =
             "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/releases/download/"
         private const val MAX_APK_BYTES = 512L * 1024 * 1024

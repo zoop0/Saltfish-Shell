@@ -60,22 +60,22 @@ base64 -w0 saltfish-release.jks
 
 ### 普通公告
 
-管理页的“普通公告”栏目用于发布通知、维护提醒等非版本信息。可在后台预览（仅当前管理员页面可见，不会发送给用户），确认后再正式发布，也可单独停止。发布只更新 `docs/app-announcement.json`，不会上传 APK、修改版本号、改变更新清单或触发版本更新。Android 客户端每个公告 ID 对每台设备最多展示一次；用户可以跳过或关闭，不会阻断应用使用。
+管理页的“普通公告”栏目用于发布通知、维护提醒等非版本信息。可在后台预览（仅当前管理员页面可见，不会发送给用户），确认后再正式发布，也可单独停止。发布只更新 `docs/app-announcement.json`，不会上传 APK、修改版本号、改变更新清单或触发版本更新。Android 客户端按公告内容指纹去重（公告被编辑或重新发布后会再次显示）；用户可以跳过或关闭，不会阻断应用使用。
 
 ### 更新公告
 
 管理页“上传最新 APK”区域中的“更新公告”只属于该次 APK 版本。它会随候选 Release 保存，只有官方产物验证通过并正式发布后，客户端才会在对应版本更新提示中展示。普通更新允许跳过；强制更新不允许跳过。发布普通公告不会触发更新，发布 APK 更新也不会改写普通公告。
 
-两类公告都不是应用关闭时送达的系统推送通知。普通公告需用户打开或返回应用后拉取；更新提示也需客户端检查更新。管理员 Token 仅在浏览器内存中使用；普通公告发布需要 Contents 写入权限，启动版本验证/发布工作流还需要 Actions 写入权限。
+两类公告都不是应用关闭时送达的系统推送通知。App 每次冷启动（包括从后台划掉后重新点开）会自动拉取普通公告与更新清单；已完成的首次引导不会重播，也不会把应用重置成刚安装状态。管理员 Token 仅在浏览器内存中使用；普通公告发布需要 Contents 写入权限，启动版本验证/发布工作流还需要 Actions 写入权限。
 
 ## 主后台直接上传 APK（一键自动发布）
 
 主管理页“上传 APK”栏目用于管理员上传自己构建的新版本 APK；**上传后自动发布上线，不需要再做验证，也不需要再点“提交到后台”**：
 
 1. 填写仅授权 `zoop0/Saltfish-Shell` 的 Fine-grained PAT（Contents：Read and write），Token 只保存在当前页面内存，刷新即清除。
-2. 选择发布渠道（正式版 / 测试版）和 `.apk` 文件；页面会从文件名自动识别版本名和 versionCode（如 `Saltfish_Shell_1.0_42634-debug.apk` → `1.0 / 42634`），也可手动修改，更新说明可留空。
-3. 点击“上传并自动发布”，页面自动执行：上传 APK 到 `docs/admin/apk/` → 计算 SHA-256 → 等待 GitHub Pages 部署生效 → 直接写入 `docs/app-update.json` 或 `docs/app-update-beta.json`（`status: "published"`、`forceUpdate: false`）并上线。
-4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 下次检查更新即可收到。
+2. 选择发布渠道（正式版 / 测试版）和 `.apk` 文件；页面会直接解析 APK 内 `AndroidManifest.xml` 的真实 versionName / versionCode（并校验包名为 `com.sukisu.nova`），不再只靠文件名猜测，也不会把错误的 versionCode 写进清单。更新说明可留空。
+3. 点击“上传并自动发布”，页面自动执行：读取 APK 真实版本 → 计算 SHA-256 → 上传 APK 到 `docs/admin/apk/` → 等待 GitHub Pages 部署生效 → 直接写入 `docs/app-update.json` 或 `docs/app-update-beta.json`（`status: "published"`、`forceUpdate: false`、真实 `sizeBytes`）并上线。
+4. 完成后页面会提示已自动发布的版本和下载地址 `https://zoop0.github.io/Saltfish-Shell/apk/文件名`，无需其他操作；App 启动时会自动拉取后台公告与更新清单（带时间戳绕过 raw CDN 缓存）并弹出新版本更新弹窗，弹窗内显示真实下载进度条，校验完成后自动跳转系统安装界面。
 
 该通道为管理员直接发布通道，不执行源码重建或签名一致性验证；强制更新等高级字段仍可在「正式版更新 / 测试版」栏目手动提交，完整验证发布流程仍保留在 `advanced.html`。仓库单个 APK 建议不超过 95 MB（GitHub Contents API 上限约 100 MB）；重新上传同名文件会提示是否覆盖。
 

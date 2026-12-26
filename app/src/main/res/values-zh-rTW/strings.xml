@@ -1072,14 +1072,14 @@
     <string name="config_exit_code">命令結束代碼：%1$d</string>
     <string name="ci_update_busy">正在檢查並準備 CI 更新…</string>
     <string name="ci_update_unsupported_arch">不支援此裝置架構</string>
-    <string name="ci_update_request_failed">GitHub API 網址無效</string>
+    <string name="ci_update_request_failed">更新下載網址無效</string>
     <string name="ci_update_http_error">GitHub 請求失敗（HTTP %1$d），請稍後再試</string>
     <string name="ci_update_download_failed">CI 更新失敗</string>
     <string name="ci_update_archive_too_large">CI 建置產物超過大小限制</string>
-    <string name="ci_update_invalid_apk">管理器 APK 或套件名稱無效</string>
+    <string name="ci_update_invalid_apk">下載的安裝包與後台發布的版本不一致或已損壞</string>
     <string name="ci_update_not_newer">最新 CI 建置版本不等於或高於目前已安裝版本</string>
     <string name="ci_update_signature_mismatch">CI APK 簽名與目前安裝版本不一致，已取消更新</string>
-    <string name="ci_update_install_permission">請允許此應用程式安裝未知應用程式，然後返回首頁再次點選 CI 更新提示</string>
+    <string name="ci_update_install_permission">請允許此應用程式安裝未知應用程式，返回後再點一次下載</string>
     <string name="ci_update_install_submitted">更新已提交系統安裝程式，如有提示請確認安裝</string>
     <string name="ci_update_install_success">版本更新安裝成功</string>
     <string name="ci_update_install_failed">版本更新安裝失敗或已取消</string>

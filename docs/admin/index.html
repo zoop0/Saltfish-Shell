@@ -37,7 +37,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
   </div>
 
   <div class="card hidden" id="panel-upload">
-    <p class="muted">选择 APK 文件并点击上传，页面会<b>自动完成全部发布步骤</b>：上传 APK 到后台文件目录、计算 SHA-256、识别版本号、等待 GitHub Pages 部署生效，然后直接写入对应的正式版 / 测试版更新清单并上线，无需再点“提交到后台”，也不需要做源码验证。</p>
+    <p class="muted">选择 APK 文件并点击上传，页面会<b>自动完成全部发布步骤</b>：从 APK 内读取真实 versionCode / versionName、计算 SHA-256、上传 APK 到后台文件目录、等待 GitHub Pages 部署生效，然后直接写入对应的正式版 / 测试版更新清单并上线，无需再点“提交到后台”，也不需要做源码验证。</p>
     <label>GitHub Token（只保存在当前页面内存，刷新即清除）</label>
     <input id="uploadToken" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained PAT：Resource owner 选 zoop0，仓库选 Saltfish-Shell，Contents 选 Read and write">
     <label>发布到哪个渠道</label>
@@ -46,19 +46,19 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <input id="uploadApkFile" type="file" accept=".apk,application/vnd.android.package-archive">
     <div class="muted" id="uploadFileMeta" style="margin-top:6px">尚未选择文件</div>
     <div class="row">
-      <div><label>版本名（自动识别，可修改）</label><input id="uploadVersionName" placeholder="例如 1.0"></div>
-      <div><label>versionCode（自动识别，可修改）</label><input id="uploadVersionCode" type="number" placeholder="例如 42634"></div>
+      <div><label>版本名（自动读取 APK 真实值）</label><input id="uploadVersionName" readonly placeholder="选择 APK 后自动填充"></div>
+      <div><label>versionCode（自动读取 APK 真实值）</label><input id="uploadVersionCode" readonly placeholder="选择 APK 后自动填充"></div>
     </div>
     <label>更新说明（可留空，默认自动生成）</label>
     <textarea id="uploadChangelog" placeholder="例如：修复无线调试配对问题。留空则自动写入“上传新版本 APK：文件名”"></textarea>
-    <div class="btns"><button class="primary" id="uploadApkBtn" type="button">上传并自动发布</button></div>
+    <div class="btns"><button class="primary" id="uploadApkBtn" type="button" disabled>上传并自动发布</button></div>
     <div class="muted" id="uploadApkState" style="margin-top:10px"></div>
     <p class="muted">Token 仅需本仓库 Contents: Read and write，建议使用 Fine-grained PAT 并只勾选 Saltfish-Shell 仓库。单文件上限约 95 MB；上传过程中请不要关闭页面。</p>
   </div>
 
   <div class="card" id="panel-announcement">
     <label>状态</label>
-    <select id="annStatus"><option value="published">发布中（App 首次启动显示）</option><option value="disabled">关闭公告</option></select>
+    <select id="annStatus"><option value="published">发布中（App 启动时自动显示）</option><option value="disabled">关闭公告</option></select>
     <label>公告 ID</label><input id="annId" placeholder="例如 2026-12-26-welcome">
     <label>标题</label><input id="annTitle" placeholder="公告标题">
     <label>正文</label><textarea id="annBody" placeholder="公告正文，可换行"></textarea>
@@ -72,11 +72,11 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="stableTitle" placeholder="Saltfish Shell 1.0.40999">
     <label>强制更新</label>
     <select id="stableForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
-    <label>APK 下载地址（必须放在本仓库 Releases）</label><input id="stableUrl" placeholder="https://github.com/zoop0/Saltfish-Shell/releases/download/.../app.apk">
+    <label>APK 下载地址（本仓库 Releases 或上传后的 Pages 后台目录）</label><input id="stableUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app.apk">
     <label>APK SHA-256</label><input id="stableSha" placeholder="64 位十六进制">
     <label>更新说明</label><textarea id="stableChangelog"></textarea>
     <div class="btns"><button class="primary" data-submit="stable">提交到后台</button><button class="secondary" data-copy="stable">复制提交内容</button></div>
-    <p class="muted">需要上传 APK？先打开 <a href="advanced.html">高级后台上传 APK 并创建 Release</a>，再把下载地址与 SHA-256 填到这里。</p>
+    <p class="muted">需要上传 APK？直接使用顶部「上传 APK」栏目，上传后会自动读取 APK 真实版本号并发布；这里也可以手动填写已上传的地址与 SHA-256。</p>
   </div>
 
   <div class="card hidden" id="panel-beta">
@@ -86,7 +86,7 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--muted)}input,te
     <label>新版更新名称（App 更新弹层标题，可留空）</label><input id="betaTitle" placeholder="Saltfish Shell 1.1.0-beta1">
     <label>强制更新</label>
     <select id="betaForce"><option value="false">否（可选更新）</option><option value="true">是（强制更新）</option></select>
-    <label>APK 下载地址（必须放在本仓库 Releases）</label><input id="betaUrl" placeholder="https://github.com/zoop0/Saltfish-Shell/releases/download/.../app-beta.apk">
+    <label>APK 下载地址（本仓库 Releases 或上传后的 Pages 后台目录）</label><input id="betaUrl" placeholder="https://zoop0.github.io/Saltfish-Shell/apk/app-beta.apk">
     <label>APK SHA-256</label><input id="betaSha" placeholder="64 位十六进制">
     <label>更新说明</label><textarea id="betaChangelog"></textarea>
     <div class="btns"><button class="primary" data-submit="beta">提交到后台</button><button class="secondary" data-copy="beta">复制提交内容</button></div>
@@ -243,8 +243,11 @@ function buildPayload(kind) {
 }
 
 function isAllowedApkUrl(url) {
-  return String(url || "").startsWith("https://github.com/zoop0/Saltfish-Shell/releases/download/") ||
-    String(url || "").startsWith("https://zoop0.github.io/Saltfish-Shell/apk/");
+  const value = String(url || "").trim();
+  const path = value.split(/[?#]/)[0];
+  return (value.startsWith("https://github.com/zoop0/Saltfish-Shell/releases/download/") ||
+    value.startsWith("https://zoop0.github.io/Saltfish-Shell/apk/")) &&
+    /\.apk$/i.test(path);
 }
 
 function validate(kind) {
@@ -378,16 +381,152 @@ async function githubApi(path, token, options={}) {
   if (response.status === 204) return null;
   return response.json();
 }
-function guessApkVersion(fileName) {
-  const base = String(fileName || "").replace(/\.[^.]+$/, "");
-  let m = base.match(/(\d+\.\d+(?:\.\d+)*)[_-](\d{3,})/);
-  if (m) return {versionName: m[1], versionCode: m[2]};
-  m = base.match(/(\d+\.\d+(?:\.\d+)*)\.(\d{3,})/);
-  if (m) return {versionName: m[1], versionCode: m[2]};
-  m = base.match(/(\d+\.\d+(?:\.\d+)*)/);
-  if (m) return {versionName: m[1], versionCode: ""};
-  return {versionName: "", versionCode: ""};
+function u16(dv, o) { return dv.getUint16(o, true); }
+function u32(dv, o) { return dv.getUint32(o, true); }
+async function inflateRawBytes(bytes) {
+  if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持解压 APK 文件");
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+function parseBinaryXmlAttributes(xmlBytes) {
+  const bytes = xmlBytes;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerSize = u16(dv, 2);
+  const totalSize = u32(dv, 4);
+  if (u16(dv, 0) !== 0x0003) throw new Error("APK 内的 AndroidManifest.xml 格式无效");
+  let strings = [];
+  let manifest = null;
+  function decodeUtf8(pos) {
+    const first = bytes[pos++];
+    let charLen = first;
+    if (first & 0x80) charLen = ((first & 0x7f) << 8) | bytes[pos++];
+    const second = bytes[pos++];
+    let byteLen = second;
+    if (second & 0x80) byteLen = ((second & 0x7f) << 8) | bytes[pos++];
+    const text = new TextDecoder("utf-8").decode(bytes.subarray(pos, pos + byteLen));
+    return { value: text, next: pos + byteLen };
+  }
+  function decodeUtf16(pos) {
+    let len = u16(dv, pos);
+    pos += 2;
+    if (len & 0x8000) {
+      len = ((len & 0x7fff) << 16) | u16(dv, pos);
+      pos += 2;
+    }
+    let value = "";
+    for (let i = 0; i < len; i++) {
+      value += String.fromCharCode(u16(dv, pos));
+      pos += 2;
+    }
+    return value;
+  }
+  let off = headerSize;
+  const end = Math.min(bytes.length, totalSize || bytes.length);
+  while (off + 8 <= end) {
+    const type = u16(dv, off);
+    const chunkHeaderSize = u16(dv, off + 2);
+    const chunkSize = u32(dv, off + 4);
+    if (chunkSize < 8 || off + chunkSize > end + 4) break;
+    if (type === 0x0001) {
+      const stringCount = u32(dv, off + 8);
+      const flags = u32(dv, off + 16);
+      const stringsStart = u32(dv, off + 20);
+      const isUtf8 = (flags & 0x100) !== 0;
+      const base = off + stringsStart;
+      const offsetsBase = off + chunkHeaderSize;
+      strings = new Array(stringCount);
+      for (let i = 0; i < stringCount; i++) {
+        const stringOffset = u32(dv, offsetsBase + i * 4);
+        const pos = base + stringOffset;
+        if (isUtf8) {
+          strings[i] = decodeUtf8(pos).value;
+        } else {
+          strings[i] = decodeUtf16(pos);
+        }
+      }
+    } else if (type === 0x0102 && !manifest) {
+      const nameIdx = u32(dv, off + 20);
+      const elementName = strings[nameIdx] || "";
+      if (elementName === "manifest") {
+        const attrStart = u16(dv, off + 24);
+        const attrSize = u16(dv, off + 26);
+        const attrCount = u16(dv, off + 28);
+        const attrBase = off + 16 + attrStart;
+        const info = { packageName: "", versionName: "", versionCode: 0, versionCodeMajor: 0 };
+        for (let i = 0; i < attrCount; i++) {
+          const a = attrBase + i * attrSize;
+          if (a + 20 > bytes.length) break;
+          const name = strings[u32(dv, a + 4)] || "";
+          const rawValue = u32(dv, a + 8);
+          const dataType = bytes[a + 15];
+          const data = u32(dv, a + 16);
+          let value = "";
+          if (dataType === 0x03) {
+            const idx = rawValue !== 0xffffffff ? rawValue : data;
+            value = strings[idx] || "";
+          } else if (dataType === 0x10 || dataType === 0x11) {
+            value = String(data >>> 0);
+          } else if (rawValue !== 0xffffffff) {
+            value = strings[rawValue] || "";
+          }
+          if (name === "package") info.packageName = value;
+          else if (name === "versionName") info.versionName = value;
+          else if (name === "versionCode") info.versionCode = data >>> 0;
+          else if (name === "versionCodeMajor") info.versionCodeMajor = data >>> 0;
+        }
+        manifest = info;
+      }
+    }
+    off += chunkSize;
+  }
+  if (!manifest) throw new Error("APK 内没有找到 manifest 版本信息");
+  if (manifest.versionCodeMajor) {
+    manifest.versionCode = manifest.versionCodeMajor * 4294967296 + manifest.versionCode;
+  }
+  return manifest;
+}
+async function readApkManifestInfo(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let eocd = -1;
+  const min = Math.max(0, bytes.length - 22 - 65535);
+  for (let i = bytes.length - 22; i >= min; i--) {
+    if (u32(dv, i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("不是有效的 APK（ZIP）文件");
+  const entryCount = u16(dv, eocd + 10);
+  let pos = u32(dv, eocd + 16);
+  let target = null;
+  for (let i = 0; i < entryCount; i++) {
+    if (u32(dv, pos) !== 0x02014b50) throw new Error("APK 的 ZIP 目录损坏");
+    const method = u16(dv, pos + 10);
+    const compressedSize = u32(dv, pos + 20);
+    const nameLen = u16(dv, pos + 28);
+    const extraLen = u16(dv, pos + 30);
+    const commentLen = u16(dv, pos + 32);
+    const localOffset = u32(dv, pos + 42);
+    const name = new TextDecoder("utf-8").decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    if (name === "AndroidManifest.xml") {
+      target = { method, compressedSize, localOffset };
+      break;
+    }
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  if (!target) throw new Error("APK 内缺少 AndroidManifest.xml");
+  const lh = target.localOffset;
+  if (u32(dv, lh) !== 0x04034b50) throw new Error("APK 的 AndroidManifest.xml 损坏");
+  const dataStart = lh + 30 + u16(dv, lh + 26) + u16(dv, lh + 28);
+  const compressed = bytes.subarray(dataStart, dataStart + target.compressedSize);
+  let xmlBytes;
+  if (target.method === 0) xmlBytes = compressed;
+  else if (target.method === 8) xmlBytes = await inflateRawBytes(compressed);
+  else throw new Error("APK 的 AndroidManifest.xml 使用了不支持的压缩方式");
+  return parseBinaryXmlAttributes(xmlBytes);
+}
+
+
+let currentApkInfo = null;
+let currentApkFileKey = "";
 function setUploadState(text, bad=false) {
   const el = $("uploadApkState");
   el.textContent = text;
@@ -398,15 +537,38 @@ function showNotice(text, bad=false) {
   $("backendState").style.color = bad ? "var(--warn)" : "var(--ok)";
   $("backendSummary").textContent = text;
 }
-function refreshUploadFileMeta() {
+async function refreshUploadFileMeta() {
   const input = $("uploadApkFile");
   const file = input.files && input.files[0];
+  currentApkInfo = null;
+  currentApkFileKey = file ? (file.name + "|" + file.size + "|" + file.lastModified) : "";
+  $("uploadVersionName").value = "";
+  $("uploadVersionCode").value = "";
+  $("uploadApkBtn").disabled = true;
   if (!file) { $("uploadFileMeta").textContent = "尚未选择文件"; return; }
-  const guess = guessApkVersion(file.name);
-  if (guess.versionName) $("uploadVersionName").value = guess.versionName;
-  if (guess.versionCode) $("uploadVersionCode").value = guess.versionCode;
-  $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) +
-    (guess.versionName ? " · 自动识别版本 " + guess.versionName + (guess.versionCode ? " (" + guess.versionCode + ")" : "") : " · 未能从文件名识别版本，请手动填写");
+  const key = currentApkFileKey;
+  $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) + " · 正在读取 APK 内真实版本…";
+  try {
+    if (!/\.apk$/i.test(file.name)) throw new Error("只能选择 .apk 文件");
+    const info = await readApkManifestInfo(await file.arrayBuffer());
+    if (currentApkFileKey !== key) return;
+    if (!info.packageName || !info.versionName || !(info.versionCode > 0)) {
+      throw new Error("APK 内版本信息不完整");
+    }
+    if (info.packageName !== PKG) {
+      throw new Error("包名不是 " + PKG + "（读取到 " + info.packageName + "）");
+    }
+    currentApkInfo = info;
+    $("uploadVersionName").value = info.versionName;
+    $("uploadVersionCode").value = String(info.versionCode);
+    $("uploadFileMeta").textContent = file.name + " · " + formatBytes(file.size) +
+      " · 实际版本 " + info.versionName + " (" + info.versionCode + ") · 包名 " + info.packageName;
+    $("uploadApkBtn").disabled = false;
+  } catch (e) {
+    if (currentApkFileKey !== key) return;
+    $("uploadFileMeta").textContent = file.name + " · 读取失败：" + (e.message || e);
+    currentApkInfo = null;
+  }
 }
 function utf8ToBase64(value) {
   const bytes = new TextEncoder().encode(value);
@@ -447,10 +609,12 @@ async function uploadApkFile() {
   if (!/\.apk$/i.test(file.name)) return setUploadState("只能上传 .apk 文件。", true);
   if (file.size > 95 * 1024 * 1024) return setUploadState("APK 超过 GitHub 内容接口约 100 MB 的单文件上限。", true);
   if (!token) return setUploadState("请先填写 GitHub Token（仅当前页面内存使用）。", true);
-  const versionName = $("uploadVersionName").value.trim();
-  const versionCode = parseInt($("uploadVersionCode").value || "0", 10);
-  if (!versionName) return setUploadState("请填写版本名（或选择带版本号的文件名）。", true);
-  if (!(versionCode > 0)) return setUploadState("请填写大于 0 的 versionCode（或选择带版本号的文件名）。", true);
+  if (!currentApkInfo || currentApkFileKey !== (file.name + "|" + file.size + "|" + file.lastModified)) {
+    return setUploadState("请等待 APK 真实版本读取完成后再上传（读取失败请重新选择有效的 APK）。", true);
+  }
+  const versionName = currentApkInfo.versionName;
+  const versionCode = currentApkInfo.versionCode;
+  if (!versionName || !(versionCode > 0)) return setUploadState("APK 内版本信息无效，无法发布。", true);
   const button = $("uploadApkBtn");
   button.disabled = true;
   const startedAt = Date.now();
@@ -528,6 +692,11 @@ async function uploadApkFile() {
     stageText = doneText;
     setUploadState(doneText + "\nSHA-256：" + sha256 + "\n下载地址：" + pagesUrl, false);
     $("uploadApkFile").value = "";
+    currentApkInfo = null;
+    currentApkFileKey = "";
+    $("uploadApkBtn").disabled = true;
+    $("uploadVersionName").value = "";
+    $("uploadVersionCode").value = "";
     $("uploadFileMeta").textContent = "尚未选择文件";
     $("uploadChangelog").value = "";
     try { await loadState(); } catch (_) {}
@@ -538,7 +707,7 @@ async function uploadApkFile() {
     showNotice("自动发布失败：" + (e.message || String(e)), true);
   } finally {
     clearInterval(timer);
-    button.disabled = false;
+    button.disabled = !currentApkInfo;
   }
 }
 $("uploadApkFile").addEventListener("change", refreshUploadFileMeta);

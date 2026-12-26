@@ -38,6 +38,33 @@ class AppUpdateManifestParserTest {
         assertEquals("a".repeat(64), result.sha256)
         assertEquals("Bug fixes", result.changelog)
         assertEquals(false, result.forceUpdate)
+        assertEquals(123456L, result.sizeBytes)
+    }
+
+    @Test
+    fun acceptsAdminUploadedPagesApkUrl() {
+        val result = AppUpdateManifestParser.parse(
+            manifest(downloadUrl = "https://zoop0.github.io/Saltfish-Shell/apk/Saltfish_Shell_1.0.apk"),
+            "com.sukisu.nova",
+        )
+        requireNotNull(result)
+        assertEquals("https://zoop0.github.io/Saltfish-Shell/apk/Saltfish_Shell_1.0.apk", result.downloadUrl)
+    }
+
+    @Test
+    fun rejectsNonApkPathsAndOtherPagesProjects() {
+        assertNull(
+            AppUpdateManifestParser.parse(
+                manifest(downloadUrl = "https://zoop0.github.io/Saltfish-Shell/apk/readme.txt"),
+                "com.sukisu.nova",
+            ),
+        )
+        assertNull(
+            AppUpdateManifestParser.parse(
+                manifest(downloadUrl = "https://zoop0.github.io/Other-Project/apk/app.apk"),
+                "com.sukisu.nova",
+            ),
+        )
     }
 
     @Test
