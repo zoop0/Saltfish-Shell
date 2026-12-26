@@ -1,0 +1,174 @@
+name: Apply Saltfish admin issue
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  apply:
+    if: github.event.issue.user.login == 'zoop0' || github.event.issue.author_association == 'OWNER'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 1
+
+      - name: Apply admin payload
+        id: apply
+        shell: bash
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          body = os.environ.get("ISSUE_BODY", "")
+          title = os.environ.get("ISSUE_TITLE", "")
+          marker = "<!-- saltfish-admin-request -->"
+          if marker not in body and "[Saltfish Admin]" not in title:
+              print("not_an_admin_issue=1")
+              sys.exit(0)
+          match = re.search(r"```json\s*(\{.*?\})\s*```", body, flags=re.S)
+          if not match:
+              Path("/tmp/admin_error.txt").write_text("未找到 ```json 请求块。")
+              print("failed=1")
+              sys.exit(0)
+          try:
+              payload = json.loads(match.group(1))
+          except Exception as exc:
+              Path("/tmp/admin_error.txt").write_text("JSON 解析失败：" + str(exc))
+              print("failed=1")
+              sys.exit(0)
+
+          now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          action = payload.get("action")
+          data = payload.get("data") or {}
+          changed = []
+
+          def write_json(rel, obj):
+              path = Path(rel)
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              changed.append(rel)
+
+          try:
+              if action == "announcement":
+                  status = data.get("status")
+                  if status not in ("published", "disabled"):
+                      raise ValueError("公告 status 无效")
+                  ann = {
+                      "schema": 1,
+                      "status": status,
+                      "id": str(data.get("id", "")),
+                      "title": str(data.get("title", "")),
+                      "body": str(data.get("body", "")),
+                      "publishedAt": data.get("publishedAt") or (now if status == "published" else None),
+                  }
+                  if status == "published" and (not ann["id"] or not ann["title"] or not ann["body"]):
+                      raise ValueError("发布公告需要 id/title/body")
+                  write_json("docs/app-announcement.json", ann)
+
+              elif action == "update":
+                  channel = payload.get("channel")
+                  if channel not in ("stable", "beta"):
+                      raise ValueError("channel 必须是 stable 或 beta")
+                  status = data.get("status")
+                  if status not in ("published", "disabled"):
+                      raise ValueError("更新 status 无效")
+                  version_code = int(data.get("versionCode") or 0)
+                  manifest = {
+                      "schema": 1,
+                      "channel": channel,
+                      "status": status,
+                      "forceUpdate": bool(data.get("forceUpdate", False)),
+                      "packageName": str(data.get("packageName", "com.sukisu.nova")),
+                      "versionName": str(data.get("versionName", "")),
+                      "versionCode": version_code,
+                      "changelog": str(data.get("changelog", "")),
+                      "publishedAt": now if status == "published" else "",
+                      "apk": {
+                          "fileName": str((data.get("apk") or {}).get("fileName", "")),
+                          "downloadUrl": str((data.get("apk") or {}).get("downloadUrl", "")),
+                          "sha256": str((data.get("apk") or {}).get("sha256", "")).lower(),
+                          "sizeBytes": int((data.get("apk") or {}).get("sizeBytes") or 0),
+                      },
+                  }
+                  if manifest["packageName"] != "com.sukisu.nova":
+                      raise ValueError("packageName 必须是 com.sukisu.nova")
+                  if status == "published":
+                      if not manifest["versionName"] or version_code <= 0:
+                          raise ValueError("发布更新需要 versionName 和大于 0 的 versionCode")
+                      if not manifest["apk"]["downloadUrl"].startswith("https://github.com/zoop0/Saltfish-Shell/releases/download/"):
+                          raise ValueError("APK 下载地址必须位于本仓库 Releases")
+                      if not re.fullmatch(r"[0-9a-f]{64}", manifest["apk"]["sha256"]):
+                          raise ValueError("SHA-256 必须是 64 位十六进制")
+                  write_json("docs/app-update-beta.json" if channel == "beta" else "docs/app-update.json", manifest)
+
+              elif action == "reserved":
+                  rel = "docs/community/admin-config.json"
+                  current = {"schema": 1, "featureFlags": {}, "instructionStore": [], "stateEngine": {}}
+                  if Path(rel).exists():
+                      current = json.loads(Path(rel).read_text(encoding="utf-8"))
+                  if isinstance(data.get("featureFlags"), dict):
+                      current["featureFlags"] = data["featureFlags"]
+                  if isinstance(data.get("instructionStore"), list):
+                      current["instructionStore"] = data["instructionStore"]
+                  if isinstance(data.get("stateEngine"), dict):
+                      current["stateEngine"] = data["stateEngine"]
+                  current["updatedAt"] = now
+                  write_json(rel, current)
+              else:
+                  raise ValueError("未知 action")
+          except Exception as exc:
+              Path("/tmp/admin_error.txt").write_text(str(exc))
+              print("failed=1")
+              sys.exit(0)
+
+          Path("/tmp/admin_changed.txt").write_text("\n".join(changed))
+          print("failed=0")
+          PY
+
+      - name: Commit changes and reply on issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          if [ "${ISSUE_AUTHOR}" != "zoop0" ] && [[ "${ISSUE_TITLE}" != *"[Saltfish Admin]"* ]]; then
+            echo "Skipped non-admin issue"
+            exit 0
+          fi
+          if [ -f /tmp/admin_error.txt ]; then
+            msg="❌ Saltfish 后台未应用：$(cat /tmp/admin_error.txt)"
+            gh issue comment "$ISSUE_NUMBER" --body "$msg"
+            exit 1
+          fi
+          if [ ! -f /tmp/admin_changed.txt ]; then
+            echo "No admin payload processed"
+            exit 0
+          fi
+          git config user.name "saltfish-admin-bot"
+          git config user.email "saltfish-admin-bot@users.noreply.github.com"
+          git add docs/app-announcement.json docs/app-update.json docs/app-update-beta.json docs/community/admin-config.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            gh issue comment "$ISSUE_NUMBER" --body "ℹ️ 后台内容没有变化，无需更新。"
+            gh issue close "$ISSUE_NUMBER"
+            exit 0
+          fi
+          git commit -m "chore(admin): apply request from issue #${ISSUE_NUMBER}"
+          git push origin HEAD:master
+          changed="$(tr '\n' '、' < /tmp/admin_changed.txt)"
+          gh issue comment "$ISSUE_NUMBER" --body "✅ Saltfish 后台已应用并推送到 master：${changed}"
+          gh issue close "$ISSUE_NUMBER"
