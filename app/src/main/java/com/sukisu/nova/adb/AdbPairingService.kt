@@ -42,10 +42,10 @@ import javax.net.ssl.SSLException
  *  2. Immediately connect once with that exact same key instance, verifying
  *     real UID 2000 Shell permission, then show "已激活 · 工作中".
  *
- * There is deliberately NO watchdog, NO screen-on/network auto-reconnect,
- * NO saved device records and NO endless retry state machine. A drop simply
- * marks the session inactive; the user taps Connect once again to redo the
- * same single connect step with the already paired key.
+ * There is deliberately NO screen-on/network reconnect loop and NO saved device
+ * records. Once connected the foreground service holds the verified session
+ * until the user manually disconnects; a lightweight keepalive only verifies
+ * the existing socket and never tears it down for ordinary command errors.
  */
 class AdbPairingService : Service() {
     companion object {
@@ -114,6 +114,7 @@ class AdbPairingService : Service() {
     private var pairingTimeoutJob: Job? = null
     private var connectJob: Job? = null
     private var portScanJob: Job? = null
+    private var keepAliveJob: Job? = null
     private var verifyingConnection = false
     private var pairingInFlight = false
     private var connectMdnsLastStart = 0L
@@ -183,7 +184,8 @@ class AdbPairingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val safeIntent = intent ?: Intent()
+        when (safeIntent.action ?: ACTION_START) {
             ACTION_DISCONNECT -> {
                 disconnectEverything()
                 return START_NOT_STICKY
@@ -196,6 +198,7 @@ class AdbPairingService : Service() {
                     runCatching { ShellActivation.isActive(this) }.getOrDefault(false)
                 ) {
                     startAsForeground(connectedNotification(getString(R.string.activation_connected)))
+                    startKeepAlive()
                 } else if (hasPairedKey()) {
                     beginConnectOnce(forceWireless = true)
                 } else {
@@ -208,8 +211,8 @@ class AdbPairingService : Service() {
                 else beginPairingDiscovery()
             }
             ACTION_TCP_CONNECT -> {
-                val host = intent.getStringExtra(EXTRA_HOST).orEmpty().trim().ifBlank { DEFAULT_TCP_HOST }
-                val port = intent.getIntExtra(EXTRA_PORT, DEFAULT_TCP_PORT).coerceIn(1, 65535)
+                val host = safeIntent.getStringExtra(EXTRA_HOST).orEmpty().trim().ifBlank { DEFAULT_TCP_HOST }
+                val port = safeIntent.getIntExtra(EXTRA_PORT, DEFAULT_TCP_PORT).coerceIn(1, 65535)
                 beginTcpConnect(host, port)
             }
             ACTION_REPAIR -> {
@@ -232,10 +235,10 @@ class AdbPairingService : Service() {
                     Log.i("SaltfishAdbPairing", "Ignoring duplicate or stale pairing-code submission")
                     return START_NOT_STICKY
                 }
-                val code = (intent.getStringExtra(EXTRA_CODE)
+                val code = (safeIntent.getStringExtra(EXTRA_CODE)
                     ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(INPUT_CODE)?.toString()).orEmpty().trim()
-                val host = intent.getStringExtra(EXTRA_HOST).orEmpty().ifBlank { prefs.getString("found_host", "").orEmpty() }
-                val port = intent.getIntExtra(EXTRA_PORT, -1).takeIf { it > 0 } ?: prefs.getInt("found_port", -1)
+                val host = safeIntent.getStringExtra(EXTRA_HOST).orEmpty().ifBlank { prefs.getString("found_host", "").orEmpty() }
+                val port = safeIntent.getIntExtra(EXTRA_PORT, -1).takeIf { it > 0 } ?: prefs.getInt("found_port", -1)
                 if (!code.matches(Regex("\\d{6}"))) {
                     finishWithFailure(getString(R.string.pairing_invalid_input))
                 } else if (host.isBlank() || port <= 0) {
@@ -254,7 +257,7 @@ class AdbPairingService : Service() {
             }
             else -> return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun hasPairedKey(): Boolean =
@@ -289,6 +292,7 @@ class AdbPairingService : Service() {
     }
 
     private fun cancelJobs() {
+        stopKeepAlive()
         pairingTimeoutJob?.cancel(); pairingTimeoutJob = null
         connectJob?.cancel(); connectJob = null
         portScanJob?.cancel(); portScanJob = null
@@ -629,8 +633,39 @@ class AdbPairingService : Service() {
             .putBoolean(KEY_NEEDS_WIRELESS, false)
             .apply()
         startAsForeground(connectedNotification(getString(R.string.activation_connected)))
+        startKeepAlive()
         connectJob = null
         portScanJob?.cancel(); portScanJob = null
+    }
+
+    /**
+     * Keeps the established ADB transport observable until the user explicitly
+     * disconnects. A single failed echo triggers one immediate retry; only two
+     * consecutive failures drop the socket (AdbSessionManager.ping itself drops
+     * only when the health echo really fails).
+     */
+    private fun startKeepAlive() {
+        if (keepAliveJob?.isActive == true) return
+        keepAliveJob = serviceScope.launch {
+            while (isActive) {
+                delay(20_000L)
+                if (!AdbSessionManager.isConnected() || AdbSessionManager.isRootBackend()) break
+                var ok = AdbSessionManager.ping()
+                if (!ok) {
+                    delay(1_500L)
+                    ok = AdbSessionManager.isConnected() && AdbSessionManager.ping()
+                }
+                if (!ok) {
+                    Log.w("SaltfishAdbPairing", "ADB keepalive stopped: transport is gone")
+                    break
+                }
+            }
+        }
+    }
+
+    private fun stopKeepAlive() {
+        keepAliveJob?.cancel()
+        keepAliveJob = null
     }
 
     private fun presentingStopDiscovery() {
@@ -799,6 +834,7 @@ class AdbPairingService : Service() {
         connectMdns?.stop()
         pairingMdns = null
         connectMdns = null
+        stopKeepAlive()
         // Do not tear down an established ADB Shell session here; only an
         // explicit disconnect or a new activation attempt may drop it.
         serviceScope.cancel()

@@ -248,18 +248,36 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
 
   <div class="card hidden" id="panel-instructions">
     <h2>指令商店</h2>
-    <p class="lead">上传后在 App 首页右上角「指令商店」展示；用户点击卡片会先弹出确认框，勾选「修改系统」的指令会在 App 内和弹窗里显示红字风险提示。</p>
+    <p class="lead">App 终端页右上角进入「指令商店」，首次进入需同意协议并自动刷新；这里可管理分类板块、使用步骤、命令指令和官方认证。每条指令修改后即时生效。</p>
+    <h3>分类管理</h3>
+    <p class="muted" style="font-size:12px;margin:4px 0 8px">添加分类后，App 指令商店会按分类标题分成板块展示。</p>
+    <div class="row">
+      <div><label>分类标题</label><input id="catTitle" maxlength="60" placeholder="例如：性能优化"></div>
+      <div style="display:flex;align-items:flex-end"><button class="primary" id="catAddBtn" type="button" style="width:100%">添加分类</button></div>
+    </div>
+    <div class="status-box" id="catState"></div>
+    <div id="catList" class="muted" style="margin-top:8px">正在读取分类…</div>
+    <h3 style="margin-top:20px">上传 / 编辑指令</h3>
+    <input id="insId" type="hidden">
     <label>标题</label>
     <input id="insTitle" maxlength="120" placeholder="例如：查看设备型号">
-    <label>命令指令</label>
+    <label>分类</label>
+    <select id="insCategory"><option value="">未分类</option></select>
+    <label>使用步骤（每行一步，App 点开指令后可查看）</label>
+    <textarea id="insSteps" style="min-height:90px" placeholder="1. 点击执行&#10;2. 查看弹出的系统版本输出"></textarea>
+    <label>命令指令（点击卡片可查看完整指令）</label>
     <textarea id="insCommand" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;min-height:130px" placeholder="例如：getprop ro.product.model"></textarea>
     <label>说明（可选）</label>
     <input id="insDesc" placeholder="显示在确认弹窗里的补充说明">
     <label style="display:flex;align-items:center;gap:8px;margin-top:4px">
+      <input id="insOfficial" type="checkbox" style="width:auto;margin:0">
+      <span>官方认证（指令名后显示蓝 V + 官方认证）</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:4px">
       <input id="insModifies" type="checkbox" style="width:auto;margin:0">
       <span>该指令会修改系统设置或功能（红字提醒）</span>
     </label>
-    <div class="btns"><button class="primary" id="insAddBtn" type="button">上传指令</button></div>
+    <div class="btns"><button class="primary" id="insAddBtn" type="button">上传指令</button><button class="secondary" id="insCancelEditBtn" type="button" style="display:none">取消编辑</button></div>
     <div class="status-box" id="insState"></div>
     <h3 style="margin-top:18px">已上传指令</h3>
     <div id="insList" class="muted">正在读取指令…</div>
@@ -314,6 +332,7 @@ const $ = id => document.getElementById(id);
 let currentTab = "upload";
 let submitting = "";
 let instructionItems = [];
+let categoryItems = [];
 
 function sleepMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
@@ -365,12 +384,18 @@ function buildPayload(kind) {
     }};
   }
   if (kind === "instructions") {
-    return {
+    const payload = {
       title: $("insTitle").value.trim(),
       command: $("insCommand").value.trim(),
       description: $("insDesc").value.trim(),
+      categoryId: $("insCategory").value,
+      steps: $("insSteps").value.split(/\r?\n/).map(v => v.trim()).filter(Boolean),
+      official: $("insOfficial").checked,
       modifiesSystem: $("insModifies").checked
     };
+    const editing = $("insId").value.trim();
+    if (editing) payload.id = editing;
+    return payload;
   }
   if (kind === "announcement") {
     return {schema: 1, action: "announcement", data: {
@@ -470,11 +495,8 @@ async function submitInstruction() {
     state.textContent = "正在上传指令到永久后台…";
     await tianaFetch("/instructions", {method: "POST", body: payload});
     state.className = "status-box good";
-    state.textContent = "✅ 指令已上传：" + payload.title;
-    $("insTitle").value = "";
-    $("insCommand").value = "";
-    $("insDesc").value = "";
-    $("insModifies").checked = false;
+    state.textContent = "✅ 指令已保存：" + payload.title;
+    resetInstructionForm();
     await loadState();
   } catch (e) {
     state.className = "status-box bad";
@@ -482,6 +504,108 @@ async function submitInstruction() {
   } finally {
     btn.disabled = false;
   }
+}
+
+function resetInstructionForm() {
+  $("insId").value = "";
+  $("insTitle").value = "";
+  $("insCategory").value = "";
+  $("insSteps").value = "";
+  $("insCommand").value = "";
+  $("insDesc").value = "";
+  $("insOfficial").checked = false;
+  $("insModifies").checked = false;
+  $("insAddBtn").textContent = "上传指令";
+  $("insCancelEditBtn").style.display = "none";
+}
+
+function editInstruction(id) {
+  const item = instructionItems.find(v => v.id === id);
+  if (!item) return;
+  $("insId").value = item.id || "";
+  $("insTitle").value = item.title || "";
+  $("insCategory").value = item.categoryId || "";
+  $("insSteps").value = Array.isArray(item.steps) ? item.steps.join("\n") : "";
+  $("insCommand").value = item.command || "";
+  $("insDesc").value = item.description || "";
+  $("insOfficial").checked = !!item.official;
+  $("insModifies").checked = !!item.modifiesSystem;
+  $("insAddBtn").textContent = "保存修改";
+  $("insCancelEditBtn").style.display = "";
+  $("insTitle").scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+async function submitCategory() {
+  const title = $("catTitle").value.trim();
+  const state = $("catState");
+  if (!title) { state.className = "status-box bad"; state.textContent = "请填写分类标题"; return; }
+  try {
+    $("catAddBtn").disabled = true;
+    state.className = "status-box";
+    state.textContent = "正在添加分类…";
+    await tianaFetch("/categories", {method: "POST", body: {title: title}});
+    $("catTitle").value = "";
+    state.className = "status-box good";
+    state.textContent = "✅ 已添加分类：" + title;
+    await loadState();
+  } catch (e) {
+    state.className = "status-box bad";
+    state.textContent = "添加失败：" + (e.message || String(e));
+  } finally { $("catAddBtn").disabled = false; }
+}
+
+async function deleteCategory(id, title) {
+  if (!confirm("确定删除分类「" + title + "」吗？该分类下的指令会移到未分类。")) return;
+  try {
+    await tianaFetch("/categories/delete", {method: "POST", body: {id: id}});
+    $("catState").className = "status-box good";
+    $("catState").textContent = "已删除分类：" + title;
+    await loadState();
+  } catch (e) {
+    $("catState").className = "status-box bad";
+    $("catState").textContent = "删除失败：" + (e.message || String(e));
+  }
+}
+
+function fillCategorySelect(selected) {
+  const sel = $("insCategory");
+  const current = selected === undefined ? sel.value : selected;
+  sel.innerHTML = "";
+  const none = document.createElement("option");
+  none.value = ""; none.textContent = "未分类";
+  sel.appendChild(none);
+  categoryItems.forEach(cat => {
+    const opt = document.createElement("option");
+    opt.value = cat.id; opt.textContent = cat.title || "未命名分类";
+    sel.appendChild(opt);
+  });
+  sel.value = current && categoryItems.some(c => c.id === current) ? current : "";
+}
+
+function renderCategories(items) {
+  categoryItems = Array.isArray(items) ? items : [];
+  const box = $("catList");
+  box.innerHTML = "";
+  if (!categoryItems.length) {
+    box.className = "muted";
+    box.textContent = "还没有分类，添加后会按分类分板块展示。";
+  } else {
+    box.className = "";
+    box.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+    categoryItems.forEach(cat => {
+      const chip = document.createElement("span");
+      chip.style.cssText = "display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px";
+      const label = document.createElement("span");
+      label.textContent = cat.title || "未命名分类";
+      const del = document.createElement("button");
+      del.type = "button"; del.textContent = "×";
+      del.style.cssText = "border:0;background:transparent;color:#e5484d;cursor:pointer;font-size:14px;padding:0 2px";
+      del.addEventListener("click", () => deleteCategory(cat.id, cat.title));
+      chip.append(label, del);
+      box.appendChild(chip);
+    });
+  }
+  fillCategorySelect();
 }
 
 async function deleteInstruction(id, title) {
@@ -501,6 +625,7 @@ async function deleteInstruction(id, title) {
 
 function renderInstructions(items) {
   instructionItems = Array.isArray(items) ? items : [];
+  const categoryById = Object.fromEntries(categoryItems.map(c => [c.id, c.title]));
   const box = $("insList");
   box.innerHTML = "";
   if (!instructionItems.length) {
@@ -518,10 +643,18 @@ function renderInstructions(items) {
     title.textContent = item.title || "未命名指令";
     title.style.marginRight = "auto";
     head.appendChild(title);
-    const badge = document.createElement("span");
-    badge.textContent = "指令";
-    badge.style.cssText = "font-size:11px;padding:3px 8px;border-radius:7px;background:rgba(127,127,127,.18)";
-    head.appendChild(badge);
+    if (item.official) {
+      const official = document.createElement("span");
+      official.textContent = "蓝 V 官方认证";
+      official.style.cssText = "font-size:11px;padding:3px 8px;border-radius:999px;background:#1683f8;color:#fff;font-weight:700";
+      head.appendChild(official);
+    }
+    if (item.categoryId) {
+      const cat = document.createElement("span");
+      cat.textContent = "分类：" + (categoryById[item.categoryId] || "未分类");
+      cat.style.cssText = "font-size:11px;padding:3px 8px;border-radius:7px;background:rgba(22,131,248,.16);color:#1683f8";
+      head.appendChild(cat);
+    }
     if (item.modifiesSystem) {
       const warn = document.createElement("span");
       warn.textContent = "修改系统";
@@ -536,12 +669,26 @@ function renderInstructions(items) {
       desc.textContent = item.description;
       card.appendChild(desc);
     }
+    if (Array.isArray(item.steps) && item.steps.length) {
+      const steps = document.createElement("div");
+      steps.className = "muted";
+      steps.style.cssText = "margin-top:6px;font-size:12px;white-space:pre-wrap";
+      steps.textContent = "使用步骤：\n" + item.steps.map((step, i) => (i + 1) + ". " + step).join("\n");
+      card.appendChild(steps);
+    }
     const pre = document.createElement("pre");
     pre.textContent = item.command || "";
     pre.style.cssText = "margin:10px 0 0;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.14);white-space:pre-wrap;word-break:break-all;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace";
     card.appendChild(pre);
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;justify-content:flex-end;margin-top:10px";
+    row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:10px";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "secondary";
+    edit.style.cssText = "padding:6px 12px;font-size:12px";
+    edit.textContent = "编辑";
+    edit.addEventListener("click", () => editInstruction(item.id));
+    row.appendChild(edit);
     const del = document.createElement("button");
     del.type = "button";
     del.className = "secondary";
@@ -584,7 +731,7 @@ function fillUpdate(prefix, data) {
 }
 
 async function loadState() {
-  let ann = null, stable = null, beta = null, instructions = [];
+  let ann = null, stable = null, beta = null, instructions = [], categories = [];
   let reserved = null;
   let fromBackend = false;
   try {
@@ -593,6 +740,7 @@ async function loadState() {
     stable = state.stable || null;
     beta = state.beta || null;
     instructions = Array.isArray(state.instructions) ? state.instructions : [];
+    categories = Array.isArray(state.categories) ? state.categories : [];
     fromBackend = true;
   } catch (_) {
     const [fallbackAnn, fallbackStable, fallbackBeta] = await Promise.all([
@@ -615,6 +763,7 @@ async function loadState() {
     if (reserved.featureFlags) $("resFeatures").value = JSON.stringify(reserved.featureFlags, null, 2);
     if (reserved.stateEngine) $("resEngine").value = JSON.stringify(reserved.stateEngine, null, 2);
   }
+  renderCategories(categories);
   renderInstructions(instructions);
   $("backendState").textContent = fromBackend ? "已连接永久后台" : "已同步 GitHub 线上状态";
   $("backendState").style.color = "";
@@ -626,6 +775,8 @@ async function loadState() {
   switchTab(currentTab);
 }
 
+if ($("catAddBtn")) $("catAddBtn").addEventListener("click", submitCategory);
+if ($("insCancelEditBtn")) $("insCancelEditBtn").addEventListener("click", () => { resetInstructionForm(); $("insState").textContent = "已取消编辑"; });
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 document.querySelectorAll("[data-submit]").forEach(b => b.addEventListener("click", () => submit(b.dataset.submit)));
 document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyPayload(b.dataset.copy)));

@@ -73,7 +73,7 @@ import java.io.InputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
+fun TerminalScreen(onBack: () -> Unit, onOpenCommandStore: () -> Unit = {}, runStartupCheck: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by rememberSaveable { mutableStateOf("") }
@@ -297,6 +297,11 @@ fun TerminalScreen(onBack: () -> Unit, runStartupCheck: Boolean = false) {
             TopAppBar(
                 title = { Text(stringResource(R.string.terminal_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { TopBarBackButton(onClick = onBack) },
+                actions = {
+                    TextButton(onClick = onOpenCommandStore) {
+                        Text("指令商店", fontWeight = FontWeight.SemiBold)
+                    }
+                },
             )
         },
     ) { insets ->

@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Security
@@ -100,7 +99,6 @@ import com.sukisu.nova.ui.component.miuix.AppCard
 import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.navigation3.Navigator
-import com.sukisu.nova.ui.navigation3.CommandStoreRoute
 import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
 import com.sukisu.nova.ui.theme.backgroundAwareColor
@@ -329,9 +327,6 @@ fun HomePager(
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { navigator.push(CommandStoreRoute()) }) {
-                Icon(Icons.Rounded.Code, contentDescription = "指令商店")
-            }
             IconButton(onClick = { navigator.push(Route.ThemeAccount()) }) {
                 val avatar = accountAvatar
                 if (avatar != null) {

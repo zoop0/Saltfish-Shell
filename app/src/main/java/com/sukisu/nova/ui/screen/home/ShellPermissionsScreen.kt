@@ -102,6 +102,7 @@ import com.sukisu.nova.ui.component.AppIconImage
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.rememberShellActivationActive
+import com.sukisu.nova.ui.util.SpecialAccessCard
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -465,6 +466,11 @@ fun ShellPermissionsPager(
                         active = shellActive,
                         authorizedApps = authorizedCount,
                         totalApps = apps.size,
+                        modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
+                    )
+                }
+                item(key = "special_access_card") {
+                    SpecialAccessCard(
                         modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
                     )
                 }

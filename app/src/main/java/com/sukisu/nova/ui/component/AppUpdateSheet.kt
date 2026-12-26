@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +82,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -392,10 +394,10 @@ fun AppUpdateBottomSheet(
                         }
 
                         // Scrollable body; the action row and progress strip stay fixed below.
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .verticalScroll(scrollState)
                                 .padding(horizontal = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -579,6 +581,30 @@ fun AppUpdateBottomSheet(
                                 }
                             }
                             Spacer(Modifier.height(2.dp))
+                        }
+                        // Miuix-style large title: once the changelog reaches the top,
+                        // a bigger "更新公告" heading pins itself to the top-left.
+                        if (scrollState.value > 64) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                                tonalElevation = 2.dp,
+                                shadowElevation = 4.dp,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (isBeta) R.string.app_update_beta_changelog_label
+                                        else R.string.app_update_changelog_label,
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                         }
 
                         /* ── 操作按钮（固定底部） ─────────────────── */

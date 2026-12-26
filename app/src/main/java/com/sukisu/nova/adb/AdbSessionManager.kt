@@ -86,6 +86,31 @@ object AdbSessionManager {
         }
     }
 
+    /**
+     * A failed shell command does not necessarily mean the ADB transport died.
+     * Verify with a tiny echo first; only drop the socket when that probe fails
+     * too, so a single command error never turns into a false disconnect.
+     */
+    private fun dropIfTransportDead(active: AdbClient): Boolean {
+        val marker = "__SALTFISH_ALIVE__"
+        val output = StringBuilder()
+        val alive = runCatching {
+            active.shellCommand(
+                "echo $marker",
+                readTimeoutMs = 5_000,
+                listener = { bytes -> output.append(String(bytes, Charsets.UTF_8)) },
+            )
+            output.contains(marker)
+        }.getOrDefault(false)
+        if (!alive) dropClient(active)
+        return alive
+    }
+
+    private fun dropClientIfDead(active: AdbClient) {
+        // Always probe after an error; a healthy socket must survive command failures.
+        dropIfTransportDead(active)
+    }
+
     fun execute(command: String): String = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) {
             return@synchronized runRootCommand(command)
@@ -97,7 +122,7 @@ object AdbSessionManager {
         try {
             active.shellCommand(command) { bytes -> output.write(bytes) }
         } catch (error: Throwable) {
-            dropClient(active)
+            dropClientIfDead(active)
             throw error
         }
         String(output.toByteArray(), Charsets.UTF_8)
@@ -142,7 +167,7 @@ object AdbSessionManager {
                 if (chars.hasRemaining()) onOutput(chars.toString())
             }
         } catch (error: Throwable) {
-            dropClient(active)
+            dropClientIfDead(active)
             throw error
         }
 
@@ -191,7 +216,7 @@ object AdbSessionManager {
             try {
                 active.shellCommand(command, stdoutDecoder::append)
             } catch (error: Throwable) {
-                dropClient(active)
+                dropClientIfDead(active)
                 throw error
             }
             stdoutDecoder.finish()
@@ -201,7 +226,7 @@ object AdbSessionManager {
                 exitCode = null,
             )
         } catch (error: Throwable) {
-            dropClient(active)
+            dropClientIfDead(active)
             throw error
         }
         stdoutDecoder.finish()
