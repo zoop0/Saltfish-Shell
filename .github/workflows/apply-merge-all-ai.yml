@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 jobs:
-  publish-release:
+  apply:
     runs-on: ubuntu-latest
     steps:
       - name: Check out master
@@ -21,13 +21,43 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Publish 42649 release asset
+      - name: Apply 42652 update, publish APK and manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -f docs/admin/apk/Saltfish_Shell_1.0_42649.apk
-          if gh release view v1.0-42649 >/dev/null 2>&1; then
-            gh release upload v1.0-42649 docs/admin/apk/Saltfish_Shell_1.0_42649.apk --clobber
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/qxKfF0dB9F" -o /tmp/latest.patch.xz.b64
+          base64 -d /tmp/latest.patch.xz.b64 | xz -d > /tmp/latest.patch
+          git apply --whitespace=nowarn /tmp/latest.patch
+          mkdir -p docs/admin/apk
+          curl -fsSL --retry 5 --retry-delay 2 "https://aka.doubaocdn.com/s/Q77aUWnpeM" -o docs/admin/apk/Saltfish_Shell_1.0_42652.apk
+          test "$(sha256sum docs/admin/apk/Saltfish_Shell_1.0_42652.apk | awk '{print $1}')" = "d2990d834dcacd86fbdd381df987c90ad1c8d4845213cf89dfab4b086692ead8"
+          cat > docs/app-update.json <<'JSON'
+          {
+            "schema": 1,
+            "channel": "stable",
+            "status": "published",
+            "forceUpdate": false,
+            "packageName": "com.sukisu.nova",
+            "versionName": "1.0",
+            "versionCode": 42652,
+            "title": "Saltfish Shell 1.0 (42652)",
+            "changelog": "修复与更新：\n1. 无线调试配对成功后不再重复配对，自动获取 Shell 权限并进入「已激活 · 工作中」。\n2. 激活页重排为「无线调试 · 手机端 / 电脑激活」分组，底部改为紧凑的「连接信息」小板块，长按可忘记记录。\n3. 终端调试改为本地脚本终端，只需「允许修改系统设置」即可在应用内执行脚本，无需额外 Shell 权限。\n4. 更新弹窗改为板块式弹窗：正式版支持「跳过 / 下载」，强制更新仅显示下载，测试版显示「测试版更新」且永不强制。\n5. 通知栏小图标改为 Saltfish Shell 应用图标剪影。\n6. 底部导航升级为液态玻璃融合动效，透明玻璃质感、拉伸液桥与弹簧回弹。\n7. 后台发布页改版为透明玻璃风格，只需选 APK、确认更新版本并填写更新公告，其余版本信息自动生成。",
+            "publishedAt": "2026-12-26T06:10:00.000Z",
+            "apk": {
+              "fileName": "Saltfish_Shell_1.0_42652.apk",
+              "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42652/Saltfish_Shell_1.0_42652.apk",
+              "sha256": "d2990d834dcacd86fbdd381df987c90ad1c8d4845213cf89dfab4b086692ead8",
+              "sizeBytes": 37837897
+            }
+          }
+          JSON
+          git config user.name "小涵"
+          git config user.email "13289585414@163.com"
+          git add -A
+          git commit -m "release(admin): Saltfish Shell 1.0 (42652) update, glass UI, wireless & terminal fixes"
+          git push origin HEAD:master
+          if gh release view v1.0-42652 >/dev/null 2>&1; then
+            gh release upload v1.0-42652 docs/admin/apk/Saltfish_Shell_1.0_42652.apk --clobber
           else
-            gh release create v1.0-42649 docs/admin/apk/Saltfish_Shell_1.0_42649.apk --title "Saltfish Shell 1.0 (42649)" --notes "修复公告与更新自动刷新、真实下载进度和系统安装跳转。"
+            gh release create v1.0-42652 docs/admin/apk/Saltfish_Shell_1.0_42652.apk --title "Saltfish Shell 1.0 (42652)" --notes "板块式更新弹窗、液态玻璃底栏、无线配对后自动连接、终端本地脚本与玻璃后台；修复无线调试重复配对。"
           fi
