@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42674.apk",
-    "fileName": "Saltfish_Shell_1.0_42674.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42675.apk",
+    "fileName": "Saltfish_Shell_1.0_42675.apk",
     "parts": 4,
-    "sha256": "ebb2c242b17f50d286af900e1f0ed35e3e0664db2ad6724d67c66509a30a7e0d",
-    "sizeBytes": 10616916
+    "sha256": "f78bcdd6f87cd89023e15d955f87a128dbbf155fd331ae5fbc70461244505d09",
+    "sizeBytes": 10619308
   },
-  "changelog": "本次更新：\n1. 更新弹窗下载动画改用早期 42634 版本样式：无任务时进度条从左到右循环扫动，下载时按真实进度前进；去掉卡片置顶、上拉手势和公告文字上弹效果。\n2. 更新检测只认最新版本：已更新到最新构建后不再重复提示旧版本更新。\n3. 深色模式下主页及各页面主标题改为白色，保证可读性。\n4. 无线调试启动页顶部新增整体步骤检测小板块，显示当前步骤、已完成步数与整体进度；7 个步骤板块彼此独立显示与检测。\n5. 修复已开启无线调试却提示未开启的问题：无线开关检测与端口扫描分开，无线开关已开时不会再误报“未开启”，并扩大 ADB 端口扫描范围。\n6. Shell 权限保持被动申请模式：需要 Shell 的应用主动申请后再置顶显示、筛选包名并授权。",
+  "changelog": "本次更新：\n1. 无线调试启动页新增「Binder 响应」步骤，真实检查系统 Binder 服务响应；响应成功后追加最后一步「开启禁止权限监控」，自动检测并尝试开启，未生效时可直接跳转开发者选项并回来重试。\n2. 全部步骤成功后自动返回主页，不再停留激活页；深色模式主标题统一纯白、浅色模式统一纯黑。\n3. ADB 端口检测明显提速并提高命中率：优先使用系统上报端口与默认 5555 端口，可用时毫秒级返回；兜底扫描改为非阻塞批量探测，全端口扫描从数秒降到一秒内，并仍通过真实 ADB 握手校验，权限真实有效。\n4. 无线开关检测与端口检测解耦：只要真实 ADB 握手成功就判定无线调试已开启，不再出现已开无线调试却提示未开启的误报。\n5. 保留 42674 全部改动：42634 同款更新下载进度动画、只提示最新构建、无线启动页顶部总览小板块与独立步骤卡片、主题商店自适配与曝光回调、Shell 权限被动申请、后台指令与分类排序。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-27T02:16:18Z",
+  "publishedAt": "2026-12-27T03:14:30Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42674)",
-  "versionCode": 42674,
+  "title": "Saltfish Shell 1.0 (42675)",
+  "versionCode": 42675,
   "versionName": "1.0"
 }
