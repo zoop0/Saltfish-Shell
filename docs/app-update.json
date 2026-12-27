@@ -3,14 +3,14 @@
     "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42678.apk",
     "fileName": "Saltfish_Shell_1.0_42678.apk",
     "parts": 4,
-    "sha256": "63e481d3a50b8afa8a89b5f3d59176bee12d896bf970d95562a5a78711eb9bf3",
-    "sizeBytes": 10651904
+    "sha256": "09cf15cbc02b6577d9e508b3c9851182a8f7593d22c999965bc127514c59366a",
+    "sizeBytes": 10651892
   },
-  "changelog": "本次更新：\n1. 无线调试配对拆分为独立签名插件「咸鱼 ADB 服务插件」（com.sukisu.nova.adbplugin）：主应用负责插件安装/版本/API 检测、下载（校验 SHA-256、文件大小、版本号、包名与签名证书）和系统安装器；插件通过签名级权限 + 后台 AdbPluginService（AIDL）执行无线调试检测、系统端口读取、固定/动态端口并发扫描、配对、连接、Shell 执行和 UID 权限验证。\n2. 无线调试启动页接入插件流程：插件绑定 → 无线调试检测 → 系统端口优先 → 固定端口并发扫描 → 失败后独立弹出动态端口扫描板块（可取消）→ 配对码配对（配对端口与连接端口分离）→ 真实 ADB 握手并执行 id 验证 uid=2000(shell) → 手动输入连接端口兜底 → Binder 响应 → 关闭权限监测 → 自动返回主页；Shell 会话改由插件执行。\n3. Shell 权限页新增「鲸鱼 AI」入口（无需 Shell 权限即可聊天）：支持多模型 OpenAI 兼容 API（DeepSeek/硅基流动/智谱/OpenRouter/自定义）、配置当前通道与自动切换通畅通道、Shell/Root 双模式命令块执行、文件/图片选择、粘贴长文本自动转为 Markdown/PHP/HTML 文件附件。\n4. 保留 42677 无线调试检测与 Android 17 始终允许网络调试提示等全部修复。",
+  "changelog": "本次更新：\n1. 无线调试配对拆分为独立签名插件「咸鱼 ADB 服务插件」（com.sukisu.nova.adbplugin）：主应用负责插件安装/版本/API 检测、下载（校验 SHA-256、文件大小、版本号、包名与签名证书）和系统安装器；插件通过签名级权限 + 后台 AdbPluginService（AIDL）执行无线调试检测、系统端口读取、固定/动态端口并发扫描、配对、连接、Shell 执行和 UID 权限验证。\n2. 无线调试启动页接入插件流程：插件绑定 → 无线调试检测（不再把单个开关 0 值误报成未开启）→ 系统端口优先 → 固定端口并发扫描 → 失败后独立弹出动态端口扫描板块（可取消）→ 配对码配对（配对端口与连接端口分离）→ 真实 ADB 握手并执行 id 验证 uid=2000(shell) → 手动输入连接端口兜底 → Binder 响应 → 关闭权限监测 → 自动返回主页；Shell 会话改由插件执行。\n3. Shell 权限页新增「鲸鱼 AI」入口（无需 Shell 权限即可聊天）：支持多模型 OpenAI 兼容 API（DeepSeek/硅基流动/智谱/OpenRouter/自定义）、配置当前通道与自动切换通畅通道、Shell/Root 双模式命令块执行、文件/图片选择、粘贴长文本自动转为 Markdown/PHP/HTML 文件附件。\n4. 保留 42677 无线调试检测与 Android 17 始终允许网络调试提示等全部修复。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-27T10:25:00Z",
+  "publishedAt": "2026-12-27T10:50:00Z",
   "schema": 1,
   "status": "published",
   "title": "Saltfish Shell 1.0 (42678)",
