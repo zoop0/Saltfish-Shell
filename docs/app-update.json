@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42675.apk",
-    "fileName": "Saltfish_Shell_1.0_42675.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42676.apk",
+    "fileName": "Saltfish_Shell_1.0_42676.apk",
     "parts": 4,
-    "sha256": "f78bcdd6f87cd89023e15d955f87a128dbbf155fd331ae5fbc70461244505d09",
-    "sizeBytes": 10619308
+    "sha256": "242612683d199196c69587df5f00a4e5be11e0622da2773b34262d2ef3d296f2",
+    "sizeBytes": 10626332
   },
-  "changelog": "本次更新：\n1. 无线调试启动页新增「Binder 响应」步骤，真实检查系统 Binder 服务响应；响应成功后追加最后一步「开启禁止权限监控」，自动检测并尝试开启，未生效时可直接跳转开发者选项并回来重试。\n2. 全部步骤成功后自动返回主页，不再停留激活页；深色模式主标题统一纯白、浅色模式统一纯黑。\n3. ADB 端口检测明显提速并提高命中率：优先使用系统上报端口与默认 5555 端口，可用时毫秒级返回；兜底扫描改为非阻塞批量探测，全端口扫描从数秒降到一秒内，并仍通过真实 ADB 握手校验，权限真实有效。\n4. 无线开关检测与端口检测解耦：只要真实 ADB 握手成功就判定无线调试已开启，不再出现已开无线调试却提示未开启的误报。\n5. 保留 42674 全部改动：42634 同款更新下载进度动画、只提示最新构建、无线启动页顶部总览小板块与独立步骤卡片、主题商店自适配与曝光回调、Shell 权限被动申请、后台指令与分类排序。",
+  "changelog": "本次更新：\n1. ADB 端口检测按真实月虹方案重做：优先用 mDNS（_adb-tls-connect._tcp）直接发现无线调试真实端口，并修复 Android 14+ 上 mDNS 从未真正启动服务发现的问题；Android 16 自动申请本地网络权限，同时支持 IPv4/IPv6 回环与本地网卡地址探测，扫描批次等待真实连接结果后再关闭，避免漏掉端口，仍全部经过真实 ADB 握手校验。\n2. 无线调试启动页 Binder 步骤文案更新：运行中显示「正在尝试与 Binder 响应…」，成功后显示「权限获取成功」「Binder 响应成功」。\n3. 最后一步改为「关闭权限监控」，自动识别并尝试关闭系统权限监控（兼容“禁止权限监控”和“Disable system optimization”命名），失败时可跳转开发者选项，处理后重试；全部成功后自动返回主页。\n4. 保留 42674/42675 全部改动：42634 同款更新下载进度动画、只提示最新构建、顶部总览与独立步骤卡片、主题商店自适配与曝光回调、Shell 权限被动申请、后台指令与分类排序。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-27T03:14:30Z",
+  "publishedAt": "2026-12-27T04:05:34Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42675)",
-  "versionCode": 42675,
+  "title": "Saltfish Shell 1.0 (42676)",
+  "versionCode": 42676,
   "versionName": "1.0"
 }
