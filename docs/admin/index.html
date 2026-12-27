@@ -250,7 +250,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
     <h2>指令商店</h2>
     <p class="lead">App 终端页右上角进入「指令商店」，首次进入需同意协议并自动刷新；这里可管理分类板块、使用步骤、命令指令和官方认证。每条指令修改后即时生效。</p>
     <h3>分类管理</h3>
-    <p class="muted" style="font-size:12px;margin:4px 0 8px">添加分类后，App 指令商店会按分类标题分成板块展示。</p>
+    <p class="muted" style="font-size:12px;margin:4px 0 8px">添加分类后，App 指令商店会按分类标题分成板块展示。可用 ↑ ↓ 调整分类顺序。</p>
     <div class="row">
       <div><label>分类标题</label><input id="catTitle" maxlength="60" placeholder="例如：性能优化"></div>
       <div style="display:flex;align-items:flex-end"><button class="primary" id="catAddBtn" type="button" style="width:100%">添加分类</button></div>
@@ -567,6 +567,25 @@ async function deleteCategory(id, title) {
   }
 }
 
+async function moveCategory(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= categoryItems.length) return;
+  const ids = categoryItems.map(c => c.id);
+  [ids[index], ids[target]] = [ids[target], ids[index]];
+  try {
+    $("catState").className = "status-box";
+    $("catState").textContent = "正在调整分类顺序…";
+    const res = await tianaFetch("/categories/reorder", {method: "POST", body: {ids: ids}});
+    renderCategories(res.items || []);
+    $("catState").className = "status-box good";
+    $("catState").textContent = "✅ 分类顺序已更新";
+    await loadState();
+  } catch (e) {
+    $("catState").className = "status-box bad";
+    $("catState").textContent = "排序失败：" + (e.message || String(e));
+  }
+}
+
 function fillCategorySelect(selected) {
   const sel = $("insCategory");
   const current = selected === undefined ? sel.value : selected;
@@ -592,16 +611,28 @@ function renderCategories(items) {
   } else {
     box.className = "";
     box.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
-    categoryItems.forEach(cat => {
+    categoryItems.forEach((cat, index) => {
       const chip = document.createElement("span");
       chip.style.cssText = "display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px";
+      const up = document.createElement("button");
+      up.type = "button"; up.textContent = "↑";
+      up.title = "上移分类";
+      up.disabled = index === 0;
+      up.style.cssText = "border:0;background:transparent;color:inherit;cursor:pointer;font-size:13px;padding:0 2px;opacity:" + (index === 0 ? ".3" : "1");
+      up.addEventListener("click", () => moveCategory(index, -1));
+      const down = document.createElement("button");
+      down.type = "button"; down.textContent = "↓";
+      down.title = "下移分类";
+      down.disabled = index === categoryItems.length - 1;
+      down.style.cssText = "border:0;background:transparent;color:inherit;cursor:pointer;font-size:13px;padding:0 2px;opacity:" + (index === categoryItems.length - 1 ? ".3" : "1");
+      down.addEventListener("click", () => moveCategory(index, 1));
       const label = document.createElement("span");
-      label.textContent = cat.title || "未命名分类";
+      label.textContent = (index + 1) + ". " + (cat.title || "未命名分类");
       const del = document.createElement("button");
       del.type = "button"; del.textContent = "×";
       del.style.cssText = "border:0;background:transparent;color:#e5484d;cursor:pointer;font-size:14px;padding:0 2px";
       del.addEventListener("click", () => deleteCategory(cat.id, cat.title));
-      chip.append(label, del);
+      chip.append(up, down, label, del);
       box.appendChild(chip);
     });
   }
@@ -623,6 +654,25 @@ async function deleteInstruction(id, title) {
   }
 }
 
+async function moveInstruction(index, delta) {
+  const target = index + delta;
+  if (target < 0 || target >= instructionItems.length) return;
+  const ids = instructionItems.map(v => v.id);
+  [ids[index], ids[target]] = [ids[target], ids[index]];
+  try {
+    $("insState").className = "status-box";
+    $("insState").textContent = "正在调整指令顺序…";
+    const res = await tianaFetch("/instructions/reorder", {method: "POST", body: {ids: ids}});
+    renderInstructions(res.items || []);
+    $("insState").className = "status-box good";
+    $("insState").textContent = "✅ 指令顺序已更新";
+    await loadState();
+  } catch (e) {
+    $("insState").className = "status-box bad";
+    $("insState").textContent = "排序失败：" + (e.message || String(e));
+  }
+}
+
 function renderInstructions(items) {
   instructionItems = Array.isArray(items) ? items : [];
   const categoryById = Object.fromEntries(categoryItems.map(c => [c.id, c.title]));
@@ -634,13 +684,13 @@ function renderInstructions(items) {
     return;
   }
   box.className = "";
-  instructionItems.forEach(item => {
+  instructionItems.forEach((item, index) => {
     const card = document.createElement("div");
     card.style.cssText = "border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;background:rgba(255,255,255,.04)";
     const head = document.createElement("div");
     head.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap";
     const title = document.createElement("b");
-    title.textContent = item.title || "未命名指令";
+    title.textContent = (index + 1) + ". " + (item.title || "未命名指令");
     title.style.marginRight = "auto";
     head.appendChild(title);
     if (item.official) {
@@ -681,7 +731,23 @@ function renderInstructions(items) {
     pre.style.cssText = "margin:10px 0 0;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.14);white-space:pre-wrap;word-break:break-all;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace";
     card.appendChild(pre);
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:10px";
+    row.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap";
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "secondary";
+    up.style.cssText = "padding:6px 12px;font-size:12px";
+    up.textContent = "上移";
+    up.disabled = index === 0;
+    up.addEventListener("click", () => moveInstruction(index, -1));
+    row.appendChild(up);
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "secondary";
+    down.style.cssText = "padding:6px 12px;font-size:12px";
+    down.textContent = "下移";
+    down.disabled = index === instructionItems.length - 1;
+    down.addEventListener("click", () => moveInstruction(index, 1));
+    row.appendChild(down);
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "secondary";
