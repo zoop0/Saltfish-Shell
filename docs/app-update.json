@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42676.apk",
-    "fileName": "Saltfish_Shell_1.0_42676.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42677.apk",
+    "fileName": "Saltfish_Shell_1.0_42677.apk",
     "parts": 4,
-    "sha256": "242612683d199196c69587df5f00a4e5be11e0622da2773b34262d2ef3d296f2",
-    "sizeBytes": 10626332
+    "sha256": "9d8f8912834f87aa26ca0ea790ba5c38c31cf5c51d08ade4408a15ef2e7d7e15",
+    "sizeBytes": 10630280
   },
-  "changelog": "本次更新：\n1. ADB 端口检测按真实月虹方案重做：优先用 mDNS（_adb-tls-connect._tcp）直接发现无线调试真实端口，并修复 Android 14+ 上 mDNS 从未真正启动服务发现的问题；Android 16 自动申请本地网络权限，同时支持 IPv4/IPv6 回环与本地网卡地址探测，扫描批次等待真实连接结果后再关闭，避免漏掉端口，仍全部经过真实 ADB 握手校验。\n2. 无线调试启动页 Binder 步骤文案更新：运行中显示「正在尝试与 Binder 响应…」，成功后显示「权限获取成功」「Binder 响应成功」。\n3. 最后一步改为「关闭权限监控」，自动识别并尝试关闭系统权限监控（兼容“禁止权限监控”和“Disable system optimization”命名），失败时可跳转开发者选项，处理后重试；全部成功后自动返回主页。\n4. 保留 42674/42675 全部改动：42634 同款更新下载进度动画、只提示最新构建、顶部总览与独立步骤卡片、主题商店自适配与曝光回调、Shell 权限被动申请、后台指令与分类排序。",
+  "changelog": "本次更新：\n1. 无线调试检测修复：按月虹方案改为常驻 mDNS 发现并保留已发现端口，不再因单次启动失败或旧回调卡住后续检测；同时并行探测系统/默认端口并扫描本地监听端口，全部通过真实 ADB 握手校验。\n2. 不再把系统隐藏开关误报为「无线调试未开启」；系统明确关闭时提示 Android 17 未信任网络会自动关闭无线调试，需在开启弹窗勾选「始终允许在此网络上调试」。\n3. 从系统无线调试页返回后自动重新检测；自动检测失败时新增独立步骤「检查固定端口」，仍不可用可直接手动填写系统页显示的连接端口。\n4. 按 Android 17 官方文档移除多余的本地网络权限声明与申请；保留 42676 全部改动。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-27T04:05:34Z",
+  "publishedAt": "2026-12-27T04:58:52Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42676)",
-  "versionCode": 42676,
+  "title": "Saltfish Shell 1.0 (42677)",
+  "versionCode": 42677,
   "versionName": "1.0"
 }
