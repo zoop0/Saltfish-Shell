@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42665/Saltfish_Shell_1.0_42665.apk",
-    "fileName": "Saltfish_Shell_1.0_42665.apk",
-    "parts": 13,
-    "sha256": "e7fab9bdb9db58b7c31cfefa0a8ff8746a8b5e2dd303b2943a6d7feb299e3645",
-    "sizeBytes": 37957341
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42672.apk",
+    "fileName": "Saltfish_Shell_1.0_42672.apk",
+    "parts": 4,
+    "sha256": "1e00b229a233ee96d1762d67b6f7ca0de428659946dd62f82487adaf7e522984",
+    "sizeBytes": 10613688
   },
-  "changelog": "本次更新：\n1. 修复进入「Shell 权限」页后一直筛查、随后提示权限丢失的问题：应用筛查改为只读 APK 内的 dex，系统应用筛查增加上限，扫描期间自动暂停 ADB 保活探测，连接不再因误判超时而断开。\n2. Shell 权限页刷新时保留已加载的列表，不再整页替换成加载中；多次刷新会合并执行，减少反复筛查。\n3. 修复应用主题后画面发白、曝光过高：恢复正常背景与卡片透明度层级，只让卡片跟随主题的透明度。\n4. 主题商店应用主题时自动同步主题自带的颜色、背景图、模糊、蒙层、卡片透明度和图片效果，不再沿用旧的手动外观设置，效果与主题商店预览一致。",
+  "changelog": "本次更新：\n1. 后台指令商店新增上移 / 下移按钮，可调整指令顺序和分类顺序，App 指令商店按新顺序展示。\n2. 重做「无线调试」流程：点击无线调试进入全新的「无线调试启动」页，按月虹提权工具样式展示检测 ADB 端口、检测配对状态、连接 ADB 服务、验证连接状态、检查现有服务、启动服务六步流程，不再使用旧配对记录与自动配对逻辑。\n3. 修复点击无线调试闪退的问题，连接后保持前台服务保活。\n4. Shell 权限改为被动申请模式：不再主动扫描全部应用，需要 Shell 的应用主动发起申请后置顶显示，检查包名并筛选后允许并加入管理列表，再授予运行时权限；使用期间不再因全量筛查导致 Shell 权限掉线。\n5. 主题商店主题全量自适配并回调曝光：严格使用主题包自带的配色、背景、模糊、蒙层、卡片透明度、图片效果与图标，基础全屏 surface 保持不透明，避免卡片叠加发白过曝。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-26T11:43:07Z",
+  "publishedAt": "2026-12-27T01:49:28Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42665)",
-  "versionCode": 42665,
+  "title": "Saltfish Shell 1.0 (42672)",
+  "versionCode": 42672,
   "versionName": "1.0"
 }
