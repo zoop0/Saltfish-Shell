@@ -16,22 +16,40 @@ val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"]
 // The plugin deliberately reuses Saltfish Shell's own launcher artwork. Pull the
 // binary assets from the app module at build time so the plugin APK ships the
 // exact same icon without duplicating binaries in the source tree.
-val pluginGeneratedIconRes = layout.buildDirectory.dir("generated/pluginIconRes")
-val copyPluginIcons by tasks.registering(Copy::class) {
-    from("../app/src/main/res/drawable-nodpi/ic_launcher_standard.webp") { into("drawable-nodpi") }
-    from("../app/src/main/res/drawable-xxxhdpi/ic_launcher_fish_art.png") { into("drawable-xxxhdpi") }
-    from("../app/src/main/res/mipmap-hdpi/ic_launcher.webp") { into("mipmap-hdpi") }
-    from("../app/src/main/res/mipmap-mdpi/ic_launcher.webp") { into("mipmap-mdpi") }
-    from("../app/src/main/res/mipmap-xhdpi/ic_launcher.webp") { into("mipmap-xhdpi") }
-    from("../app/src/main/res/mipmap-xxhdpi/ic_launcher.webp") { into("mipmap-xxhdpi") }
-    from("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp") { into("mipmap-xxxhdpi") }
-    into(pluginGeneratedIconRes)
+abstract class CopyPluginIconsTask : DefaultTask() {
+    @get:InputFiles
+    abstract val iconFiles: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val resRoot: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copyIcons() {
+        val root = resRoot.get().asFile
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        iconFiles.files.forEach { source ->
+            val target = out.resolve(source.relativeTo(root).path)
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+        }
+    }
 }
 
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Resources")) {
-        dependsOn(copyPluginIcons)
-    }
+val copyPluginIcons = tasks.register<CopyPluginIconsTask>("copyPluginIcons") {
+    resRoot.set(layout.projectDirectory.dir("../app/src/main/res"))
+    iconFiles.from(
+        file("../app/src/main/res/drawable-nodpi/ic_launcher_standard.webp"),
+        file("../app/src/main/res/drawable-xxxhdpi/ic_launcher_fish_art.png"),
+        file("../app/src/main/res/mipmap-hdpi/ic_launcher.webp"),
+        file("../app/src/main/res/mipmap-mdpi/ic_launcher.webp"),
+        file("../app/src/main/res/mipmap-xhdpi/ic_launcher.webp"),
+        file("../app/src/main/res/mipmap-xxhdpi/ic_launcher.webp"),
+        file("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp"),
+    )
 }
 
 android {
@@ -52,8 +70,6 @@ android {
         versionCode = 10102
         versionName = "1.1.2"
     }
-
-    sourceSets.getByName("main").res.srcDir(pluginGeneratedIconRes)
 
     buildFeatures {
         aidl = true
@@ -83,6 +99,12 @@ android {
 
 base {
     archivesName.set("Saltfish_ADB_Plugin_1.1.2")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(copyPluginIcons, CopyPluginIconsTask::outputDir)
+    }
 }
 
 dependencies {
