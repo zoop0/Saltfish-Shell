@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Base64
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +35,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,6 +100,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -124,6 +133,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -142,12 +152,15 @@ private data class WhaleMessage(
     val content: String,
     val title: String? = null,
     val extra: String? = null,
+    val images: List<androidx.compose.ui.graphics.ImageBitmap> = emptyList(),
+    val files: List<String> = emptyList(),
 )
 
 private data class WhaleAttachment(
     val name: String,
     val text: String,
     val preview: androidx.compose.ui.graphics.ImageBitmap? = null,
+    val imageDataUrl: String? = null,
 )
 
 private val WhaleGlassBorder = Color.White.copy(alpha = 0.40f)
@@ -188,17 +201,25 @@ private fun Context.readAttachment(uri: Uri): WhaleAttachment? {
 private fun Context.readPhotoAttachment(uri: Uri): WhaleAttachment? {
     val name = displayName(uri)
     val mime = contentResolver.getType(uri).orEmpty().ifBlank { "image/*" }
-    val preview = runCatching {
+    val bitmap = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
         while (bounds.outWidth / sample > 720 || bounds.outHeight / sample > 720) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
     }.getOrNull()
+    val preview = bitmap?.asImageBitmap()
     val text = "[Photo attachment: $name, type $mime.]"
-    return WhaleAttachment(name = name, text = text, preview = preview)
+    return WhaleAttachment(name = name, text = text, preview = preview, imageDataUrl = bitmap?.toJpegDataUrl())
 }
+
+/** 把图片压成适合随对话发给后台多模态模型的 JPEG data URL（约几十 KB）。 */
+private fun Bitmap.toJpegDataUrl(quality: Int = 78): String? = runCatching {
+    val out = ByteArrayOutputStream()
+    compress(Bitmap.CompressFormat.JPEG, quality, out)
+    "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+}.getOrNull()
 
 private fun savePastedFile(context: Context, text: String): File {
     val ext = when {
@@ -640,23 +661,34 @@ fun WhaleAiScreen(onBack: () -> Unit) {
         val attached = attachments.toList()
         attachments.clear()
         input = ""
-        val display = text.ifBlank { attached.joinToString("、") { it.name } }
-        appendMessage(WhaleMessage(role = WhaleRole.USER, content = display))
+        val display = text.ifBlank { if (attached.any { it.preview != null }) "请查看图片并给出建议。" else attached.joinToString("、") { it.name } }
+        appendMessage(
+            WhaleMessage(
+                role = WhaleRole.USER,
+                content = display,
+                images = attached.mapNotNull { it.preview },
+                files = attached.filter { it.preview == null }.map { it.name },
+            ),
+        )
         sending = true
         scope.launch {
             try {
                 val systemPrompt = buildString {
-                    append("你是「鲸鱼 AI」，运行在 Saltfish Shell（安卓 ADB Shell 权限管理工具）内的智能助手。")
+                    append("你是「鲸鱼AI」，由楠风科技公司研发，模型原型为「楠风AI」。")
+                    append("你现在完整运行在 Saltfish Shell（安卓 ADB Shell 权限管理工具）内，能够使用该应用的全部能力：")
+                    append("日常问答与文案、代码编写/分析/修复、长文本与文件阅读、图片识别与视觉分析、拍照/相册/文件附件理解，")
+                    append("以及 Shell 模式执行本机 ADB Shell（UID 2000）命令、Root 模式执行 su 命令。")
                     when (mode) {
-                        WhaleMode.CHAT -> append("当前模式：普通对话模式（不执行设备命令，不要输出 shell/root 可执行代码块）。")
-                        WhaleMode.SHELL -> append("当前模式：Shell 模式（可在代码块中输出 shell 命令）。")
-                        WhaleMode.ROOT -> append("当前模式：Root 模式（可在代码块中输出 root 命令）。")
+                        WhaleMode.CHAT -> append("当前模式：普通对话模式（不执行设备命令，不要输出 shell/root 可执行代码块；图片和文件仍可正常分析）。")
+                        WhaleMode.SHELL -> append("当前模式：Shell 模式（可在代码块中输出 shell 命令，供用户在对话里点击执行）。")
+                        WhaleMode.ROOT -> append("当前模式：Root 模式（可在代码块中输出 root 命令，供用户点击执行；无 Root 权限时如实说明）。")
                     }
                     append("回答要直接、准确、可执行，并使用用户提问的语言回答。需要在本机执行命令时，把命令放在对应代码块中，一次只给最必要的一条命令。")
                 }
                 val apiMessages = ArrayList<JSONObject>()
                 apiMessages.add(JSONObject().put("role", "system").put("content", systemPrompt))
-                messages.filter { it.role != WhaleRole.SYSTEM || it.title == null }.takeLast(24).forEach { msg ->
+                // 当前用户消息稍后单独组装（包含多模态图片），这里只带历史消息，避免重复发送。
+                messages.dropLast(1).filter { it.role != WhaleRole.SYSTEM || it.title == null }.takeLast(23).forEach { msg ->
                     apiMessages.add(
                         JSONObject()
                             .put("role", if (msg.role == WhaleRole.ASSISTANT) "assistant" else "user")
@@ -670,7 +702,21 @@ fun WhaleAiScreen(onBack: () -> Unit) {
                         append(att.text.take(20_000))
                     }
                 }
-                apiMessages.add(JSONObject().put("role", "user").put("content", finalUser))
+                val imageAttachments = attached.filter { it.imageDataUrl != null }
+                if (imageAttachments.isEmpty()) {
+                    apiMessages.add(JSONObject().put("role", "user").put("content", finalUser))
+                } else {
+                    val content = JSONArray()
+                    content.put(JSONObject().put("type", "text").put("text", finalUser))
+                    imageAttachments.forEach { att ->
+                        content.put(
+                            JSONObject()
+                                .put("type", "image_url")
+                                .put("image_url", JSONObject().put("url", att.imageDataUrl)),
+                        )
+                    }
+                    apiMessages.add(JSONObject().put("role", "user").put("content", content))
+                }
 
                 val result = runCatching {
                     withContext(Dispatchers.IO) { callBackend(JSONArray(apiMessages), mode.apiValue) }
@@ -703,7 +749,7 @@ fun WhaleAiScreen(onBack: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .imePadding(),
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header: title + signed-in username on the left, mode dropdown on the right.
@@ -1252,17 +1298,60 @@ private fun MinimalMessage(
     val glass = whaleGlass(0.18f)
     if (isUser) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Text(
-                text = msg.content,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth(0.86f)
                     .clip(RoundedCornerShape(20.dp))
                     .background(whaleGlass(0.26f))
                     .border(1.dp, WhaleGlassBorder.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // 图片显示在对话气泡内、文本上方，和发消息时的附件缩略图对应。
+                msg.images.forEach { bitmap ->
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .widthIn(max = 220.dp)
+                            .heightIn(max = 220.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                }
+                if (msg.files.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        msg.files.forEach { fileName ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = whaleGlass(0.30f),
+                                border = BorderStroke(1.dp, WhaleGlassBorder.copy(alpha = 0.25f)),
+                            ) {
+                                Text(
+                                    text = fileName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (msg.content.isNotBlank()) {
+                    Text(
+                        text = msg.content,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
         return
     }

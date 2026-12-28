@@ -39,6 +39,7 @@ object ShellPermissionManager {
         val permission: String,
         val label: String,
         val granted: Boolean,
+        val special: Boolean = false,
     )
 
     data class PermissionLoad(
@@ -58,6 +59,27 @@ object ShellPermissionManager {
     private val safePermission = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
     private val dangerousCache = ConcurrentHashMap<String, Boolean>()
     private val labelCache = ConcurrentHashMap<String, String>()
+
+    private data class SpecialAccessSpec(
+        val permission: String,
+        val op: String?,
+        val label: String,
+        val pmGrant: Boolean = false,
+    )
+
+    // 特殊访问权限无法用普通运行时权限的 pm grant/revoke 覆盖（有些甚至不在
+    // requestedPermissionsFlags 里显示），需要 appops 或开发权限授权并真实回读。
+    private val SPECIAL_ACCESS = listOf(
+        SpecialAccessSpec("android.permission.WRITE_SECURE_SETTINGS", null, "修改安全设置（WRITE_SECURE_SETTINGS）", pmGrant = true),
+        SpecialAccessSpec("android.permission.WRITE_SETTINGS", "android:write_settings", "修改系统设置（WRITE_SETTINGS）", pmGrant = true),
+        SpecialAccessSpec("android.permission.PACKAGE_USAGE_STATS", "android:get_usage_stats", "使用情况访问"),
+        SpecialAccessSpec("android.permission.MANAGE_EXTERNAL_STORAGE", "android:manage_external_storage", "所有文件访问"),
+        SpecialAccessSpec("android.permission.SYSTEM_ALERT_WINDOW", "android:system_alert_window", "悬浮窗"),
+        SpecialAccessSpec("android.permission.REQUEST_INSTALL_PACKAGES", "android:request_install_packages", "安装未知应用"),
+        SpecialAccessSpec("android.permission.SCHEDULE_EXACT_ALARM", "android:schedule_exact_alarm", "精确闹钟"),
+        SpecialAccessSpec("android.permission.ACCESS_NOTIFICATION_POLICY", "android:access_notifications", "勿扰模式访问"),
+    )
+    private val specialByPermission = SPECIAL_ACCESS.associateBy { it.permission }
 
     private val latinTransliterator: Transliterator? by lazy {
         runCatching { Transliterator.getInstance("Han-Latin; Latin-ASCII") }.getOrNull()
@@ -147,10 +169,12 @@ object ShellPermissionManager {
             if (ShellTargetScanner.isManualCandidate(context, packageName)) reasons.add("手动添加")
             reasons.addAll(manifestReasons)
             val dangerous = dangerousPermissions(pm, pkg)
+            val special = requestedSpecialSpecs(pm, pkg)
+            val managedPermissions = dangerous + special.map { it.permission }
             val label = appLabel(pm, info).ifBlank { info.packageName }
             val flags: IntArray = pkg.requestedPermissionsFlags ?: IntArray(0)
             val raw = pkg.requestedPermissions.orEmpty()
-            val granted = dangerous.count { permission ->
+            val granted = managedPermissions.count { permission ->
                 val index = raw.indexOf(permission)
                 index >= 0 && index < flags.size &&
                     (flags[index] and REQUESTED_PERMISSION_GRANTED_FLAG) != 0
@@ -159,7 +183,7 @@ object ShellPermissionManager {
                 packageName = packageName,
                 label = label,
                 isSystem = isSystem,
-                requiredPermissionCount = dangerous.size,
+                requiredPermissionCount = managedPermissions.size,
                 grantedPermissionCount = granted,
                 sortLetter = sortLetterFor(label),
                 reasons = reasons.distinct().ifEmpty { listOf("Shell 目标") },
@@ -189,7 +213,7 @@ object ShellPermissionManager {
                 packageName = packageName,
                 label = label,
                 isSystem = isSystemApp(info),
-                requiredPermissionCount = pkg?.let { dangerousPermissions(pm, it).size } ?: 0,
+                requiredPermissionCount = pkg?.let { dangerousPermissions(pm, it).size + requestedSpecialSpecs(pm, it).size } ?: 0,
                 grantedPermissionCount = 0,
                 sortLetter = sortLetterFor(label),
                 reasons = reasons.distinct(),
@@ -313,6 +337,118 @@ object ShellPermissionManager {
         return dangerousPermissions(pm, info)
     }
 
+    private fun requestedSpecialSpecs(pm: PackageManager, pkg: PackageInfo): List<SpecialAccessSpec> =
+        pkg.requestedPermissions.orEmpty()
+            .distinct()
+            .mapNotNull { permission ->
+                specialByPermission[permission]?.takeUnless { isDangerousPermission(pm, permission) }
+            }
+
+    private fun requestedSpecialSpecs(pm: PackageManager, packageName: String): List<SpecialAccessSpec> {
+        val info = runCatching {
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        }.getOrNull() ?: return emptyList()
+        return requestedSpecialSpecs(pm, info)
+    }
+
+    private suspend fun shellOutput(command: String): String =
+        runCatching { AdbSessionManager.execute("$command 2>&1") }.getOrDefault("")
+
+    private fun appOpModeAllows(output: String, op: String): Boolean? {
+        val trimmed = output.trim()
+        if (trimmed.isEmpty() || trimmed.contains("No operations", true) ||
+            trimmed.contains("Unknown operation", true) || trimmed.contains("unknown appop", true)
+        ) return null
+        // 典型输出：Uid ...: android:get_usage_stats: allow; time=+1s...
+        val match = Regex("""android:[a-z_]+:\s*(allow|ignore|deny|default|foreground|errored)""")
+            .find(trimmed) ?: return null
+        return match.groupValues[1].equals("allow", true)
+    }
+
+    private suspend fun pmCheckPermission(packageName: String, permission: String): Boolean? {
+        val output = shellOutput("pm check-permission $permission $packageName 0").trim().lowercase(Locale.ROOT)
+        return when {
+            output == "granted" || output.startsWith("granted") -> true
+            output == "denied" || output.startsWith("denied") -> false
+            else -> null
+        }
+    }
+
+    private suspend fun dumpPermissionGranted(packageName: String, permission: String): Boolean? {
+        val dump = shellOutput("dumpsys package $packageName")
+        if (dump.isBlank()) return null
+        var found = false
+        val lineRegex = Regex("""^\s*${Regex.escape(permission)}\s*:\s*granted\s*=\s*(true|false)""")
+        for (line in dump.lineSequence()) {
+            if (!line.contains(permission)) continue
+            val match = lineRegex.find(line) ?: continue
+            found = true
+            if (match.groupValues[1].equals("true", true)) return true
+        }
+        return if (found) false else null
+    }
+
+    /** Real readback for special access permissions from appops / pm / dumpsys. */
+    private suspend fun querySpecialGranted(packageName: String, spec: SpecialAccessSpec): Boolean? {
+        if (!AdbSessionManager.isConnected()) return null
+        if (spec.op != null) {
+            val appOp = appOpModeAllows(shellOutput("cmd appops get $packageName ${spec.op}"), spec.op)
+            if (appOp != null) return appOp
+        }
+        val checked = pmCheckPermission(packageName, spec.permission)
+        if (checked != null) return checked
+        return dumpPermissionGranted(packageName, spec.permission)
+    }
+
+    private suspend fun grantSpecialPermission(
+        packageName: String,
+        spec: SpecialAccessSpec,
+        grant: Boolean,
+    ): Result<Boolean> {
+        var commandError: String? = null
+        if (spec.op != null) {
+            val mode = if (grant) "allow" else "default"
+            val out = shellOutput("cmd appops set $packageName ${spec.op} $mode")
+            val lowerOut = out.lowercase(Locale.ROOT)
+            if (lowerOut.contains("error") || lowerOut.contains("exception") || lowerOut.contains("unknown")) {
+                commandError = out.trim()
+            }
+            var now = querySpecialGranted(packageName, spec)
+            if (grant && now != true && spec.pmGrant) {
+                executePmCommand("grant", packageName, spec.permission).onFailure { commandError = it.message }
+                now = querySpecialGranted(packageName, spec)
+            }
+            if (!grant && now == true) {
+                // 部分 ROM 的 default 模式仍为 allow（如 WRITE_SETTINGS），改用 ignore 再回读。
+                shellOutput("cmd appops set $packageName ${spec.op} ignore")
+                now = querySpecialGranted(packageName, spec)
+            }
+            if (now == null) {
+                // appops 不支持该操作时，最后退回开发权限的 pm grant/revoke。
+                val action = if (grant) "grant" else "revoke"
+                val pm = executePmCommand(action, packageName, spec.permission)
+                pm.onFailure { commandError = it.message }
+                now = querySpecialGranted(packageName, spec) ?: pmCheckPermission(packageName, spec.permission)
+                    ?: dumpPermissionGranted(packageName, spec.permission)
+            }
+            if (now == null) {
+                return Result.failure(IllegalStateException(commandError?.takeIf { it.isNotBlank() } ?: "无法读取 ${spec.permission} 的授权状态"))
+            }
+            if (now != grant) {
+                return Result.failure(IllegalStateException(commandError?.takeIf { it.isNotBlank() } ?: "特殊访问权限未生效（当前 granted=$now）"))
+            }
+            return Result.success(now)
+        }
+        val action = if (grant) "grant" else "revoke"
+        executePmCommand(action, packageName, spec.permission).onFailure { commandError = it.message }
+        val now = querySpecialGranted(packageName, spec)
+            ?: return Result.failure(IllegalStateException(commandError?.takeIf { it.isNotBlank() } ?: "无法读取 ${spec.permission} 的授权状态"))
+        if (now != grant) {
+            return Result.failure(IllegalStateException(commandError?.takeIf { it.isNotBlank() } ?: "特殊访问权限未生效（当前 granted=$now）"))
+        }
+        return Result.success(now)
+    }
+
     /** Local PackageManager state used for summaries and as an OEM dump fallback. */
     private fun localPermissionStates(
         pm: PackageManager,
@@ -346,8 +482,9 @@ object ShellPermissionManager {
             return@withContext PermissionLoad(emptyList(), "包名无效")
         }
         val pm = context.packageManager
-        val permissions = requestedDangerousPermissions(pm, packageName)
-        if (permissions.isEmpty()) {
+        val dangerous = requestedDangerousPermissions(pm, packageName)
+        val specialSpecs = requestedSpecialSpecs(pm, packageName)
+        if (dangerous.isEmpty() && specialSpecs.isEmpty()) {
             // A genuine Shizuku target app may declare no Android runtime
             // permissions; keep it in the list and show a neutral detail page.
             return@withContext PermissionLoad(emptyList(), null)
@@ -358,17 +495,29 @@ object ShellPermissionManager {
             ""
         }
         val parsed = ShellPermissionParser.parseGrantedStates(dump)
-        val local = localPermissionStates(pm, packageName, permissions)
-        val fromDump = permissions.any { parsed.containsKey(it) }
-        val states = permissions.map { permission ->
+        val localPermissions = dangerous + specialSpecs.map { it.permission }
+        val local = localPermissionStates(pm, packageName, localPermissions)
+        val fromDump = dangerous.any { parsed.containsKey(it) }
+        val states = mutableListOf<PermissionState>()
+        for (permission in dangerous) {
             val localGranted = local.firstOrNull { it.first == permission }?.second ?: false
-            PermissionState(
+            states += PermissionState(
                 permission = permission,
                 label = permissionLabel(pm, permission),
                 granted = parsed[permission] ?: localGranted,
             )
         }
-        PermissionLoad(states = states, fromDump = fromDump)
+        for (spec in specialSpecs) {
+            val localGranted = local.firstOrNull { it.first == spec.permission }?.second ?: false
+            val liveGranted = querySpecialGranted(packageName, spec)
+            states += PermissionState(
+                permission = spec.permission,
+                label = spec.label,
+                granted = liveGranted ?: localGranted,
+                special = true,
+            )
+        }
+        PermissionLoad(states = states, fromDump = fromDump || specialSpecs.isNotEmpty())
     }
 
     suspend fun loadPermissionStates(context: Context, packageName: String): List<PermissionState> =
@@ -427,9 +576,14 @@ object ShellPermissionManager {
                 if (!safePackage.matches(packageName) || !safePermission.matches(permission)) {
                     return@withContext Result.failure(IllegalArgumentException("包名或权限名无效"))
                 }
-                val action = if (grant) "grant" else "revoke"
+                val specialSpec = specialByPermission[permission]
                 val result = runCatching {
-                    executePmCommand(action, packageName, permission).getOrThrow()
+                    if (specialSpec != null) {
+                        grantSpecialPermission(packageName, specialSpec, grant).getOrThrow()
+                    } else {
+                        val action = if (grant) "grant" else "revoke"
+                        executePmCommand(action, packageName, permission).getOrThrow()
+                    }
                     // 授权命令已真实执行成功，重置保活失败计数，避免授权与保活竞争导致误断连。
                     AdbSessionManager.markAlive()
                     // Read the real system state back instead of trusting the command's silence.

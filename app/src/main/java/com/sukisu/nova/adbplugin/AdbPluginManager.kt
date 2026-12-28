@@ -133,6 +133,10 @@ object AdbPluginManager {
 
     fun isInstalled(): Boolean = installedPackageInfo() != null
 
+    /** 实时读取已安装插件的 versionName；未安装时返回占位文案，绝不使用写死版本号。 */
+    fun installedVersionName(fallback: String = "未安装"): String =
+        installedPackageInfo()?.versionName?.takeIf { it.isNotBlank() } ?: fallback
+
     /** 版本兼容的快速检查（不绑定 Service）。 */
     fun quickCompatibilityError(): Int = when {
         !isInstalled() -> 1001

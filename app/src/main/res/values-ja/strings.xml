@@ -616,7 +616,7 @@
     <string name="activation_plugin_success_toast">権限を取得しました</string>
     <string name="whale_ai_title">ホエール AI</string>
     <string name="whale_ai_desc">チャットやコード・ファイルの分析。右上で Shell/Root モードに切り替えると端末コマンドを実行できます</string>
-    <string name="whale_greeting">こんにちは、ホエール AI です。チャットやコード・ファイルの分析ができます。端末コマンドを実行するには、右上から Shell または Root モードに切り替えてください。</string>
+    <string name="whale_greeting">こんにちは、ホエールAIです。Nanfeng Technology が開発し、モデル原型は Nanfeng AI です。チャットやコード・ファイル・画像の分析ができます。端末コマンドを実行するには、右上から Shell または Root モードに切り替えてください。</string>
     <string name="whale_input_hint">ホエール AI に質問、長押しで音声入力、または長文/コードを貼り付け…</string>
     <string name="whale_send">送信</string>
     <string name="whale_attach">画像/コード/ファイルを追加</string>
@@ -650,4 +650,14 @@
     <string name="whale_voice_failed">音声認識を利用できません。マイク権限または音声サービスを確認してください</string>
     <string name="whale_voice_permission">音声入力にはマイク権限が必要です</string>
     <string name="whale_camera_failed">カメラを起動できません</string>
+    <string name="update_main_app_title">メインアプリの更新</string>
+    <string name="update_plugin_title">ADB サービスプラグインの更新</string>
+    <string name="update_plugin_summary">インストール済み %1$s · 最新 %2$s</string>
+    <string name="update_plugin_latest">ADB サービスプラグインは最新です（%1$s）</string>
+    <string name="update_plugin_dialog_text">現在のバージョン：%1$s
+最新バージョン：%2$s</string>
+    <string name="update_plugin_install">ダウンロードしてインストール</string>
+    <string name="update_plugin_downloading">ダウンロード中…</string>
+    <string name="update_plugin_installer_opened">システムインストーラーを開きました</string>
+    <string name="home_adb_service_version">ADB サービスバージョン</string>
 </resources>

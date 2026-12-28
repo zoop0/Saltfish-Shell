@@ -2204,7 +2204,7 @@
     <string name="activation_plugin_success_toast">已成功获取权限</string>
     <string name="whale_ai_title">鲸鱼AI</string>
     <string name="whale_ai_desc">聊天、分析代码和文件；切到 Shell/Root 模式可执行设备命令</string>
-    <string name="whale_greeting">你好，我是鲸鱼 AI。可以直接聊天、分析代码或文件；需要执行本机命令时，点右上角切到 Shell 或 Root 模式。</string>
+    <string name="whale_greeting">你好，我是鲸鱼AI，由楠风科技公司研发，模型原型为楠风AI。可以聊天、分析代码/文件/图片；需要执行本机命令时，点右上角切到 Shell 或 Root 模式。</string>
     <string name="whale_input_hint">问鲸鱼 AI，长按输入框说话，或粘贴长文本/代码…</string>
     <string name="whale_send">发送</string>
     <string name="whale_attach">添加图片/代码/文件</string>
@@ -2238,4 +2238,14 @@
     <string name="whale_voice_failed">语音识别不可用，请检查麦克风权限或语音服务</string>
     <string name="whale_voice_permission">需要麦克风权限才能语音输入</string>
     <string name="whale_camera_failed">无法打开相机</string>
+    <string name="update_main_app_title">主应用更新</string>
+    <string name="update_plugin_title">ADB 服务插件更新</string>
+    <string name="update_plugin_summary">已安装 %1$s · 最新 %2$s</string>
+    <string name="update_plugin_latest">ADB 服务插件已是最新版本（%1$s）</string>
+    <string name="update_plugin_dialog_text">当前已安装：%1$s
+最新版本：%2$s</string>
+    <string name="update_plugin_install">下载并安装</string>
+    <string name="update_plugin_downloading">下载中…</string>
+    <string name="update_plugin_installer_opened">已打开系统安装器</string>
+    <string name="home_adb_service_version">ADB服务版本</string>
 </resources>

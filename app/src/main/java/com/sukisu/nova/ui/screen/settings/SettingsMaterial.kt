@@ -1,6 +1,10 @@
 package com.sukisu.nova.ui.screen.settings
 
 import android.net.Uri
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import com.sukisu.nova.ui.component.LanguagePickerDialog
+import com.sukisu.nova.ui.util.findActivity
 import com.sukisu.nova.ui.component.profile.TemporaryRootPreferences
 import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.util.CustomTextKey
@@ -106,6 +110,8 @@ fun SettingPagerMaterial(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val anchorRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
+    val context = LocalContext.current
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(sectionRequest?.token) {
         val request = sectionRequest ?: return@LaunchedEffect
@@ -124,6 +130,19 @@ fun SettingPagerMaterial(
         show = showUninstallDialog.value,
         onDismissRequest = { showUninstallDialog.value = false }
     )
+
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            currentTag = uiState.appLanguage,
+            onDismiss = { showLanguageDialog = false },
+            onSelect = { tag ->
+                LocaleHelper.setLanguage(context, tag)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    context.findActivity()?.recreate()
+                }
+            },
+        )
+    }
 
     // ksud finishes the handover in the background; the dialog only asks how to finish it,
     // with the same reboot entries the Home page's menu offers. The action is created out
@@ -192,13 +211,18 @@ fun SettingPagerMaterial(
                         val languageNames = remember(languageSystemLabel) {
                             languageTags.map { if (it.isEmpty()) languageSystemLabel else LocaleHelper.displayName(it) }
                         }
-                        SegmentedDropdownItem(
-                            icon = Icons.Rounded.Language,
-                            title = customText(CustomTextKey.SETTING_LANGUAGE),
-                            summary = stringResource(id = R.string.settings_language_summary),
-                            items = languageNames,
-                            selectedIndex = languageTags.indexOf(uiState.appLanguage).coerceAtLeast(0),
-                            onItemSelected = { index -> actions.onSetLanguage(languageTags[index]) }
+                        val safeLanguageIndex = languageTags.indexOf(uiState.appLanguage).coerceAtLeast(0)
+                        SegmentedListItem(
+                            onClick = { showLanguageDialog = true },
+                            headlineContent = { Text(customText(CustomTextKey.SETTING_LANGUAGE)) },
+                            supportingContent = { Text(stringResource(id = R.string.settings_language_summary)) },
+                            leadingContent = { IconTile(Icons.Rounded.Language, customText(CustomTextKey.SETTING_LANGUAGE)) },
+                            trailingContent = {
+                                Text(
+                                    text = languageNames.getOrElse(safeLanguageIndex) { "" },
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
                         )
                     }
                     add {

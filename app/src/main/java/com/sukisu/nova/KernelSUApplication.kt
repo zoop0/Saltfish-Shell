@@ -140,7 +140,8 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         if (savedBoot >= 0 && currentBoot >= 0 && savedBoot != currentBoot) return
         if (AdbPluginManager.quickCompatibilityError() != 0) return
         if (!AdbPluginManager.ensureBoundSync(9000L)) return
-        AdbSessionManager.installPluginSession()
+        // 先向插件做真实 UID 2000 校验，校验通过前绝不把 AdbSessionManager 标成已连接，
+        // 否则冷启动瞬间首页会把“尚未激活/断开”误显示成“工作中”。
         val probe = AdbPluginManager.executeBlocking("id", 9000L)
         val uid = Regex("uid=(\\d+)").find(probe.json?.optString("stdout").orEmpty())?.groupValues?.get(1)?.toIntOrNull()
         if (!probe.ok || uid != 2000) {
@@ -148,6 +149,7 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
             AdbSessionManager.close()
             return
         }
+        AdbSessionManager.installPluginSession()
         runCatching {
             ContextCompat.startForegroundService(this, AdbPairingService.holdIntent(this))
         }

@@ -590,7 +590,7 @@
     <string name="activation_plugin_success_toast">권한을 획득했습니다</string>
     <string name="whale_ai_title">고래 AI</string>
     <string name="whale_ai_desc">채팅, 코드 및 파일 분석; 오른쪽 위에서 Shell/Root 모드로 전환해 기기 명령 실행</string>
-    <string name="whale_greeting">안녕하세요, 고래 AI입니다. 채팅하거나 코드와 파일을 분석할 수 있습니다. 기기 명령을 실행하려면 오른쪽 위에서 Shell 또는 Root 모드로 전환하세요.</string>
+    <string name="whale_greeting">안녕하세요, 고래AI입니다. Nanfeng Technology가 개발했으며 모델 원형은 Nanfeng AI입니다. 채팅하거나 코드·파일·이미지를 분석할 수 있습니다. 기기 명령을 실행하려면 오른쪽 위에서 Shell 또는 Root 모드로 전환하세요.</string>
     <string name="whale_input_hint">고래 AI에게 질문하거나 길게 눌러 말하기, 또는 긴 텍스트/코드 붙여넣기…</string>
     <string name="whale_send">전송</string>
     <string name="whale_attach">이미지/코드/파일 추가</string>
@@ -624,4 +624,14 @@
     <string name="whale_voice_failed">음성 인식을 사용할 수 없습니다. 마이크 권한 또는 음성 서비스를 확인하세요</string>
     <string name="whale_voice_permission">음성 입력에는 마이크 권한이 필요합니다</string>
     <string name="whale_camera_failed">카메라를 열 수 없습니다</string>
+    <string name="update_main_app_title">메인 앱 업데이트</string>
+    <string name="update_plugin_title">ADB 서비스 플러그인 업데이트</string>
+    <string name="update_plugin_summary">설치됨 %1$s · 최신 %2$s</string>
+    <string name="update_plugin_latest">ADB 서비스 플러그인이 최신입니다 (%1$s)</string>
+    <string name="update_plugin_dialog_text">현재 설치됨: %1$s
+최신 버전: %2$s</string>
+    <string name="update_plugin_install">다운로드 및 설치</string>
+    <string name="update_plugin_downloading">다운로드 중…</string>
+    <string name="update_plugin_installer_opened">시스템 설치 프로그램을 열었습니다</string>
+    <string name="home_adb_service_version">ADB 서비스 버전</string>
 </resources>

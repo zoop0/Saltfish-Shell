@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
@@ -40,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,10 +63,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.AppUpdateChannelPreference
 import com.sukisu.nova.ui.component.AppUpdateBottomSheet
+import com.sukisu.nova.ui.component.LanguagePickerDialog
 import com.sukisu.nova.ui.component.AppUpdateChecker
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.screen.about.AuthorProfileSheet
@@ -83,7 +89,7 @@ fun MoreSettingsScreen(
     onOpenAbout: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    var languageMenuExpanded by remember { mutableStateOf(false) }
+    var languageDialogVisible by remember { mutableStateOf(false) }
     var betaChannel by remember {
         mutableStateOf(AppUpdateChannelPreference.load(context))
     }
@@ -98,6 +104,14 @@ fun MoreSettingsScreen(
     var captchaError by remember { mutableStateOf(false) }
     var updateChecking by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<LatestVersionInfo?>(null) }
+    var pluginVersion by remember { mutableStateOf(AdbPluginManager.installedVersionName()) }
+    var pluginDialogVisible by remember { mutableStateOf(false) }
+    var pluginDownloading by remember { mutableStateOf(false) }
+    var pluginProgress by remember { mutableStateOf(0f) }
+    var pluginError by remember { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        pluginVersion = AdbPluginManager.installedVersionName()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val currentVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -148,51 +162,23 @@ fun MoreSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             MoreSettingsSection(stringResource(R.string.app_settings_section_language)) {
-                Box {
-                    MoreSettingsRow(
-                        title = stringResource(R.string.settings_language),
-                        summary = stringResource(R.string.settings_language_summary),
-                        icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (selectedLanguage.isEmpty()) stringResource(R.string.settings_language_system)
-                                    else LocaleHelper.displayName(selectedLanguage),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                            }
-                        },
-                        onClick = { languageMenuExpanded = true },
-                    )
-                    DropdownMenu(
-                        expanded = languageMenuExpanded,
-                        onDismissRequest = { languageMenuExpanded = false },
-                    ) {
-                        languages.forEach { tag ->
-                            val label = if (tag.isEmpty()) {
-                                stringResource(R.string.settings_language_system)
-                            } else {
-                                LocaleHelper.displayName(tag)
-                            }
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = {
-                                    RadioButton(selected = selectedLanguage == tag, onClick = null)
-                                },
-                                onClick = {
-                                    selectedLanguage = tag
-                                    languageMenuExpanded = false
-                                    LocaleHelper.setLanguage(context, tag)
-                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                        context.findActivity()?.recreate()
-                                    }
-                                },
+                MoreSettingsRow(
+                    title = stringResource(R.string.settings_language),
+                    summary = stringResource(R.string.settings_language_summary),
+                    icon = { Icon(Icons.Rounded.Language, contentDescription = null) },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (selectedLanguage.isEmpty()) stringResource(R.string.settings_language_system)
+                                else LocaleHelper.displayName(selectedLanguage),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelLarge,
                             )
+                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                         }
-                    }
-                }
+                    },
+                    onClick = { languageDialogVisible = true },
+                )
             }
 
             MoreSettingsSection(stringResource(R.string.app_settings_section_update)) {
@@ -222,7 +208,7 @@ fun MoreSettingsScreen(
                     )
                 }
                 MoreSettingsRow(
-                    title = stringResource(R.string.app_update_check_now),
+                    title = stringResource(R.string.update_main_app_title),
                     summary = if (updateChecking) {
                         stringResource(R.string.app_update_checking_summary)
                     } else {
@@ -238,6 +224,34 @@ fun MoreSettingsScreen(
                         )
                     },
                     onClick = { checkForUpdates() },
+                )
+                MoreSettingsRow(
+                    title = stringResource(R.string.update_plugin_title),
+                    summary = stringResource(
+                        R.string.update_plugin_summary,
+                        pluginVersion,
+                        AdbPluginManager.PLUGIN_VERSION_NAME,
+                    ),
+                    icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = {
+                        pluginVersion = AdbPluginManager.installedVersionName()
+                        if (AdbPluginManager.quickCompatibilityError() == 0) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_latest, pluginVersion))
+                            }
+                        } else {
+                            pluginError = null
+                            pluginProgress = 0f
+                            pluginDialogVisible = true
+                        }
+                    },
                 )
             }
 
@@ -324,6 +338,90 @@ fun MoreSettingsScreen(
                 )
             }
         }
+    }
+
+    if (languageDialogVisible) {
+        LanguagePickerDialog(
+            currentTag = selectedLanguage,
+            onDismiss = { languageDialogVisible = false },
+            onSelect = { tag ->
+                selectedLanguage = tag
+                LocaleHelper.setLanguage(context, tag)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    context.findActivity()?.recreate()
+                }
+            },
+        )
+    }
+
+    if (pluginDialogVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!pluginDownloading) pluginDialogVisible = false },
+            title = { Text(stringResource(R.string.update_plugin_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.update_plugin_dialog_text,
+                            pluginVersion,
+                            AdbPluginManager.PLUGIN_VERSION_NAME,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (pluginDownloading) {
+                        LinearProgressIndicator(
+                            progress = { pluginProgress.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            "${(pluginProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    pluginError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !pluginDownloading,
+                    onClick = {
+                        pluginDownloading = true
+                        pluginError = null
+                        pluginProgress = 0f
+                        scope.launch {
+                            val result = AdbPluginManager.downloadAndInstallPlugin { done, total ->
+                                if (total > 0L) {
+                                    scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                                }
+                            }
+                            pluginDownloading = false
+                            result.onSuccess {
+                                pluginDialogVisible = false
+                                pluginVersion = AdbPluginManager.installedVersionName()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_installer_opened))
+                                }
+                            }.onFailure { error ->
+                                pluginError = error.message ?: "插件更新失败"
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        if (pluginDownloading) stringResource(R.string.update_plugin_downloading)
+                        else stringResource(R.string.update_plugin_install)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !pluginDownloading, onClick = { pluginDialogVisible = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 
     availableUpdate?.let { update ->

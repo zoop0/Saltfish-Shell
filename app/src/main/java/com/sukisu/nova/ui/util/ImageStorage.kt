@@ -24,6 +24,9 @@ import androidx.core.graphics.scale
 
 object ImageStorage {
     private const val DIR_NAME = "backgrounds"
+    private const val THEME_CACHE_DIR = "theme_background_cache"
+    private const val THEME_CACHE_FILE = "current_background"
+    private const val THEME_CACHE_INDEX = "cached_background_path"
     private const val CROP_DIR_NAME = "background_crop"
     private const val FILE_NAME = "bg_image"
     private const val SYSTEM_WALLPAPER_FILE_NAME = "system_wallpaper"
@@ -91,6 +94,53 @@ object ImageStorage {
         if (targetFile.exists()) {
             targetFile.delete()
         }
+        runCatching {
+            themeBackgroundCacheDir(context).deleteRecursively()
+        }
+    }
+
+    private fun themeBackgroundCacheDir(context: Context): File =
+        File(context.filesDir, THEME_CACHE_DIR).apply { mkdirs() }
+
+    private fun themeBackgroundIndexFile(context: Context): File =
+        File(themeBackgroundCacheDir(context), THEME_CACHE_INDEX)
+
+    /**
+     * Every applied theme/background gets its own persistent cached copy under
+     * files/theme_background_cache. The home background therefore loads instantly after
+     * the app task is swiped away and does not depend on a temporary download/cache path.
+     */
+    fun cacheAppliedBackground(context: Context, source: File, themeKey: String = ""): String? = runCatching {
+        if (!source.isFile) return@runCatching null
+        val dir = themeBackgroundCacheDir(context)
+        val safeKey = themeKey.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").take(48)
+        val current = File(dir, THEME_CACHE_FILE)
+        if (source.absolutePath != current.absolutePath) {
+            source.inputStream().use { input ->
+                current.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        if (safeKey.isNotEmpty()) {
+            val perTheme = File(dir, "theme_$safeKey")
+            if (source.absolutePath != perTheme.absolutePath) {
+                source.inputStream().use { input ->
+                    perTheme.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+        themeBackgroundIndexFile(context).writeText(current.absolutePath)
+        current.absolutePath
+    }.getOrNull()
+
+    /** Persistent last-applied background used as a cold-start fallback. */
+    fun cachedBackgroundFile(context: Context): File? {
+        val indexed = runCatching { themeBackgroundIndexFile(context).readText().trim() }.getOrNull().orEmpty()
+        if (indexed.isNotEmpty()) {
+            val file = File(indexed)
+            if (file.isFile && file.length() > 0L) return file
+        }
+        return File(themeBackgroundCacheDir(context), THEME_CACHE_FILE)
+            .takeIf { it.isFile && it.length() > 0L }
     }
 
     
@@ -360,6 +410,8 @@ object ImageStorage {
                     targetFile.outputStream().use { output -> input.copyTo(output) }
                 }
             }
+            // 立即写入持久主题缓存：划掉后台再进也能同步拿到本地缓存路径。
+            cacheAppliedBackground(context, targetFile)
             targetFile.absolutePath
         }.getOrNull()
     }

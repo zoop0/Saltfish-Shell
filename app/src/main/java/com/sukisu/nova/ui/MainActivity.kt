@@ -586,7 +586,7 @@ class MainActivity : ComponentActivity() {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
                                         .data(File(path))
-                                        .crossfade(true)
+                                        .crossfade(false)
                                         .memoryCacheKey("$path@$stamp")
                                         .diskCacheKey("$path@$stamp")
                                         .build(),

@@ -2210,7 +2210,7 @@
     <string name="activation_plugin_success_toast">Shell permission granted</string>
     <string name="whale_ai_title">Whale AI</string>
     <string name="whale_ai_desc">Chat, analyze code and files; run device commands in Shell/Root mode</string>
-    <string name="whale_greeting">Hi, I am Whale AI. Chat with me, analyze code or files; switch to Shell or Root mode in the top-right corner when you need to run device commands.</string>
+    <string name="whale_greeting">Hi, I am Whale AI, developed by Nanfeng Technology (model prototype: Nanfeng AI). Chat with me, analyze code, files or images; switch to Shell or Root mode in the top-right corner to run device commands.</string>
     <string name="whale_input_hint">Ask Whale AI, hold to talk, or paste long text/code…</string>
     <string name="whale_send">Send</string>
     <string name="whale_attach">Attach image/code/file</string>
@@ -2244,4 +2244,14 @@
     <string name="whale_voice_failed">Speech recognition is unavailable. Check microphone permission or the speech service.</string>
     <string name="whale_voice_permission">Microphone permission is required for voice input</string>
     <string name="whale_camera_failed">Unable to open camera</string>
+    <string name="update_main_app_title">Main app update</string>
+    <string name="update_plugin_title">ADB service plugin update</string>
+    <string name="update_plugin_summary">Installed %1$s · Latest %2$s</string>
+    <string name="update_plugin_latest">ADB service plugin is up to date (%1$s)</string>
+    <string name="update_plugin_dialog_text">Installed: %1$s
+Latest: %2$s</string>
+    <string name="update_plugin_install">Download and install</string>
+    <string name="update_plugin_downloading">Downloading…</string>
+    <string name="update_plugin_installer_opened">System installer opened</string>
+    <string name="home_adb_service_version">ADB service version</string>
 </resources>

@@ -984,7 +984,7 @@
     <string name="activation_plugin_success_toast">Autorisation Shell accordée</string>
     <string name="whale_ai_title">Whale AI</string>
     <string name="whale_ai_desc">Discutez, analysez du code et des fichiers ; passez en mode Shell/Root en haut à droite pour exécuter des commandes</string>
-    <string name="whale_greeting">Bonjour, je suis Whale AI. Discutez avec moi, analysez du code ou des fichiers ; passez en mode Shell ou Root en haut à droite pour exécuter des commandes de l\'appareil.</string>
+    <string name="whale_greeting">Bonjour, je suis Whale AI, développé par Nanfeng Technology (prototype du modèle : Nanfeng AI). Discutez, analysez du code, des fichiers ou des images ; passez en mode Shell ou Root en haut à droite pour exécuter des commandes de l’appareil.</string>
     <string name="whale_input_hint">Demandez à Whale AI, maintenez pour parler, ou collez un texte/code long…</string>
     <string name="whale_send">Envoyer</string>
     <string name="whale_attach">Ajouter une image/un code/un fichier</string>
@@ -1018,4 +1018,14 @@
     <string name="whale_voice_failed">La reconnaissance vocale est indisponible. Vérifiez l’autorisation du micro ou le service vocal.</string>
     <string name="whale_voice_permission">L’autorisation du micro est requise pour la saisie vocale</string>
     <string name="whale_camera_failed">Impossible d’ouvrir l’appareil photo</string>
+    <string name="update_main_app_title">Mise à jour de l’application</string>
+    <string name="update_plugin_title">Mise à jour du plugin ADB</string>
+    <string name="update_plugin_summary">Installé %1$s · Dernier %2$s</string>
+    <string name="update_plugin_latest">Le plugin ADB est à jour (%1$s)</string>
+    <string name="update_plugin_dialog_text">Version installée : %1$s
+Dernière version : %2$s</string>
+    <string name="update_plugin_install">Télécharger et installer</string>
+    <string name="update_plugin_downloading">Téléchargement…</string>
+    <string name="update_plugin_installer_opened">Programme d’installation ouvert</string>
+    <string name="home_adb_service_version">Version du service ADB</string>
 </resources>

@@ -88,6 +88,7 @@ import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.adb.ShellMode
 import com.sukisu.nova.adb.ShellModeDetector
 import com.sukisu.nova.adb.ShellUptimeMath
@@ -274,6 +275,10 @@ fun HomePager(
     val versionName = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
     }.getOrDefault("—")
+    var adbServiceVersion by remember { mutableStateOf(AdbPluginManager.installedVersionName()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        adbServiceVersion = AdbPluginManager.installedVersionName()
+    }
     val themeState = homeLoadState.content
     val themeCardImagePath = themeState?.homeCardImagePath.orEmpty()
         .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
@@ -409,6 +414,7 @@ fun HomePager(
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.home_device_info), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 DeviceInfoRow(stringResource(R.string.home_manager_version_cn), versionName)
+                DeviceInfoRow(stringResource(R.string.home_adb_service_version), adbServiceVersion)
                 DeviceInfoRow(stringResource(R.string.home_device_model_cn), Build.MODEL.ifBlank { "—" })
                 DeviceInfoRow(stringResource(R.string.home_android_version_cn), "Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）")
             }

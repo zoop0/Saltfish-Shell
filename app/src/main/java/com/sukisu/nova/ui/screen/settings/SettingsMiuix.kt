@@ -1,7 +1,10 @@
 package com.sukisu.nova.ui.screen.settings
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.getValue
+import com.sukisu.nova.ui.component.LanguagePickerDialog
+import com.sukisu.nova.ui.util.findActivity
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.navigation3.LocalNavigator
@@ -121,6 +124,19 @@ fun SettingPagerMiuix(
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            currentTag = uiState.appLanguage,
+            onDismiss = { showLanguageDialog = false },
+            onSelect = { tag ->
+                LocaleHelper.setLanguage(context, tag)
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    context.findActivity()?.recreate()
+                }
+            },
+        )
+    }
     val anchorRequesters = remember { mutableMapOf<String, BringIntoViewRequester>() }
     fun requester(anchor: String): BringIntoViewRequester =
         anchorRequesters.getOrPut(anchor) { BringIntoViewRequester() }
@@ -198,10 +214,11 @@ fun SettingPagerMiuix(
                         val languageNames = remember(languageSystemLabel) {
                             languageTags.map { if (it.isEmpty()) languageSystemLabel else LocaleHelper.displayName(it) }
                         }
-                        OverlayDropdownPreference(
+                        val safeLanguageIndex = languageTags.indexOf(uiState.appLanguage).coerceAtLeast(0)
+                        ArrowPreference(
                             title = customText(CustomTextKey.SETTING_LANGUAGE),
-                            summary = stringResource(id = R.string.settings_language_summary),
-                            items = languageNames,
+                            summary = stringResource(id = R.string.settings_language_summary) + " · " +
+                                languageNames.getOrElse(safeLanguageIndex) { "" },
                             startAction = {
                                 Icon(
                                     Icons.Rounded.Language,
@@ -210,8 +227,7 @@ fun SettingPagerMiuix(
                                     tint = colorScheme.onBackground
                                 )
                             },
-                            selectedIndex = languageTags.indexOf(uiState.appLanguage).coerceAtLeast(0),
-                            onSelectedIndexChange = { index -> actions.onSetLanguage(languageTags[index]) }
+                            onClick = { showLanguageDialog = true }
                         )
                         val themeTitle = customText(CustomTextKey.PAGE_APPEARANCE)
                         ArrowPreference(

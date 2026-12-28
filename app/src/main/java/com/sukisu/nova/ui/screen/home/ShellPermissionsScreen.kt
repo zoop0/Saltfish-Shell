@@ -1296,7 +1296,7 @@ private fun PermissionDetailDialog(
                         }
 
                         permissions.isEmpty() -> Text(
-                            text = "该应用未声明可由 Shell 管理的运行时权限；可在列表中保留其 Shell 管理记录。",
+                            text = "该应用未声明可由 Shell 管理的运行时权限或特殊访问权限；可在列表中保留其 Shell 管理记录。",
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1377,7 +1377,7 @@ private fun PermissionStateRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(state.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (state.special) "${state.label} · 特殊访问权限" else state.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = state.permission,
                     style = MaterialTheme.typography.labelSmall,

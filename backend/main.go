@@ -934,7 +934,7 @@ func handleApk(w http.ResponseWriter, r *http.Request) {
 
 type aiMessage struct {
 	Role    string `json:"role"`
-	Content string `json:"content"`
+	Content any    `json:"content"`
 }
 
 type aiChannel struct {
@@ -944,6 +944,125 @@ type aiChannel struct {
 	Key     string `json:"-"`
 	Timeout int    `json:"timeoutSeconds,omitempty"`
 	Free    bool   `json:"free,omitempty"`
+	Vision  bool   `json:"vision,omitempty"`
+}
+
+// aiContentText extracts the textual portion of either a plain string content
+// or an OpenAI-style multimodal content array (text + image_url parts).
+func aiContentText(content any) string {
+	switch v := content.(type) {
+	case string:
+		return v
+	case []any:
+		var b strings.Builder
+		for _, raw := range v {
+			part, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			if text, ok := part["text"].(string); ok {
+				b.WriteString(text)
+			}
+		}
+		return b.String()
+	default:
+		return ""
+	}
+}
+
+func aiContentHasImage(content any) bool {
+	parts, ok := content.([]any)
+	if !ok {
+		return false
+	}
+	for _, raw := range parts {
+		part, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if part["type"] == "image_url" && part["image_url"] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func aiContentCountImages(content any) int {
+	parts, ok := content.([]any)
+	if !ok {
+		return 0
+	}
+	count := 0
+	for _, raw := range parts {
+		part, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if part["type"] == "image_url" && part["image_url"] != nil {
+			count++
+		}
+	}
+	return count
+}
+
+// sanitizeAIContent validates multimodal parts and returns a clean content plus
+// its text length. Oversized or malformed image parts are dropped rather than
+// failing the whole conversation.
+func sanitizeAIContent(content any) (any, int) {
+	text, isString := content.(string)
+	if isString {
+		text = strings.TrimSpace(text)
+		if len(text) > 60000 {
+			text = text[:60000]
+		}
+		return text, len(text)
+	}
+	parts, ok := content.([]any)
+	if !ok {
+		return "", 0
+	}
+	cleanParts := make([]any, 0, len(parts)+1)
+	total := 0
+	images := 0
+	for _, raw := range parts {
+		part, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		kind, _ := part["type"].(string)
+		switch kind {
+		case "text":
+			text, _ := part["text"].(string)
+			text = strings.TrimSpace(text)
+			if text == "" {
+				continue
+			}
+			if len(text) > 60000 {
+				text = text[:60000]
+			}
+			total += len(text)
+			cleanParts = append(cleanParts, map[string]any{"type": "text", "text": text})
+		case "image_url":
+			if images >= 6 {
+				continue
+			}
+			img, _ := part["image_url"].(map[string]any)
+			url, _ := img["url"].(string)
+			url = strings.TrimSpace(url)
+			if url == "" || len(url) > 4<<20 {
+				continue
+			}
+			if !strings.HasPrefix(url, "data:image/") && !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+				continue
+			}
+			images++
+			cleanParts = append(cleanParts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": url}})
+		}
+	}
+	if len(cleanParts) == 0 {
+		return "", 0
+	}
+	return cleanParts, total
 }
 
 type aiChatRequest struct {
@@ -959,8 +1078,8 @@ func envOr(name, fallback string) string {
 }
 
 func configuredAIChannels() []aiChannel {
-	channels := make([]aiChannel, 0, 11)
-	add := func(name, keyEnv, modelEnv, defaultModel, defaultURL string, timeout int) {
+	channels := make([]aiChannel, 0, 14)
+	add := func(name, keyEnv, modelEnv, defaultModel, defaultURL string, timeout int, vision bool) {
 		key := strings.TrimSpace(os.Getenv(keyEnv))
 		if key == "" {
 			return
@@ -971,15 +1090,16 @@ func configuredAIChannels() []aiChannel {
 			Model:   envOr(modelEnv, defaultModel),
 			Key:     key,
 			Timeout: timeout,
+			Vision:  vision,
 		})
 	}
-	add("DeepSeek", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL", "deepseek-chat", "https://api.deepseek.com/v1/chat/completions", 35)
-	add("SiliconFlow", "SILICONFLOW_API_KEY", "SILICONFLOW_MODEL", "Qwen/Qwen2.5-7B-Instruct", "https://api.siliconflow.cn/v1/chat/completions", 35)
-	add("Zhipu", "ZHIPU_API_KEY", "ZHIPU_MODEL", "glm-4-flash", "https://open.bigmodel.cn/api/paas/v4/chat/completions", 35)
-	add("OpenRouter", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "deepseek/deepseek-chat-v3-0324:free", "https://openrouter.ai/api/v1/chat/completions", 40)
-	add("Moonshot", "MOONSHOT_API_KEY", "MOONSHOT_MODEL", "moonshot-v1-8k", "https://api.moonshot.cn/v1/chat/completions", 35)
-	add("Gemini", "GEMINI_API_KEY", "GEMINI_MODEL", "gemini-2.0-flash", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", 40)
-	add("Groq", "GROQ_API_KEY", "GROQ_MODEL", "llama-3.3-70b-versatile", "https://api.groq.com/openai/v1/chat/completions", 35)
+	add("DeepSeek", "DEEPSEEK_API_KEY", "DEEPSEEK_MODEL", "deepseek-chat", "https://api.deepseek.com/v1/chat/completions", 35, false)
+	add("SiliconFlow", "SILICONFLOW_API_KEY", "SILICONFLOW_MODEL", "Qwen/Qwen2.5-7B-Instruct", "https://api.siliconflow.cn/v1/chat/completions", 35, false)
+	add("Zhipu", "ZHIPU_API_KEY", "ZHIPU_MODEL", "glm-4-flash", "https://open.bigmodel.cn/api/paas/v4/chat/completions", 35, true)
+	add("OpenRouter", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "deepseek/deepseek-chat-v3-0324:free", "https://openrouter.ai/api/v1/chat/completions", 40, false)
+	add("Moonshot", "MOONSHOT_API_KEY", "MOONSHOT_MODEL", "moonshot-v1-8k", "https://api.moonshot.cn/v1/chat/completions", 35, false)
+	add("Gemini", "GEMINI_API_KEY", "GEMINI_MODEL", "gemini-2.0-flash", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", 40, true)
+	add("Groq", "GROQ_API_KEY", "GROQ_MODEL", "llama-3.3-70b-versatile", "https://api.groq.com/openai/v1/chat/completions", 35, false)
 
 	// Optional generic slots: AI_CHANNEL_1_KEY / AI_CHANNEL_1_MODEL / AI_CHANNEL_1_URL / AI_CHANNEL_1_NAME
 	for i := 1; i <= 3; i++ {
@@ -993,6 +1113,7 @@ func configuredAIChannels() []aiChannel {
 			Model:   envOr(prefix+"MODEL", "gpt-4o-mini"),
 			Key:     strings.TrimSpace(os.Getenv(prefix + "KEY")),
 			Timeout: 40,
+			Vision:  true,
 		})
 	}
 
@@ -1002,12 +1123,15 @@ func configuredAIChannels() []aiChannel {
 	freeChannels := []struct {
 		name, urlEnv, defaultURL, modelEnv, defaultModel string
 		timeout                                          int
+		vision                                           bool
 	}{
-		{"Stonechat FLM", "FLM_URL", "https://flm.stonech.at/v1/chat/completions", "FLM_MODEL", "auto", 22},
-		{"Free.ai DeepSeek", "FREEAI_DEEPSEEK_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_DEEPSEEK_MODEL", "deepseek-r1", 30},
-		{"Free.ai", "FREEAI_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_MODEL", "qwen7b", 22},
-		{"BlockRun", "BLOCKRUN_URL", "https://blockrun.ai/api/v1/chat/completions", "BLOCKRUN_MODEL", "nvidia/nemotron-3.5-lightning", 12},
-		{"APISFreeLLM", "APISFREELM_URL", "https://api.apisfreellm.com/v1/chat/completions", "APISFREELM_MODEL", "free-ai", 12},
+		{"Free.ai Vision", "FREEAI_VISION_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_VISION_MODEL", "qwen25-vl", 35, true},
+		{"Stonechat FLM", "FLM_URL", "https://flm.stonech.at/v1/chat/completions", "FLM_MODEL", "auto", 22, false},
+		{"Free.ai DeepSeek", "FREEAI_DEEPSEEK_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_DEEPSEEK_MODEL", "deepseek-r1", 30, false},
+		{"Free.ai Coder", "FREEAI_CODER_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_CODER_MODEL", "qwen3-coder", 30, false},
+		{"Free.ai Fast", "FREEAI_FAST_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_FAST_MODEL", "auto-fast", 22, false},
+		{"Free.ai", "FREEAI_URL", "https://api.free.ai/v1/chat/completions", "FREEAI_MODEL", "qwen7b", 22, false},
+		{"BlockRun", "BLOCKRUN_URL", "https://blockrun.ai/api/v1/chat/completions", "BLOCKRUN_MODEL", "nvidia/nemotron-3.5-lightning", 12, false},
 	}
 	for _, fc := range freeChannels {
 		channels = append(channels, aiChannel{
@@ -1016,6 +1140,7 @@ func configuredAIChannels() []aiChannel {
 			Model:   envOr(fc.modelEnv, fc.defaultModel),
 			Timeout: fc.timeout,
 			Free:    true,
+			Vision:  fc.vision,
 		})
 	}
 
@@ -1130,6 +1255,7 @@ func handleAIConfig(w http.ResponseWriter, r *http.Request) {
 			"model":      channel.Model,
 			"configured": channel.Free || channel.Key != "",
 			"free":       channel.Free,
+			"vision":     channel.Vision,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -1187,7 +1313,8 @@ func handleAIChat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusMethodNotAllowed, "POST only")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 512<<10)
+	// 多模态图片以压缩后的 data URL 随请求发送，放宽到 8MB 以容纳多张图片。
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
 	var req aiChatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON body")
@@ -1201,20 +1328,24 @@ func handleAIChat(w http.ResponseWriter, r *http.Request) {
 		req.Messages = req.Messages[len(req.Messages)-32:]
 	}
 	totalChars := 0
+	hasVision := false
 	clean := make([]aiMessage, 0, len(req.Messages))
 	for _, msg := range req.Messages {
 		role := strings.ToLower(strings.TrimSpace(msg.Role))
 		if role != "system" && role != "user" && role != "assistant" {
 			continue
 		}
-		content := strings.TrimSpace(msg.Content)
-		if content == "" {
+		content, chars := sanitizeAIContent(msg.Content)
+		if chars == 0 && !aiContentHasImage(content) {
 			continue
 		}
-		if len(content) > 60000 {
-			content = content[:60000]
+		if aiContentHasImage(content) {
+			if role != "user" || aiContentCountImages(content) == 0 {
+				continue
+			}
+			hasVision = true
 		}
-		totalChars += len(content)
+		totalChars += chars
 		if totalChars > 160000 {
 			writeErr(w, http.StatusRequestEntityTooLarge, "conversation is too long")
 			return
@@ -1227,6 +1358,22 @@ func handleAIChat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	channels := configuredAIChannels()
+	if hasVision {
+		// 带图片时先走已验证支持 OpenAI 多模态 content 数组的视觉通道，
+		// 再回退其余通道，避免纯文本通道无谓报错拖慢回复。
+		ordered := make([]aiChannel, 0, len(channels))
+		for _, ch := range channels {
+			if ch.Vision {
+				ordered = append(ordered, ch)
+			}
+		}
+		for _, ch := range channels {
+			if !ch.Vision {
+				ordered = append(ordered, ch)
+			}
+		}
+		channels = ordered
+	}
 	attempts := make([]map[string]any, 0, len(channels))
 	for _, channel := range channels {
 		content, err := callAIChannel(r.Context(), channel, clean)

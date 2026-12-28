@@ -146,7 +146,14 @@ class MainActivityViewModel(
             ) {
                 systemWallpaperPath
             } else {
-                settingRepo.customBackgroundUri
+                val configured = settingRepo.customBackgroundUri
+                if (configured.isNotBlank() && java.io.File(configured).isFile) {
+                    configured
+                } else {
+                    // 冷启动/后台被划掉后若原路径丢失，直接回退到主题背景持久缓存，
+                    // 首页第一帧即可拿到本地文件，不再出现背景空白。
+                    ImageStorage.cachedBackgroundFile(ksuApp)?.absolutePath.orEmpty()
+                }
             },
             customBackgroundUpdatedAt = settingRepo.customBackgroundUpdatedAt,
             cardBackgroundAlphaPercent = settingRepo.cardBackgroundAlphaPercent,
