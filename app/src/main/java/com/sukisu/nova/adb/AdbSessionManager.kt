@@ -131,14 +131,10 @@ object AdbSessionManager {
                 synchronized(stateLock) { pluginPingFailures = 0 }
                 return@synchronized true
             }
-            val failures = synchronized(stateLock) {
-                pluginPingFailures += 1
-                pluginPingFailures
-            }
+            synchronized(stateLock) { pluginPingFailures += 1 }
             // 插件会在真实命令失败时按已保存端口自动重连。保活探测偶发失败
             // （例如权限变更、设备负载高或扫描期间）不能撤销已授予的 Shell 会话；
             // 只有用户明确执行“断开连接”时才清除 pluginActive。
-            Log.w("AdbSessionManager", "Plugin keep-alive probe failed ($failures); preserving activation")
             return@synchronized true
         }
         val active = synchronized(stateLock) { client } ?: return@synchronized false
