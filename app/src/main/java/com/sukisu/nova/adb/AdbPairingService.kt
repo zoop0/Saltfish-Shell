@@ -762,11 +762,10 @@ class AdbPairingService : Service() {
     }
 
     /**
-     * Keeps the established ADB transport observable until the user explicitly
-     * disconnects. The echo probe is skipped while the CPU-heavy permission scan
-     * runs, so a busy scanner can no longer produce a false keepalive timeout and
-     * tear down a healthy session. A real timeout inside ping() still drops the
-     * (now desynchronised) socket so the UI never reports a dead transport as active.
+     * Keeps the established ADB activation alive until the user explicitly
+     * disconnects. The echo probe is skipped while permission scanning/mutation is
+     * active; a transient probe failure never revokes the logical Shell activation.
+     * Plugin commands perform their own reconnect attempt using the saved endpoint.
      */
     private fun startKeepAlive() {
         if (keepAliveJob?.isActive == true) return
