@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42680.apk",
-    "fileName": "Saltfish_Shell_1.0_42680.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42681.apk",
+    "fileName": "Saltfish_Shell_1.0_42681.apk",
     "parts": 4,
-    "sha256": "69687d7cee02ec8c695734a3d6410eae65fcf68fbd1555febbdd1df69082c72d",
-    "sizeBytes": 10747388
+    "sha256": "6e35c0e787ed9064bd46a49afc2bf599a82608fc5dac95cbec362444ab218c57",
+    "sizeBytes": 10748944
   },
-  "changelog": "本次更新：\n1. 修复无线调试启动页：插件新增组播/WiFi 权限并常驻 mDNS 发现，系统端口改为完整 ADB 握手 + uid=2000 校验，过滤过期/假端口；端口验证后直接复用活跃连接，不再二次握手失败；动态端口扫描只探测回环、自动衔接固定扫描失败，扫描速度大幅提升。\n2. 修复「一用功能就断开」：插件进程被回收或 ADB 空闲断开后自动按上次端口 / mDNS 端口重连并重试命令；主应用保活 ping 改为两次尝试、连续失败才判断开，保活协程捕获异常不再静默退出。\n3. 配对流程新增「关闭后台耗电管理」步骤，并为主应用与插件申请电池优化白名单；Shell 权限获取成功后自动在后台执行权限稳固指令（deviceidle 白名单、活跃待机桶、后台运行 AppOps、保留 USB 调试），不伪造执行结果。\n4. 鲸鱼 AI 后台接入免 Key 免费通道 Stonechat FLM、Free.ai、BlockRun、APISFreeLLM、Pollinations 自动故障切换，实测中文多轮 1.5-6 秒流畅返回、不再触发 429 限流；App 界面移除通道名，只保留干净对话框与上传入口。\n5. 需同时安装新版「咸鱼 ADB 服务插件」1.1.1（主应用内可一键下载更新）。",
+  "changelog": "本次更新：\n1. 更新弹窗：点击“下载”后才显示巡航动画，动画移到“跳过/下载”上方；下载中隐藏两个按钮只保留动画。\n2. 鲸鱼 AI 精简为单个输入框，点击“+”调起系统照片选择器，支持多图缩略图与长文本自动转文件。\n3. 无线调试端口：先静默检测系统端口与常用固定端口，失败后完整扫描 1–30000；去掉固定/动态扫描步骤，扫描失败或连接失败不显示红叉，改为内联提示与手动输入面板。\n4. 修复授权时保活竞争导致 Shell 掉权限，加强 Shell 保活与断连重连。\n5. 需同时安装新版「咸鱼 ADB 服务插件」1.1.2（主应用内可一键下载更新）。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-28T11:29:09Z",
+  "publishedAt": "2026-12-28T11:58:21Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42680)",
-  "versionCode": 42680,
+  "title": "Saltfish Shell 1.0 (42681)",
+  "versionCode": 42681,
   "versionName": "1.0"
 }
