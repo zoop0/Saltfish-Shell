@@ -1,5 +1,7 @@
 package com.sukisu.nova.adb
 
+import com.sukisu.nova.adbplugin.AdbPluginManager
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -25,15 +27,35 @@ object AdbSessionManager {
     private var client: AdbClient? = null
     private var rootActive = false
     private var rootPermanent = false
+    private var pluginActive = false
+    private var pluginPingFailures = 0
     @Volatile
     private var activeRootProcess: Process? = null
 
-    fun install(newClient: AdbClient) {
+    /** 使用「咸鱼 ADB 服务插件」的已验证连接作为 Shell 通道。 */
+    fun installPluginSession() {
+        synchronized(stateLock) { pluginPingFailures = 0 }
         synchronized(commandLock) {
             destroyRootProcess()
             val previous = synchronized(stateLock) {
                 rootActive = false
                 rootPermanent = false
+                pluginActive = true
+                client.also { client = null }
+            }
+            previous?.close()
+        }
+    }
+
+    fun install(newClient: AdbClient) {
+        synchronized(commandLock) {
+            destroyRootProcess()
+            val wasPlugin = synchronized(stateLock) { pluginActive }
+            if (wasPlugin) AdbPluginManager.disconnectAsync()
+            val previous = synchronized(stateLock) {
+                rootActive = false
+                rootPermanent = false
+                pluginActive = false
                 client.also { client = newClient }
             }
             previous?.close()
@@ -44,9 +66,12 @@ object AdbSessionManager {
     fun installRoot(permanent: Boolean) {
         synchronized(commandLock) {
             destroyRootProcess()
+            val wasPlugin = synchronized(stateLock) { pluginActive }
+            if (wasPlugin) AdbPluginManager.disconnectAsync()
             val previous = synchronized(stateLock) {
                 val old = client
                 client = null
+                pluginActive = false
                 rootActive = true
                 rootPermanent = permanent
                 old
@@ -55,7 +80,7 @@ object AdbSessionManager {
         }
     }
 
-    fun isConnected(): Boolean = synchronized(stateLock) { client != null || rootActive }
+    fun isConnected(): Boolean = synchronized(stateLock) { client != null || rootActive || pluginActive }
 
     fun isRootBackend(): Boolean = synchronized(stateLock) { rootActive }
 
@@ -79,8 +104,44 @@ object AdbSessionManager {
      * and can be reconnected. Callers avoid probing while the CPU-heavy permission scan is
      * running (ShellTargetScanner.isScanning), which was the original false-timeout trigger.
      */
+    /** 任意一次真实命令成功都说明传输存活，重置连续失败计数，避免授权/执行期间被误判断开。 */
+    fun markAlive() {
+        synchronized(stateLock) { pluginPingFailures = 0 }
+    }
+
     fun ping(): Boolean = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) return@synchronized true
+        if (synchronized(stateLock) { pluginActive }) {
+            var ok = false
+            // 插件进程被系统回收/ADB 空闲断线时，插件端会自动用上次端口重连；
+            // 这里给两次机会，不能一次 echo 超时就永久把 Shell 判成断开。
+            for (attempt in 0 until 2) {
+                val command = if (attempt == 0) "echo __SALTFISH_ADB_HEALTH__" else "id"
+                val result = AdbPluginManager.executeBlocking(command, if (attempt == 0) 15_000L else 20_000L)
+                val detail = result.json?.optString("stdout").orEmpty()
+                ok = if (attempt == 0) {
+                    result.ok && detail.contains("__SALTFISH_ADB_HEALTH__")
+                } else {
+                    result.ok && detail.contains("uid=2000")
+                }
+                if (ok) break
+                runCatching { Thread.sleep(180L) }
+            }
+            if (ok) {
+                synchronized(stateLock) { pluginPingFailures = 0 }
+                return@synchronized true
+            }
+            val failures = synchronized(stateLock) {
+                pluginPingFailures += 1
+                if (pluginPingFailures >= 2 && pluginActive) {
+                    pluginActive = false
+                }
+                pluginPingFailures
+            }
+            // 第一次失败仍返回 true，让保活循环继续跑并在下一轮再次尝试；
+            // 只有连续两轮都失败才真正判定断开。
+            return@synchronized failures < 2
+        }
         val active = synchronized(stateLock) { client } ?: return@synchronized false
         val marker = "__SALTFISH_ADB_HEALTH__"
         val output = StringBuilder()
@@ -128,6 +189,11 @@ object AdbSessionManager {
         if (synchronized(stateLock) { rootActive }) {
             return@synchronized runRootCommand(command)
         }
+        if (synchronized(stateLock) { pluginActive }) {
+            val output = runPluginCommand(command)
+            markAlive()
+            return@synchronized output
+        }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
         }
@@ -156,6 +222,15 @@ object AdbSessionManager {
         if (synchronized(stateLock) { rootActive }) {
             val result = runRootStreamingWithExit(command, onStdout = onOutput, onStderr = onOutput)
             return@synchronized result.stdout + result.stderr
+        }
+        if (synchronized(stateLock) { pluginActive }) {
+            val result = AdbPluginManager.executeBlocking(command, 120_000L)
+            if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
+            val json = result.json
+            val text = json?.optString("stdout").orEmpty() + json?.optString("stderr").orEmpty()
+            markAlive()
+            if (text.isNotEmpty()) onOutput(text)
+            return@synchronized text
         }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
@@ -204,6 +279,21 @@ object AdbSessionManager {
     ): AdbShellExecutionResult = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) {
             return@synchronized runRootStreamingWithExit(command, onStdout = { onOutput(false, it) }, onStderr = { onOutput(true, it) })
+        }
+        if (synchronized(stateLock) { pluginActive }) {
+            val result = AdbPluginManager.executeBlocking(command, 120_000L)
+            if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
+            val json = result.json
+            val stdout = json?.optString("stdout").orEmpty()
+            val stderr = json?.optString("stderr").orEmpty()
+            markAlive()
+            if (stdout.isNotEmpty()) onOutput(false, stdout)
+            if (stderr.isNotEmpty()) onOutput(true, stderr)
+            return@synchronized AdbShellExecutionResult(
+                stdout = stdout,
+                stderr = stderr,
+                exitCode = json?.optInt("exitCode", -1),
+            )
         }
         val active = synchronized(stateLock) {
             checkNotNull(client) { "ADB shell is not connected" }
@@ -261,6 +351,7 @@ object AdbSessionManager {
             runCatching { activeRootProcess?.destroy() }
             return true
         }
+        if (synchronized(stateLock) { pluginActive }) return false
         val active = synchronized(stateLock) { client } ?: return false
         if (active.cancelOpenStream()) return true
         // No open stream to close, so the only way to interrupt a blocked read is
@@ -277,13 +368,27 @@ object AdbSessionManager {
      * of pretending the command stopped while the process keeps running.
      */
     fun close() {
-        val active = synchronized(stateLock) {
+        val wasPlugin = synchronized(stateLock) {
             rootActive = false
             rootPermanent = false
+            pluginPingFailures = 0
+            val was = pluginActive
+            pluginActive = false
+            was
+        }
+        if (wasPlugin) AdbPluginManager.disconnectAsync()
+        val active = synchronized(stateLock) {
             client.also { client = null }
         }
         active?.close()
         destroyRootProcess()
+    }
+
+    private fun runPluginCommand(command: String): String {
+        val result = AdbPluginManager.executeBlocking(command, 120_000L)
+        if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
+        val json = result.json
+        return json?.optString("stdout").orEmpty() + json?.optString("stderr").orEmpty()
     }
 
     private fun destroyRootProcess() {

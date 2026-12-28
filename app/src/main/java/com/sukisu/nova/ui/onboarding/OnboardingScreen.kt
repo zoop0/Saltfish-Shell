@@ -189,7 +189,7 @@ fun OnboardingScreen(
                             if (pagerState.currentPage < 2) {
                                 scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                             } else {
-                                announcement?.let { AnnouncementDismissStore.dismiss(context, it) }
+                                announcement?.let { AnnouncementDismissStore.markSessionSeen(it) }
                                 onFinished(language, uiMode)
                             }
                         },

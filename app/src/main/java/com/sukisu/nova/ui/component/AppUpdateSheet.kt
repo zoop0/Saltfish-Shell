@@ -47,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -181,17 +182,7 @@ fun AppUpdateBottomSheet(
     val currentVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     val newVersion = "${update.versionName} (${update.versionCode})"
 
-    // 0 = centered compact card, 1 = expanded, 2 = pinned to the top.
-    var stage by remember(update.versionCode) { mutableIntStateOf(0) }
     val scrollState = rememberScrollState()
-    val enterProgress = remember(update.versionCode) { Animatable(0f) }
-    var entering by remember(update.versionCode) { mutableStateOf(true) }
-    LaunchedEffect(update.versionCode) {
-        enterProgress.snapTo(0f)
-        entering = true
-        enterProgress.animateTo(1f, tween(780, easing = FastOutSlowInEasing))
-        entering = false
-    }
 
     // Give the dialog window a softer dim so the frosted card stays readable
     // while the app underneath is still visible through the glass.
@@ -287,27 +278,8 @@ fun AppUpdateBottomSheet(
             val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val availableHeight = (maxHeight - statusTop - navBottom).coerceAtLeast(300.dp)
-            val targetHeight = when (stage) {
-                0 -> (availableHeight * 0.74f).coerceAtMost(560.dp)
-                1 -> (availableHeight * 0.88f).coerceAtMost(710.dp)
-                else -> (availableHeight - 8.dp).coerceAtLeast(360.dp)
-            }
-            val targetTop = if (stage == 2) {
-                statusTop + 4.dp
-            } else {
-                statusTop + ((availableHeight - targetHeight) / 2f).coerceAtLeast(0.dp)
-            }
-            val animatedHeight by animateDpAsState(
-                targetValue = targetHeight,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 430f),
-                label = "updateSheetHeight",
-            )
-            val animatedTop by animateDpAsState(
-                targetValue = targetTop,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 430f),
-                label = "updateSheetTop",
-            )
-            val thresholdPx = with(density) { 62.dp.toPx() }
+            val cardHeight = (availableHeight * 0.74f).coerceAtMost(560.dp)
+            val cardTop = statusTop + ((availableHeight - cardHeight) / 2f).coerceAtLeast(0.dp)
 
             // Transparent full-screen layer: taps outside the card dismiss when allowed.
             Box(
@@ -325,8 +297,8 @@ fun AppUpdateBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .offset(y = animatedTop)
-                    .height(animatedHeight),
+                    .offset(y = cardTop)
+                    .height(cardHeight),
             ) {
                 FrostedGlassPanel(
                     modifier = Modifier
@@ -335,32 +307,7 @@ fun AppUpdateBottomSheet(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = {},
-                        )
-                        .pointerInput(thresholdPx) {
-                            // One vertical gesture advances at most one step:
-                            // swipe up once -> expanded, swipe up twice -> pinned top.
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                var totalDy = 0f
-                                var stepped = false
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    val dy = change.position.y - change.previousPosition.y
-                                    totalDy += dy
-                                    if (!stepped) {
-                                        if (totalDy < -thresholdPx && stage < 2) {
-                                            stage += 1
-                                            stepped = true
-                                        } else if (totalDy > thresholdPx && stage > 0 && scrollState.value == 0) {
-                                            stage -= 1
-                                            stepped = true
-                                        }
-                                    }
-                                }
-                            }
-                        },
+                        ),
                     shape = RoundedCornerShape(30.dp),
                     accent = MaterialTheme.colorScheme.primary,
                     secondaryAccent = MaterialTheme.colorScheme.tertiary,
@@ -368,30 +315,7 @@ fun AppUpdateBottomSheet(
                     fillHeight = true,
                 ) {
                     Column(Modifier.fillMaxSize()) {
-                        // Drag handle + pull hint.
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(46.dp)
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
-                                    ),
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = stringResource(
-                                    if (stage >= 2) R.string.app_update_pinned
-                                    else R.string.app_update_pull_to_pin,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                            )
-                        }
+                        Spacer(Modifier.height(10.dp))
 
                         // Scrollable body; the action row and progress strip stay fixed below.
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -527,45 +451,20 @@ fun AppUpdateBottomSheet(
                                 }
                             }
 
-                            /* ── 下载状态 / 错误 ─────────────────────── */
-                            if (isDownloading || installSubmitted || error != null) {
+                            /* ── 下载错误（下载中只由底部巡航动画展示） ── */
+                            error?.let { message ->
                                 FrostedGlassPanel(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(18.dp),
-                                    accent = MaterialTheme.colorScheme.secondary,
+                                    accent = MaterialTheme.colorScheme.error,
                                     secondaryAccent = MaterialTheme.colorScheme.primary,
                                     contentPadding = PaddingValues(14.dp),
                                 ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (isDownloading) {
-                                            Text(
-                                                text = when {
-                                                    verifying -> stringResource(R.string.app_update_verifying)
-                                                    progressFraction != null -> stringResource(
-                                                        R.string.app_update_downloading,
-                                                        (progressFraction * 100f).toInt().coerceIn(0, 100),
-                                                    )
-                                                    else -> stringResource(R.string.app_update_downloading_unknown)
-                                                },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            )
-                                        }
-                                        if (installSubmitted) {
-                                            Text(
-                                                text = stringResource(R.string.app_update_install_submitted),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                        error?.let {
-                                            Text(
-                                                text = stringResource(R.string.app_update_install_failed, it),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.error,
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = stringResource(R.string.app_update_install_failed, message),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
                                 }
                             }
 
@@ -582,32 +481,9 @@ fun AppUpdateBottomSheet(
                             }
                             Spacer(Modifier.height(2.dp))
                         }
-                        // Miuix-style large title: once the changelog reaches the top,
-                        // a bigger "更新公告" heading pins itself to the top-left.
-                        if (scrollState.value > 64) {
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(horizontal = 18.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                                tonalElevation = 2.dp,
-                                shadowElevation = 4.dp,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (isBeta) R.string.app_update_beta_changelog_label
-                                        else R.string.app_update_changelog_label,
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
                         }
 
-                        /* ── 操作按钮（固定底部） ─────────────────── */
+                        /* ── 底部操作区：巡航动画在上，按钮行在下；下载中隐藏按钮 ── */
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -615,16 +491,37 @@ fun AppUpdateBottomSheet(
                                 .padding(top = 6.dp, bottom = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (installSubmitted) {
-                                Button(
+                            if (isDownloading || installSubmitted) {
+                                val cruiseLabel = when {
+                                    installSubmitted -> stringResource(R.string.app_update_install_submitted)
+                                    verifying -> stringResource(R.string.app_update_verifying)
+                                    progressFraction != null -> stringResource(
+                                        R.string.app_update_downloading,
+                                        (progressFraction * 100f).toInt().coerceIn(0, 100),
+                                    )
+                                    else -> stringResource(R.string.app_update_downloading_unknown)
+                                }
+                                DownloadCruiseBar(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    progress = when {
+                                        installSubmitted -> 1f
+                                        verifying -> null
+                                        else -> progressFraction
+                                    },
+                                    label = cruiseLabel,
+                                    verifying = verifying,
+                                )
+                            }
+                            when {
+                                isDownloading -> Unit
+                                installSubmitted -> Button(
                                     onClick = onDismiss,
                                     modifier = Modifier.fillMaxWidth().height(50.dp),
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     Text(stringResource(R.string.app_update_done))
                                 }
-                            } else {
-                                Row(
+                                else -> Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -632,7 +529,6 @@ fun AppUpdateBottomSheet(
                                     if (!effectiveForce) {
                                         OutlinedButton(
                                             onClick = onSkip,
-                                            enabled = !isDownloading,
                                             modifier = Modifier.weight(1f).height(50.dp),
                                             shape = RoundedCornerShape(16.dp),
                                         ) {
@@ -641,42 +537,16 @@ fun AppUpdateBottomSheet(
                                     }
                                     Button(
                                         onClick = ::startDownload,
-                                        enabled = !isDownloading,
                                         modifier = Modifier.weight(1f).height(50.dp),
                                         shape = RoundedCornerShape(16.dp),
                                     ) {
                                         Text(
-                                            when {
-                                                isDownloading && verifying -> stringResource(R.string.app_update_verifying)
-                                                isDownloading -> {
-                                                    if (progressFraction != null) {
-                                                        stringResource(
-                                                            R.string.app_update_downloading,
-                                                            (progressFraction * 100f).toInt().coerceIn(0, 100),
-                                                        )
-                                                    } else {
-                                                        stringResource(R.string.app_update_installing)
-                                                    }
-                                                }
-                                                error != null -> stringResource(R.string.app_update_retry)
-                                                else -> stringResource(R.string.app_update_download)
-                                            },
+                                            if (error != null) stringResource(R.string.app_update_retry)
+                                            else stringResource(R.string.app_update_download),
                                         )
                                     }
                                 }
                             }
-                            UpdateSweepBar(
-                                modifier = Modifier.fillMaxWidth(),
-                                progress = when {
-                                    entering -> enterProgress.value
-                                    installSubmitted -> 1f
-                                    isDownloading && !verifying && progressFraction != null -> progressFraction
-                                    else -> null
-                                },
-                                indeterminate = !entering && isDownloading &&
-                                    (verifying || progressFraction == null),
-                                active = entering || isDownloading || installSubmitted,
-                            )
                         }
                     }
                 }
@@ -816,6 +686,157 @@ private fun FrostedGlassPanel(
 }
 
 /**
+ * 下载巡航动画：仅在点击下载后显示在操作按钮上方。
+ */
+@Composable
+private fun DownloadCruiseBar(
+    modifier: Modifier = Modifier,
+    progress: Float?,
+    label: String,
+    verifying: Boolean = false,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
+    val transition = rememberInfiniteTransition(label = "download-cruise")
+    val sweep by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "cruise-head",
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "cruise-shimmer",
+    )
+    val fraction = progress?.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        accent.copy(alpha = if (dark) 0.16f else 0.10f),
+                        MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.50f else 0.60f),
+                        accent.copy(alpha = if (dark) 0.14f else 0.08f),
+                    ),
+                ),
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        accent.copy(alpha = 0.50f),
+                        Color.White.copy(alpha = if (dark) 0.28f else 0.75f),
+                        accent.copy(alpha = 0.28f),
+                    ),
+                ),
+                RoundedCornerShape(18.dp),
+            ),
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val radius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
+            val h = size.height
+            val w = size.width
+            drawRoundRect(color = track, cornerRadius = radius)
+            if (fraction != null) {
+                val fillW = (w * fraction).coerceAtLeast(0f)
+                if (fillW > 0f) {
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.34f),
+                                accent.copy(alpha = 0.62f),
+                            ),
+                            startX = 0f,
+                            endX = fillW.coerceAtLeast(1f),
+                        ),
+                        size = Size(fillW, h),
+                        cornerRadius = radius,
+                    )
+                    val headX = fillW.coerceIn(10.dp.toPx(), w - 10.dp.toPx())
+                    if (!verifying && fraction < 1f) {
+                        val glowRadius = 26.dp.toPx()
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(accent.copy(alpha = 0.55f), Color.Transparent),
+                                center = Offset(headX, h / 2f),
+                                radius = glowRadius,
+                            ),
+                            radius = glowRadius,
+                            center = Offset(headX, h / 2f),
+                        )
+                        val cruiseW = 34.dp.toPx()
+                        val cruiseH = 8.dp.toPx()
+                        val shift = (sweep - 0.5f) * 18.dp.toPx()
+                        val left = (headX - cruiseW / 2f + shift).coerceIn(
+                            4.dp.toPx(),
+                            (w - cruiseW - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = if (dark) 0.82f else 0.94f),
+                            topLeft = Offset(left, h / 2f - cruiseH / 2f),
+                            size = Size(cruiseW, cruiseH),
+                            cornerRadius = CornerRadius(cruiseH, cruiseH),
+                        )
+                    }
+                }
+                if (fillW > 32.dp.toPx() && fraction < 1f) {
+                    val streakW = 40.dp.toPx()
+                    val travel = fillW + streakW * 2f
+                    val streakLeft = (travel * shimmer - streakW).coerceIn(0f, (fillW - streakW).coerceAtLeast(0f))
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent),
+                            startX = streakLeft,
+                            endX = streakLeft + streakW,
+                        ),
+                        topLeft = Offset(streakLeft, 0f),
+                        size = Size(streakW, h),
+                        cornerRadius = radius,
+                    )
+                }
+            } else {
+                val capsuleW = (w * 0.30f).coerceAtLeast(64.dp.toPx())
+                val left = (-capsuleW + (w + capsuleW) * shimmer).coerceIn(-capsuleW, w)
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            accent.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.55f),
+                            accent.copy(alpha = 0.45f),
+                            Color.Transparent,
+                        ),
+                        startX = left,
+                        endX = left + capsuleW,
+                    ),
+                    topLeft = Offset(left, 4.dp.toPx()),
+                    size = Size(capsuleW, h - 8.dp.toPx()),
+                    cornerRadius = CornerRadius(h / 2f, h / 2f),
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center),
+        )
+    }
+}
+
+/**
  * Slim glass progress strip. During a check/indeterminate download it sweeps
  * from left to right; with a known total it fills left to right exactly.
  */
@@ -826,58 +847,23 @@ fun UpdateSweepBar(
     indeterminate: Boolean = false,
     active: Boolean = true,
 ) {
+    // 42634 的标准 M3 下载动画：无任务 / 校验中 / 未知总大小时从左到右滑动，
+    // 有真实任务时按实际下载比例从左到右填充。
+    val fraction = if (!indeterminate && active) progress?.coerceIn(0f, 1f) else null
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val accent = MaterialTheme.colorScheme.primary
-    val accent2 = Color(0xFF34C759)
-    val fraction by animateFloatAsState(
-        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
-        animationSpec = tween(220),
-        label = "updateProgressFraction",
-    )
-    val transition = rememberInfiniteTransition(label = "updateSweep")
-    val sweep by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1150, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "updateSweepPosition",
-    )
-    Box(
-        modifier = modifier
-            .height(5.dp)
-            .clip(RoundedCornerShape(50))
-            .background(trackColor),
-    ) {
-        when {
-            indeterminate -> Canvas(Modifier.matchParentSize()) {
-                val segWidth = size.width * 0.34f
-                val start = -segWidth + (size.width + segWidth) * sweep
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            accent.copy(alpha = 0.88f),
-                            accent2.copy(alpha = 0.96f),
-                            accent.copy(alpha = 0.88f),
-                            Color.Transparent,
-                        ),
-                        startX = start,
-                        endX = start + segWidth,
-                    ),
-                    topLeft = Offset(start, 0f),
-                    size = Size(segWidth, size.height),
-                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                )
-            }
-            active && progress != null -> Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(accent, accent2))),
-            )
-            else -> Unit
-        }
+    if (fraction != null) {
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = modifier,
+            color = accent,
+            trackColor = trackColor,
+        )
+    } else {
+        LinearProgressIndicator(
+            modifier = modifier,
+            color = accent,
+            trackColor = trackColor,
+        )
     }
 }

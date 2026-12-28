@@ -111,18 +111,27 @@ fun MiuixKernelSUTheme(
                 rawOverlaidColors.copy(
                     surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
                     // Miuix dialogs/dropdown overlays render on surfaceContainerHigh.
-                    // Apply the card opacity, but never let the popup become too dim.
+                    // Follow the store card opacity so they no longer turn into near-opaque
+                    // white sheets, with a small contrast floor for readability.
                     surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(
-                        alpha = maxOf(cardAlpha, 0.94f),
+                        alpha = maxOf(cardAlpha, 0.86f),
                     ),
                     surfaceContainerHighest = rawOverlaidColors.surfaceContainerHighest.copy(
-                        alpha = maxOf(cardAlpha, 0.94f),
+                        alpha = maxOf(cardAlpha, 0.92f),
                     ),
                 )
             } else {
                 rawOverlaidColors
             }
-            MiuixTheme(overlaidColors) {
+            // Main/top-bar titles follow the page background: pure black on light
+            // pages and pure white on dark pages, even when a store theme carried a
+            // text token that clashes with the current mode.
+            val titleColor = if (darkTheme) Color.White else Color.Black
+            val titleReadableColors = overlaidColors.copy(
+                onBackground = titleColor,
+                onSurface = titleColor,
+            )
+            MiuixTheme(titleReadableColors) {
                 MonetColorsProvider.UpdateCss()
                 // Material 3 pages rendered inside the Miuix shell (home, shell permissions,
                 // status, activation, terminal, performance tools...) read MaterialTheme tokens.

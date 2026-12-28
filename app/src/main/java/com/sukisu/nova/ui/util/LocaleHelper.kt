@@ -17,8 +17,16 @@ object LocaleHelper {
     // follow system language.
     const val SYSTEM = ""
 
-    // The app ships exactly three UI languages: English, Simplified Chinese and Traditional Chinese.
-    val SUPPORTED_TAGS: List<String> = listOf("en", "zh-CN", "zh-TW")
+    // UI languages: English, Simplified Chinese, Traditional Chinese, Japanese, Korean and French.
+    val SUPPORTED_TAGS: List<String> = listOf("en", "zh-CN", "zh-TW", "ja", "ko", "fr")
+    private val NATIVE_NAMES: Map<String, String> = mapOf(
+        "en" to "English",
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "fr" to "Français",
+    )
 
     fun getPersistedLanguage(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -74,6 +82,7 @@ object LocaleHelper {
     }
 
     fun displayName(tag: String): String {
+        NATIVE_NAMES[tag]?.let { return it }
         val locale = Locale.forLanguageTag(tag)
         return locale.getDisplayName(locale)
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }

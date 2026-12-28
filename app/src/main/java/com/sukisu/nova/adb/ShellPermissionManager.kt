@@ -53,6 +53,7 @@ object ShellPermissionManager {
     // recent SDK stubs expose the constant through a different integer type.
     private const val REQUESTED_PERMISSION_GRANTED_FLAG = 1
     private const val KEY_PACKAGES = "granted_packages"
+    private const val KEY_APPROVED = "approved_packages"
     private val safePackage = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
     private val safePermission = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
     private val dangerousCache = ConcurrentHashMap<String, Boolean>()
@@ -62,9 +63,15 @@ object ShellPermissionManager {
         runCatching { Transliterator.getInstance("Han-Latin; Latin-ASCII") }.getOrNull()
     }
 
-    fun authorizedPackageCount(context: Context): Int =
+    fun approvedPackages(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getStringSet(KEY_PACKAGES, emptySet()).orEmpty().size
+            .getStringSet(KEY_APPROVED, emptySet()).orEmpty()
+
+    fun authorizedPackages(context: Context): Set<String> =
+        approvedPackages(context) + context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_PACKAGES, emptySet()).orEmpty()
+
+    fun authorizedPackageCount(context: Context): Int = authorizedPackages(context).size
 
     private fun recordPackages(context: Context, packageName: String, grantedAny: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -83,14 +90,14 @@ object ShellPermissionManager {
         PackageManager.GET_PROVIDERS or
         PackageManager.GET_META_DATA
 
-    /**
-     * Lists ONLY apps that actually talk to Shizuku / need Shell access. The
-     * six-layer [ShellTargetScanner] filters out games, ordinary tools and
-     * unrelated preinstalled system apps; results are cached by versionCode.
-     */
-    /** True while the permission list is being enumerated/scanned; keepalive probes pause. */
+    /** True while the tracked management list is loading; keepalive probes pause. */
     @Volatile
     var isListing: Boolean = false
+        private set
+
+    /** True while pm grant/revoke + readback is in progress; keepalive probes pause so授权过程不被打断. */
+    @Volatile
+    var isMutating: Boolean = false
         private set
 
     suspend fun listApps(
@@ -105,22 +112,40 @@ object ShellPermissionManager {
         }
     }
 
+    /**
+     * Passive model: Saltfish never enumerates every installed package here.
+     * It only loads packages that already requested Shell permission, were
+     * manually added, or were authorized before. A package is inspected by its
+     * manifest only (no DEX scanning) to verify why it belongs in the list.
+     */
     private suspend fun listAppsInternal(
         context: Context,
         includeSystem: Boolean = false,
     ): List<AppItem> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
-        val installed = runCatching {
-            pm.getInstalledPackages(PACKAGE_FLAGS)
-        }.getOrElse { emptyList() }
-        val detected = ShellTargetScanner.scan(context, installed, includeSystem)
+        val tracked = linkedSetOf<String>()
+        tracked += ShellTargetScanner.trackedPackages(context)
+        tracked += ShellRequestStore.pendingPackages(context)
+        tracked += approvedPackages(context)
+        tracked += authorizedPackages(context)
 
-        installed.mapNotNull { pkg ->
+        tracked.mapNotNull { packageName ->
+            if (packageName == context.packageName) return@mapNotNull null
+            val pkg = runCatching { pm.getPackageInfo(packageName, PACKAGE_FLAGS) }.getOrNull()
+                ?: return@mapNotNull null
             val info = pkg.applicationInfo ?: return@mapNotNull null
-            if (info.packageName == context.packageName) return@mapNotNull null
             val isSystem = isSystemApp(info)
-            if (!includeSystem && isSystem) return@mapNotNull null
-            val scan = detected[info.packageName] ?: return@mapNotNull null
+            if (!includeSystem && isSystem && packageName !in ShellRequestStore.pendingPackages(context)) {
+                return@mapNotNull null
+            }
+            val manifestReasons = ShellTargetScanner.manifestReasons(context, packageName)
+            val reasons = mutableListOf<String>()
+            if (packageName in ShellRequestStore.pendingPackages(context)) reasons.add("主动申请")
+            if (packageName in approvedPackages(context) || packageName in authorizedPackages(context)) {
+                reasons.add("已授权")
+            }
+            if (ShellTargetScanner.isManualCandidate(context, packageName)) reasons.add("手动添加")
+            reasons.addAll(manifestReasons)
             val dangerous = dangerousPermissions(pm, pkg)
             val label = appLabel(pm, info).ifBlank { info.packageName }
             val flags: IntArray = pkg.requestedPermissionsFlags ?: IntArray(0)
@@ -131,13 +156,13 @@ object ShellPermissionManager {
                     (flags[index] and REQUESTED_PERMISSION_GRANTED_FLAG) != 0
             }
             AppItem(
-                packageName = info.packageName,
+                packageName = packageName,
                 label = label,
                 isSystem = isSystem,
                 requiredPermissionCount = dangerous.size,
                 grantedPermissionCount = granted,
                 sortLetter = sortLetterFor(label),
-                reasons = scan.reasons,
+                reasons = reasons.distinct().ifEmpty { listOf("Shell 目标") },
             )
         }.sortedWith(
             compareBy(
@@ -146,6 +171,30 @@ object ShellPermissionManager {
                 { it.packageName },
             ),
         )
+    }
+
+    /** Pending requests shown at the very top of the Shell permissions page. */
+    suspend fun pendingRequestItems(context: Context): List<AppItem> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        ShellRequestStore.pending(context).mapNotNull { request ->
+            val packageName = request.packageName
+            if (packageName == context.packageName) return@mapNotNull null
+            val info = runCatching { pm.getApplicationInfo(packageName, 0) }.getOrNull()
+                ?: return@mapNotNull null
+            val pkg = runCatching { pm.getPackageInfo(packageName, PACKAGE_FLAGS) }.getOrNull()
+            val label = appLabel(pm, info).ifBlank { packageName }
+            val reasons = mutableListOf("主动申请")
+            reasons += ShellTargetScanner.manifestReasons(context, packageName)
+            AppItem(
+                packageName = packageName,
+                label = label,
+                isSystem = isSystemApp(info),
+                requiredPermissionCount = pkg?.let { dangerousPermissions(pm, it).size } ?: 0,
+                grantedPermissionCount = 0,
+                sortLetter = sortLetterFor(label),
+                reasons = reasons.distinct(),
+            )
+        }
     }
 
     /** All installed apps for the manual whitelist search dialog (no DEX scan). */
@@ -165,13 +214,47 @@ object ShellPermissionManager {
         }.sortedWith(compareBy({ it.label.lowercase(Locale.ROOT) }, { it.packageName }))
     }
 
-    fun addManualCandidate(context: Context, packageName: String) {
+    /**
+     * Manually add a package only after verifying its manifest asks for Shell /
+     * Shizuku; returns a user-facing error message or null when accepted.
+     */
+    fun addManualCandidate(context: Context, packageName: String): String? {
+        val pkg = packageName.trim()
+        if (!safePackage.matches(pkg)) return "包名格式不正确"
+        if (pkg == context.packageName) return "不能添加 Saltfish Shell 自身"
+        val exists = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
+        if (!exists) return "应用未安装"
+        val reasons = ShellTargetScanner.manifestReasons(context, pkg)
+        if (reasons.isEmpty()) {
+            return "该应用清单未声明 Shizuku / Shell 依赖，已过滤，不加入管理列表"
+        }
+        ShellTargetScanner.addManualCandidate(context, pkg)
+        ShellRequestStore.remove(context, pkg)
+        return null
+    }
+
+    /** Allow a pending request: move it to approved + management list. */
+    fun approveRequest(context: Context, packageName: String) {
         if (!safePackage.matches(packageName)) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val approved = prefs.getStringSet(KEY_APPROVED, emptySet()).orEmpty().toMutableSet().apply { add(packageName) }
+        prefs.edit().putStringSet(KEY_APPROVED, approved).apply()
         ShellTargetScanner.addManualCandidate(context, packageName)
+        ShellTargetScanner.recordAuthorized(context, packageName, true)
+        ShellRequestStore.remove(context, packageName)
+    }
+
+    fun denyRequest(context: Context, packageName: String) {
+        ShellRequestStore.remove(context, packageName)
     }
 
     fun removeCandidate(context: Context, packageName: String) {
-        ShellTargetScanner.removeCandidate(context, packageName)
+        ShellTargetScanner.removeFromTracked(context, packageName)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val approved = prefs.getStringSet(KEY_APPROVED, emptySet()).orEmpty().toMutableSet().apply { remove(packageName) }
+        val granted = prefs.getStringSet(KEY_PACKAGES, emptySet()).orEmpty().toMutableSet().apply { remove(packageName) }
+        prefs.edit().putStringSet(KEY_APPROVED, approved).putStringSet(KEY_PACKAGES, granted).apply()
+        ShellRequestStore.remove(context, packageName)
     }
 
     suspend fun listUserApps(context: Context): List<AppItem> = listApps(context, includeSystem = false)
@@ -314,7 +397,9 @@ object ShellPermissionManager {
             }
             val combined = (execution.stdout + execution.stderr).trim()
             val lower = combined.lowercase(Locale.ROOT)
-            val failed = (execution.exitCode != null && execution.exitCode != 0) ||
+            // shell v2 通道被关闭时 exitCode 可能是 -1（未知），并不能说明 pm 命令失败；
+            // 真正的结果以报错文本和随后 dumpsys 回读为准，避免授权成功却误报/误判掉线。
+            val failed = (execution.exitCode != null && execution.exitCode >= 0 && execution.exitCode != 0) ||
                 lower.contains("exception") || lower.contains("error") ||
                 lower.contains("failure") || lower.contains("not change") ||
                 lower.contains("operation not allowed") || lower.contains("permission denial")
@@ -332,38 +417,47 @@ object ShellPermissionManager {
         packageName: String,
         permission: String,
         grant: Boolean,
-    ): Result<Boolean> = withContext(Dispatchers.IO) {
-        if (!AdbSessionManager.isConnected()) {
-            return@withContext Result.failure(IllegalStateException("ADB Shell 会话未连接"))
+    ): Result<Boolean> {
+        isMutating = true
+        return try {
+            withContext(Dispatchers.IO) {
+                if (!AdbSessionManager.isConnected()) {
+                    return@withContext Result.failure(IllegalStateException("ADB Shell 会话未连接"))
+                }
+                if (!safePackage.matches(packageName) || !safePermission.matches(permission)) {
+                    return@withContext Result.failure(IllegalArgumentException("包名或权限名无效"))
+                }
+                val action = if (grant) "grant" else "revoke"
+                val result = runCatching {
+                    executePmCommand(action, packageName, permission).getOrThrow()
+                    // 授权命令已真实执行成功，重置保活失败计数，避免授权与保活竞争导致误断连。
+                    AdbSessionManager.markAlive()
+                    // Read the real system state back instead of trusting the command's silence.
+                    val after = loadPermissionStatesDetailed(context, packageName)
+                    val state = after.states.firstOrNull { it.permission == permission }
+                        ?: error(after.error ?: "系统未返回 $permission 的授权状态")
+                    val grantedNow = state.granted
+                    recordPackages(context, packageName, after.states.any { it.granted })
+                    ShellMonitor.log(
+                        if (grant) "申请权限 $permission -> ${if (grantedNow) "已授予" else "未授予"}"
+                        else "撤销权限 $permission -> ${if (!grantedNow) "已撤销" else "仍已授予"}",
+                        packageName = packageName,
+                        kind = "PERM",
+                    )
+                    if (grantedNow != grant) error("权限状态未改变（当前 granted=$grantedNow）")
+                    grantedNow
+                }
+                result.onFailure {
+                    ShellMonitor.log(
+                        "${if (grant) "申请权限" else "撤销权限"} $permission 失败：${it.message.orEmpty()}",
+                        packageName = packageName,
+                        kind = "PERM",
+                    )
+                }
+                result
+            }
+        } finally {
+            isMutating = false
         }
-        if (!safePackage.matches(packageName) || !safePermission.matches(permission)) {
-            return@withContext Result.failure(IllegalArgumentException("包名或权限名无效"))
-        }
-        val action = if (grant) "grant" else "revoke"
-        val result = runCatching {
-            executePmCommand(action, packageName, permission).getOrThrow()
-            // Read the real system state back instead of trusting the command's silence.
-            val after = loadPermissionStatesDetailed(context, packageName)
-            val state = after.states.firstOrNull { it.permission == permission }
-                ?: error(after.error ?: "系统未返回 $permission 的授权状态")
-            val grantedNow = state.granted
-            recordPackages(context, packageName, after.states.any { it.granted })
-            ShellMonitor.log(
-                if (grant) "申请权限 $permission -> ${if (grantedNow) "已授予" else "未授予"}"
-                else "撤销权限 $permission -> ${if (!grantedNow) "已撤销" else "仍已授予"}",
-                packageName = packageName,
-                kind = "PERM",
-            )
-            if (grantedNow != grant) error("权限状态未改变（当前 granted=$grantedNow）")
-            grantedNow
-        }
-        result.onFailure {
-            ShellMonitor.log(
-                "${if (grant) "申请权限" else "撤销权限"} $permission 失败：${it.message.orEmpty()}",
-                packageName = packageName,
-                kind = "PERM",
-            )
-        }
-        result
     }
 }

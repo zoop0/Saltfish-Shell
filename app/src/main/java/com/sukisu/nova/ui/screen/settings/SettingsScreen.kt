@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -109,6 +110,8 @@ fun SettingPager(
                     onClick = { navigator.push(Route.GameHighPerformance) })
                 SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.LiveFps) })
+                SettingsAction(stringResource(R.string.whale_ai_title), stringResource(R.string.whale_ai_desc), Icons.Rounded.AutoAwesome,
+                    onClick = { navigator.push(Route.WhaleAi) })
             }
 
             SettingsSection("Root 功能") {

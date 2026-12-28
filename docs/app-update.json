@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42681.apk",
-    "fileName": "Saltfish_Shell_1.0_42681.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42691.apk",
+    "fileName": "Saltfish_Shell_1.0_42691.apk",
     "parts": 4,
-    "sha256": "6e35c0e787ed9064bd46a49afc2bf599a82608fc5dac95cbec362444ab218c57",
-    "sizeBytes": 10748944
+    "sha256": "fab24d59c662cb27e1459f0b48ac11c552bcbc4ff0960e968e15b70eb7a1995d",
+    "sizeBytes": 10778180
   },
-  "changelog": "本次更新：\n1. 更新弹窗：点击“下载”后才显示巡航动画，动画移到“跳过/下载”上方；下载中隐藏两个按钮只保留动画。\n2. 鲸鱼 AI 精简为单个输入框，点击“+”调起系统照片选择器，支持多图缩略图与长文本自动转文件。\n3. 无线调试端口：先静默检测系统端口与常用固定端口，失败后完整扫描 1–30000；去掉固定/动态扫描步骤，扫描失败或连接失败不显示红叉，改为内联提示与手动输入面板。\n4. 修复授权时保活竞争导致 Shell 掉权限，加强 Shell 保活与断连重连。\n5. 需同时安装新版「咸鱼 ADB 服务插件」1.1.2（主应用内可一键下载更新）。",
+  "changelog": "本次更新：\n1. 公告：App 改为直接读取后台最新公告；每次打开应用自动拉取并弹窗，点“确定”后划掉重开仍会弹出；弹窗可勾选“24 小时内不再弹出公告”，到期或公告更新后恢复弹出。\n2. 鲸鱼 AI：重做为透明玻璃界面并透出主题背景；顶部显示“鲸鱼AI”和登录用户名，模式下拉切换（普通模式 / Shell 模式 / Root 模式），未选模式不可使用；底部为拍照、输入框、加号、发送，长按输入框语音转文字；加号面板含相机、相册、文件与最近图片，移除打电话。\n3. 后台免费 AI：新增 DeepSeek 免费通道（Free.ai DeepSeek）及多条免费通道，单条忙线或失败自动切换下一条。\n4. 全部源码（主应用、咸鱼 ADB 服务插件、Tiana 后台）已同步到开源仓库，供后续检索与调整模式。\n5. 需同时安装「咸鱼 ADB 服务插件」1.1.2（主应用内可一键下载更新）。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-28T11:58:21Z",
+  "publishedAt": "2026-12-28T12:28:22Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42681)",
-  "versionCode": 42681,
+  "title": "Saltfish Shell 1.0 (42691)",
+  "versionCode": 42691,
   "versionName": "1.0"
 }

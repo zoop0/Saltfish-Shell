@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -98,9 +99,11 @@ import android.content.IntentFilter
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.ShellPermissionManager
+import com.sukisu.nova.adb.ShellRequestStore
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.component.AppIconImage
 import com.sukisu.nova.ui.navigation3.Navigator
+import com.sukisu.nova.ui.navigation3.Route
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.rememberShellActivationActive
 import com.sukisu.nova.ui.util.SpecialAccessCard
@@ -140,6 +143,8 @@ fun ShellPermissionsPager(
     var actionPermission by remember { mutableStateOf<String?>(null) }
     var dialogMessage by remember { mutableStateOf<String?>(null) }
     var authorizedCount by remember { mutableIntStateOf(ShellPermissionManager.authorizedPackageCount(context)) }
+    val pendingRequests by ShellRequestStore.pendingFlow(context).collectAsState()
+    var pendingItems by remember { mutableStateOf<List<ShellPermissionManager.AppItem>>(emptyList()) }
 
     fun refreshAuthorizedCount() {
         authorizedCount = ShellPermissionManager.authorizedPackageCount(context)
@@ -183,6 +188,15 @@ fun ShellPermissionsPager(
             }
             delay(200)
         }
+    }
+
+    LaunchedEffect(pendingRequests, shellActive, isCurrentPage) {
+        if (!shellActive || !isCurrentPage) {
+            pendingItems = emptyList()
+            return@LaunchedEffect
+        }
+        pendingItems = runCatching { ShellPermissionManager.pendingRequestItems(context) }
+            .getOrDefault(emptyList())
     }
 
     var hasResumedOnce by remember { mutableStateOf(false) }
@@ -238,9 +252,12 @@ fun ShellPermissionsPager(
             context = context,
             onDismiss = { showAddDialog = false },
             onAdded = { packageName ->
-                ShellPermissionManager.addManualCandidate(context, packageName)
-                showAddDialog = false
-                refreshToken++
+                val error = ShellPermissionManager.addManualCandidate(context, packageName)
+                if (error == null) {
+                    showAddDialog = false
+                    refreshToken++
+                }
+                error
             },
         )
     }
@@ -271,6 +288,23 @@ fun ShellPermissionsPager(
         permissionsError = null
         dialogMessage = null
         loadPermissionDetails(app)
+    }
+
+    fun allowPending(app: ShellPermissionManager.AppItem) {
+        ShellPermissionManager.approveRequest(context, app.packageName)
+        refreshAuthorizedCount()
+        refreshToken++
+        val approved = app.copy(reasons = (app.reasons + "已允许 Shell").distinct())
+        selectedApp = approved
+        permissions = emptyList()
+        permissionsError = null
+        dialogMessage = null
+        loadPermissionDetails(approved)
+    }
+
+    fun denyPending(app: ShellPermissionManager.AppItem) {
+        ShellPermissionManager.denyRequest(context, app.packageName)
+        refreshToken++
     }
 
     val filteredApps = remember(apps, query, sortAscending) {
@@ -401,7 +435,7 @@ fun ShellPermissionsPager(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Shell 未激活时不能打开 Shell 权限。请先在主页完成无线调试配对与激活。",
+                            text = "Shell 未激活时不能打开 Shell 权限。请先在主页完成无线调试启动与激活。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -509,9 +543,36 @@ fun ShellPermissionsPager(
                         modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
                     )
                 }
+                if (pendingItems.isNotEmpty()) {
+                    item(key = "pending_header") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Shell 权限申请",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "${pendingItems.size} 个应用等待处理",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    items(pendingItems, key = { "pending_${it.packageName}" }) { app ->
+                        PendingShellRequestRow(
+                            app = app,
+                            onAllow = { allowPending(app) },
+                            onDeny = { denyPending(app) },
+                        )
+                    }
+                }
                 item(key = "special_access_card") {
                     SpecialAccessCard(
-                        modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 8.dp),
                     )
                 }
 
@@ -545,7 +606,7 @@ fun ShellPermissionsPager(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Text("正在筛查需要 Shizuku / Shell 权限的应用…", style = MaterialTheme.typography.bodySmall)
+                                Text("正在读取已申请 / 已管理的应用…", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -557,13 +618,13 @@ fun ShellPermissionsPager(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = if (query.isBlank()) "没有检测到 Shizuku / Shell 目标应用" else "没有匹配“$query”的应用",
+                                text = if (query.isBlank()) "还没有应用主动申请或加入 Shell 管理" else "没有匹配“$query”的应用",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = if (query.isBlank()) {
-                                    "已自动排除游戏、普通工具和无关系统预装应用。可点右上角“系统应用”展开系统应用，或点“添加”手动搜索包名加入授权列表。"
+                                    "不会主动扫描全部应用。需要 Shell 的应用主动发起申请后会显示在页面顶部；也可以点右上角“添加”，校验包名与清单声明后加入管理。"
                                 } else {
                                     "试试应用名或包名中的其他关键词，或点“添加”手动搜索包名。"
                                 },
@@ -769,13 +830,90 @@ private fun ShellPermissionStatusCard(
                 )
                 Text(
                     text = if (active) {
-                        "${ShellActivation.uidLabel(context)} · 已授权 $authorizedApps 个应用 · 可管理 $totalApps 个应用"
+                        "${ShellActivation.uidLabel(context)} · 已授权 $authorizedApps 个应用 · 已管理 $totalApps 个应用"
                     } else {
-                        "请先完成无线调试配对与激活"
+                        "请先完成无线调试启动与激活"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = contentTint.copy(alpha = 0.78f),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingShellRequestRow(
+    app: ShellPermissionManager.AppItem,
+    onAllow: () -> Unit,
+    onDeny: () -> Unit,
+) {
+    val context = LocalContext.current
+    val appInfo = remember(app.packageName) {
+        runCatching { context.packageManager.getApplicationInfo(app.packageName, 0) }.getOrNull()
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = backgroundAwareColor(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (appInfo != null) {
+                    AppIconImage(
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)),
+                        applicationInfo = appInfo,
+                        label = app.label,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(backgroundAwareColor(MaterialTheme.colorScheme.surfaceContainerHigh)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(app.label.take(1).uppercase(Locale.ROOT), fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = app.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "主动申请 Shell 权限 · 已检查包名：${app.reasons.joinToString(" / ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDeny) { Text("拒绝") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = onAllow) { Text("允许并管理") }
             }
         }
     }
@@ -946,11 +1084,12 @@ private fun AlphabetIndexBar(
 private fun ManualAddCandidateDialog(
     context: android.content.Context,
     onDismiss: () -> Unit,
-    onAdded: (String) -> Unit,
+    onAdded: (String) -> String?,
 ) {
     var allApps by remember { mutableStateOf<List<ShellPermissionManager.InstalledApp>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         loading = true
         allApps = runCatching { ShellPermissionManager.listAllInstalledApps(context) }.getOrDefault(emptyList())
@@ -968,17 +1107,20 @@ private fun ManualAddCandidateDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "极少数漏检场景可按应用名或包名搜索并加入 Shell 授权列表；仅靠包名包含 shizuku 的应用不会自动误判。",
+                    "不会主动扫描全部应用。搜索并选择需要 Shell 的应用，系统会校验其包名与清单中的 Shizuku / Shell 声明后加入管理列表。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; error = null },
                     singleLine = true,
                     label = { Text("搜索应用名或包名") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
                 if (loading) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -993,7 +1135,10 @@ private fun ManualAddCandidateDialog(
                             Row(
                                 modifier = Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onAdded(app.packageName) }
+                                    .clickable {
+                                        val message = onAdded(app.packageName)
+                                        error = message
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1151,7 +1296,7 @@ private fun PermissionDetailDialog(
                         }
 
                         permissions.isEmpty() -> Text(
-                            text = "已判定为 Shizuku / Shell 目标应用；该应用未声明可由 Shell 管理的运行时权限。",
+                            text = "该应用未声明可由 Shell 管理的运行时权限；可在列表中保留其 Shell 管理记录。",
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.navigation3.LocalNavigator
 import com.sukisu.nova.ui.navigation3.Route
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Notifications
@@ -277,6 +278,12 @@ fun SettingPagerMiuix(
                             summary = stringResource(R.string.live_fps_desc_short),
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.LiveFps) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.whale_ai_title),
+                            summary = stringResource(R.string.whale_ai_desc),
+                            startAction = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.WhaleAi) },
                         )
                     }
 

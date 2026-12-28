@@ -35,6 +35,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object WhaleAi : Route
+
+    @Parcelize
+    @Serializable
     data object MoreSettings : Route
 
     @Parcelize

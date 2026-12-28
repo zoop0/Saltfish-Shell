@@ -1,9 +1,50 @@
 package com.sukisu.nova.adb
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
 
 class AdbLocalEndpointFinderTest {
+    @Test
+    fun parsesWirelessDebugSettingIntoThreeStates() {
+        assertEquals(1, AdbLocalEndpointFinder.parseWirelessDebugSetting("1"))
+        assertEquals(1, AdbLocalEndpointFinder.parseWirelessDebugSetting(" true "))
+        assertEquals(0, AdbLocalEndpointFinder.parseWirelessDebugSetting("0"))
+        assertEquals(0, AdbLocalEndpointFinder.parseWirelessDebugSetting("false"))
+        assertNull(AdbLocalEndpointFinder.parseWirelessDebugSetting(null))
+        assertNull(AdbLocalEndpointFinder.parseWirelessDebugSetting(""))
+        assertNull(AdbLocalEndpointFinder.parseWirelessDebugSetting("garbage"))
+    }
+
+    @Test
+    fun scanOnExplicitHostHonorsCancellation() {
+        val started = System.nanoTime()
+        val found = AdbLocalEndpointFinder.scanEphemeralPortsOn(
+            host = "127.0.0.1",
+            range = 32768..60999,
+            shouldCancel = { true },
+        )
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("cancelled scan must return no ports, got $found", found.isEmpty())
+        assertTrue("cancelled scan still ran for ${elapsedMs}ms", elapsedMs < 500)
+    }
+
+    @Test
+    fun scanOnExplicitHostFindsLoopbackListener() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val port = server.localPort
+            assertTrue("expected ephemeral port, got $port", port in 32768..60999)
+            val found = AdbLocalEndpointFinder.scanEphemeralPortsOn(
+                host = "127.0.0.1",
+                range = port..port,
+            )
+            assertTrue("listener $port not found in $found", found.contains(port))
+        }
+    }
+
     @Test
     fun parsesOnlyListeningTcpPorts() {
         val procNetTcp = """
@@ -30,5 +71,33 @@ class AdbLocalEndpointFinderTest {
         """.trimIndent()
 
         assertEquals(listOf(8080), AdbLocalEndpointFinder.parseListeningPorts(data))
+    }
+
+    @Test
+    fun fastEphemeralScanFindsOpenLoopbackListener() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val port = server.localPort
+            assertTrue("expected ephemeral port, got $port", port in 32768..60999)
+            val started = System.nanoTime()
+            val found = AdbLocalEndpointFinder.scanEphemeralPorts(port..port)
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("listener $port not found in $found", found.contains(port))
+            assertTrue("single-port scan took ${elapsedMs}ms", elapsedMs < 2000)
+        }
+    }
+
+    @Test
+    fun fullRangeScanIsFastAndSkipsClosedPorts() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            val port = server.localPort
+            assertTrue("expected ephemeral port, got $port", port in 32768..60999)
+            val started = System.nanoTime()
+            val found = AdbLocalEndpointFinder.scanEphemeralPorts(32768..60999)
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000
+            assertTrue("listener $port not found in full scan", found.contains(port))
+            val closed = (32768..60999).first { it !in found }
+            assertTrue("closed port $closed reported as open", closed !in found)
+            assertTrue("full scan took ${elapsedMs}ms", elapsedMs < 3000)
+        }
     }
 }

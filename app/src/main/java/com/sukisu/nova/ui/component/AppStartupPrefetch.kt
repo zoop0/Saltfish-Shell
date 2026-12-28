@@ -42,7 +42,8 @@ object AppStartupPrefetch {
 
     private var started = false
 
-    private var generation = 0
+    private var updateGeneration = 0
+    private var announcementGeneration = 0
 
     fun start(context: Context) {
         synchronized(this) {
@@ -52,18 +53,30 @@ object AppStartupPrefetch {
         refreshAll(context)
     }
 
+    fun isStarted(): Boolean = synchronized(this) { started }
+
     /** Full warm-up (announcements + stable + beta) in parallel. */
     fun refreshAll(context: Context) {
         val app = context.applicationContext
-        val gen = synchronized(this) { ++generation }
+        val (updateGen, announcementGen) = synchronized(this) {
+            ++updateGeneration to ++announcementGeneration
+        }
+        scope.launch { fetchAnnouncement(app, announcementGen) }
+        scope.launch { fetchUpdates(app, updateGen) }
+    }
+
+    /** Forces a fresh announcement fetch on every new Activity launch (even when the process stayed alive). */
+    fun refreshAnnouncement(context: Context) {
+        val app = context.applicationContext
+        val gen = synchronized(this) { ++announcementGeneration }
+        _state.update { it.copy(announcementReady = false) }
         scope.launch { fetchAnnouncement(app, gen) }
-        scope.launch { fetchUpdates(app, gen) }
     }
 
     /** Silent foreground-resume refresh for update manifests only. */
     fun refreshUpdates(context: Context) {
         val app = context.applicationContext
-        val gen = synchronized(this) { ++generation }
+        val gen = synchronized(this) { ++updateGeneration }
         scope.launch { fetchUpdates(app, gen) }
     }
 
@@ -71,7 +84,7 @@ object AppStartupPrefetch {
         val announcement = withTimeoutOrNull(FAST_DEADLINE_MS) {
             runCatching { AnnouncementRepository.fetch(context) }.getOrNull()
         }
-        if (gen != generation) return
+        if (gen != announcementGeneration) return
         _state.update { current ->
             current.copy(
                 announcementReady = true,
@@ -94,7 +107,7 @@ object AppStartupPrefetch {
             }
             stable.await() to beta.await()
         }
-        if (gen != generation) return
+        if (gen != updateGeneration) return
         _state.update { current ->
             val nextStable = when {
                 stableResult == null -> current.stableCandidate

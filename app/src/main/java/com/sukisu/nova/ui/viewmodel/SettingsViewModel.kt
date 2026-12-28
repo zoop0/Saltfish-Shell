@@ -1394,9 +1394,12 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 // non-visual layout/interaction options stay under the user's choice.
                 options.copy(
                     colors = true,
+                    customColors = true,
                     backgroundImage = true,
                     backgroundAppearance = true,
                     imageEffects = true,
+                    bottomBarIcons = true,
+                    appIcon = true,
                     stickers = false,
                     homeCardDisplay = false,
                     customTexts = false,

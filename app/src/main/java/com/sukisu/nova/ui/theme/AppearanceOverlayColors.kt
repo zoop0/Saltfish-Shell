@@ -47,8 +47,10 @@ fun Colors.withAppearance(tokens: ResolvedColorTokens?): Colors {
         disabledOnSurface = textDisabled ?: disabledOnSurface,
         disabledOnSecondary = textDisabled ?: disabledOnSecondary,
         disabledOnSecondaryVariant = textDisabled ?: disabledOnSecondaryVariant,
-        surface = surfaceColor ?: surface,
-        background = surfaceColor ?: background,
+        // Base full-screen surface roles must stay opaque: a translucent token here
+        // would stack a second white veil over the wallpaper and wash the theme out.
+        surface = surfaceColor?.copy(alpha = 1f) ?: surface,
+        background = surfaceColor?.copy(alpha = 1f) ?: background,
         surfaceContainer = card ?: surfaceContainer,
         surfaceContainerHigh = card ?: surfaceContainerHigh,
         surfaceContainerHighest = card ?: surfaceContainerHighest,
@@ -79,8 +81,8 @@ fun ColorScheme.withAppearance(tokens: ResolvedColorTokens?): ColorScheme {
         onBackground = textPrimary ?: onBackground,
         onSurface = textPrimary ?: onSurface,
         onSurfaceVariant = textSecondary ?: onSurfaceVariant,
-        surface = surfaceColor ?: surface,
-        background = surfaceColor ?: background,
+        surface = surfaceColor?.copy(alpha = 1f) ?: surface,
+        background = surfaceColor?.copy(alpha = 1f) ?: background,
         surfaceContainer = card ?: surfaceContainer,
         surfaceContainerLow = card ?: surfaceContainerLow,
         surfaceContainerHigh = card ?: surfaceContainerHigh,

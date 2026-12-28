@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <permission
+        android:name="com.sukisu.nova.permission.BIND_ADB_PLUGIN"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="com.sukisu.nova.permission.BIND_ADB_PLUGIN" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/plugin_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PluginEntry">
+
+        <!-- 新版本不声明 LAUNCHER：桌面图标沿用 Saltfish Shell 的原始图标，
+             由主应用在点击「开始连接/无线调试」时显式启动配对页。 -->
+        <service
+            android:name=".AdbPluginService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="com.sukisu.nova.permission.BIND_ADB_PLUGIN"
+            android:process=":adbplugin" />
+
+        <!-- 同签名兼容服务：主应用正常优先绑定带签名权限的 AdbPluginService；
+             若个别 ROM 对跨应用 signature 权限绑定异常，则回退到此服务，
+             服务内部仍逐个 Binder 调用校验调用方签名，非同一签名一律拒绝。 -->
+        <service
+            android:name=".AdbPluginCompatService"
+            android:enabled="true"
+            android:exported="true"
+            android:process=":adbplugin" />
+
+        <!-- 无线调试启动页（含全部检测/扫描/配对/连接步骤）完全位于插件 APK 内。
+             主应用通过显式 ComponentName 启动，不向桌面暴露入口。 -->
+        <activity
+            android:name=".AdbStartupActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+            android:exported="true"
+            android:label="@string/startup_title"
+            android:theme="@style/Theme.PluginCompose" />
+
+        <!-- Legacy entry kept exported for old launchers/shortcuts: redirects to
+             Saltfish Shell instead of crashing. -->
+        <activity
+            android:name=".LegacyPluginEntryActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.PluginEntry" />
+    </application>
+</manifest>

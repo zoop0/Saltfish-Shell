@@ -27,6 +27,7 @@ import java.nio.ByteOrder
 import javax.net.ssl.SSLSocket
 
 class AdbShellV2UnsupportedException(message: String) : IOException(message)
+class AdbAuthRequiredException(message: String = "ADB key is not authorized on this device") : IOException(message)
 
 sealed interface AdbShellV2Packet {
     data class Output(val isStderr: Boolean, val bytes: ByteArray) : AdbShellV2Packet
@@ -83,7 +84,7 @@ class AdbClient(
     private val input get() = if (useTls) requireNotNull(tlsInput) else requireNotNull(plainInput)
     private val output get() = if (useTls) requireNotNull(tlsOutput) else requireNotNull(plainOutput)
 
-    fun connect() {
+    fun connect(allowAuthPrompt: Boolean = true) {
         // Android 11+ wireless debugging starts with CNXN and upgrades to TLS
         // when adbd replies A_STLS. Android 10 and below (adb tcpip 5555) use
         // the classic plaintext CNXN -> AUTH RSA -> CNXN flow. Negotiate from
@@ -113,6 +114,9 @@ class AdbClient(
             write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
             message = read()
             if (message.command != A_CNXN) {
+                if (!allowAuthPrompt) {
+                    throw AdbAuthRequiredException()
+                }
                 // Unknown key: send the public key and wait for the user to
                 // accept "Allow USB debugging?" on the phone. Give the dialog
                 // enough time instead of timing out after 12 seconds.
@@ -130,6 +134,44 @@ class AdbClient(
         runCatching { socket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
         runCatching { tlsSocket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
         Log.i(TAG, "ADB connection established to $host:$port (tls=$useTls)")
+    }
+
+    /**
+     * Lightweight ADB endpoint probe for the Moonbow-style "检测 ADB 端口" step.
+     * It stops right after CNXN/A_STLS/A_AUTH is observed, never waits for the
+     * 60-second on-device authorization prompt, and always closes its socket.
+     */
+    fun probeEndpoint(
+        connectTimeoutMs: Int = 650,
+        readTimeoutMs: Int = 1_000,
+    ): Boolean {
+        val raw = Socket()
+        try {
+            raw.tcpNoDelay = true
+            raw.connect(InetSocketAddress(host, port), connectTimeoutMs)
+            raw.soTimeout = readTimeoutMs
+            socket = raw
+            plainInput = DataInputStream(raw.getInputStream())
+            plainOutput = DataOutputStream(raw.getOutputStream())
+            write(A_CNXN, A_VERSION, A_MAXDATA, "host::")
+            var message = read()
+            if (message.command == A_STLS) {
+                write(A_STLS, A_STLS_VERSION, 0)
+                val tls = key.sslContext.socketFactory.createSocket(raw, host, port, true) as SSLSocket
+                tls.soTimeout = readTimeoutMs
+                tls.startHandshake()
+                tlsSocket = tls
+                tlsInput = DataInputStream(tls.inputStream)
+                tlsOutput = DataOutputStream(tls.outputStream)
+                useTls = true
+                message = read()
+            }
+            return message.command == A_AUTH || message.command == A_CNXN
+        } catch (_: Throwable) {
+            return false
+        } finally {
+            close()
+        }
     }
 
     fun shellCommand(command: String, listener: ((ByteArray) -> Unit)? = null) =

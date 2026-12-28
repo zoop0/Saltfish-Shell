@@ -5,13 +5,19 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.os.UserManager
 import android.system.Os
 import android.util.Log
 import androidx.lifecycle.ViewModelStore
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelStoreOwner
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiHost
+import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.ShellUptime
+import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ui.util.BuiltinAppIcons
 import kotlinx.coroutines.CoroutineScope
@@ -62,9 +68,11 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
     override fun onCreate() {
         super.onCreate()
         ksuApp = this
+        AdbPluginManager.init(this)
         if (AiFeatureBridge.isAvailable) AiFeatureBridge.install(ManagerAiHost(this))
 
         if (!isUserUnlocked()) return
+        launcherRestoreScope.launch { restorePluginSessionIfNeeded() }
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
@@ -115,4 +123,33 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
 
     override val viewModelStore: ViewModelStore
         get() = appViewModelStore
+
+    /**
+     * 应用进程重启后，ADB 连接仍保存在已激活的咸鱼 ADB 插件进程内。
+     * 这里重新绑定插件并执行真实的 `id` 校验（uid=2000），验证成功后恢复 Shell 会话与前台保活通知；
+     * 若插件进程已不存在或连接失效，则清除会话，让界面如实显示未激活。
+     */
+    private suspend fun restorePluginSessionIfNeeded() {
+        val prefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean("activated", false)) return
+        if (prefs.getString("backend", "") != "adb_shell") return
+        val savedBoot = prefs.getInt("activation_boot_count", -1)
+        val currentBoot = runCatching {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+        if (savedBoot >= 0 && currentBoot >= 0 && savedBoot != currentBoot) return
+        if (AdbPluginManager.quickCompatibilityError() != 0) return
+        if (!AdbPluginManager.ensureBoundSync(9000L)) return
+        AdbSessionManager.installPluginSession()
+        val probe = AdbPluginManager.executeBlocking("id", 9000L)
+        val uid = Regex("uid=(\\d+)").find(probe.json?.optString("stdout").orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+        if (!probe.ok || uid != 2000) {
+            Log.w(TAG, "Plugin session restore rejected: code=${probe.code}, uid=$uid")
+            AdbSessionManager.close()
+            return
+        }
+        runCatching {
+            ContextCompat.startForegroundService(this, AdbPairingService.holdIntent(this))
+        }
+    }
 }

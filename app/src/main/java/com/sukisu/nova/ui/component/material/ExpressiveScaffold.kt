@@ -15,6 +15,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.sukisu.nova.ui.theme.isInDarkTheme
 import com.sukisu.nova.ui.component.TopBarVeil
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
 import com.sukisu.nova.ui.theme.LocalEnableProgressiveBlur
@@ -113,5 +114,6 @@ fun expressiveTopAppBarColors(
     return TopAppBarDefaults.topAppBarColors(
         containerColor = resolvedContainerColor,
         scrolledContainerColor = resolvedScrolledContainerColor,
+        titleContentColor = if (isInDarkTheme()) Color.White else Color.Black,
     )
 }

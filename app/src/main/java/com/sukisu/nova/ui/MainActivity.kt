@@ -133,6 +133,7 @@ import com.sukisu.nova.ui.screen.executemoduleaction.ExecuteModuleActionScreen
 import com.sukisu.nova.ui.screen.flash.FlashScreen
 import com.sukisu.nova.ui.screen.home.HomePager
 import com.sukisu.nova.ui.screen.home.ShellPermissionsPager
+import com.sukisu.nova.ui.screen.whaleai.WhaleAiScreen
 import com.sukisu.nova.ui.screen.home.StatusPager
 import com.sukisu.nova.ui.screen.install.InstallScreen
 import com.sukisu.nova.ui.screen.kernelmodules.KernelModulesScreen
@@ -208,7 +209,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Start backend warm-up immediately; screens only consume its cached
         // StateFlow, so there is no network wait after the splash.
+        val backendPrefetchAlreadyStarted = AppStartupPrefetch.isStarted()
         AppStartupPrefetch.start(applicationContext)
+        // Reopening the app while the foreground service kept the process alive must
+        // still pick up a freshly published announcement.
+        if (backendPrefetchAlreadyStarted) AppStartupPrefetch.refreshAnnouncement(applicationContext)
         if (ThemeTrialManager.isActive(this)) {
             ViewModelProvider(this)[SettingsViewModel::class.java]
                 .restoreThemeTrial(this, taskId)
@@ -400,7 +405,15 @@ class MainActivity : ComponentActivity() {
                             entry<Route.DisplayScale>(swipeDismiss = swipeDismiss) { DisplayScaleScreen(onBack = { navigator.pop() }) }
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
-                            entry<Route.Activation>(swipeDismiss = swipeDismiss) { ActivationScreen(onBack = { navigator.pop() }) }
+                            entry<Route.Activation>(swipeDismiss = swipeDismiss) {
+                                ActivationScreen(
+                                    onBack = { navigator.pop() },
+                                    onFinished = {
+                                        viewModel.setSelectedMainPage(0)
+                                        navigator.navigateTo(Route.Main)
+                                    },
+                                )
+                            }
                             entry<Route.NoDebugActivation>(swipeDismiss = swipeDismiss) { NoDebugActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
@@ -494,6 +507,7 @@ class MainActivity : ComponentActivity() {
                                 entry<Route.SuSFS>(swipeDismiss = swipeDismiss)  { key -> SuSFSScreen(key.tab) }
                                 entry<Route.Tool>(swipeDismiss = swipeDismiss)  { ToolsScreen() }
                                 entry<Route.Terminal>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, onOpenCommandStore = { navigator.push(CommandStoreRoute()) }) }
+                                entry<Route.WhaleAi>(swipeDismiss = swipeDismiss) { WhaleAiScreen(onBack = { navigator.pop() }) }
                                 entry<Route.UmountManager>(swipeDismiss = swipeDismiss)  { UmountManagerScreen() }
                                 entry<Route.KernelModules>(swipeDismiss = swipeDismiss)  { KernelModulesScreen() }
                                 entry<Route.DynamicManagers>(swipeDismiss = swipeDismiss) { DynamicManagersScreen() }

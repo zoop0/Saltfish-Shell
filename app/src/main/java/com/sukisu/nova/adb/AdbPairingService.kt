@@ -51,6 +51,7 @@ class AdbPairingService : Service() {
     companion object {
         const val ACTION_START = "com.sukisu.nova.adb.START_PAIRING"
         private const val ACTION_RECONNECT = "com.sukisu.nova.adb.RECONNECT_PAIRING"
+        private const val ACTION_HOLD = "com.sukisu.nova.adb.HOLD_CONNECTED"
         private const val ACTION_REPLY = "com.sukisu.nova.adb.REPLY_PAIRING"
         private const val ACTION_DISCONNECT = "com.sukisu.nova.adb.DISCONNECT"
         private const val ACTION_REPAIR = "com.sukisu.nova.adb.REPAIR_PAIRING"
@@ -86,6 +87,7 @@ class AdbPairingService : Service() {
         fun replyIntent(context: Context, host: String, port: Int, code: String) = Intent(context, AdbPairingService::class.java)
             .setAction(ACTION_REPLY).putExtra(EXTRA_HOST, host).putExtra(EXTRA_PORT, port).putExtra(EXTRA_CODE, code)
         fun startIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_START)
+        fun holdIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_HOLD)
         fun reconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_RECONNECT)
         fun disconnectIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_DISCONNECT)
         fun repairIntent(context: Context) = Intent(context, AdbPairingService::class.java).setAction(ACTION_REPAIR)
@@ -189,6 +191,20 @@ class AdbPairingService : Service() {
             ACTION_DISCONNECT -> {
                 disconnectEverything()
                 return START_NOT_STICKY
+            }
+            ACTION_HOLD -> {
+                // Moonbow-style startup already detected the port, paired if
+                // needed, connected and verified UID 2000. Only keep the verified
+                // transport alive in the foreground until the user disconnects.
+                runCatching {
+                    startAsForeground(connectedNotification(getString(R.string.activation_connected)))
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putString("state", "connected")
+                        .putString("result", getString(R.string.activation_connected))
+                        .putBoolean(KEY_NEEDS_WIRELESS, false)
+                        .apply()
+                    startKeepAlive()
+                }
             }
             ACTION_START -> {
                 val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
@@ -651,8 +667,9 @@ class AdbPairingService : Service() {
             while (isActive) {
                 delay(20_000L)
                 if (!AdbSessionManager.isConnected() || AdbSessionManager.isRootBackend()) break
-                if (ShellTargetScanner.isScanning || ShellPermissionManager.isListing) continue
-                if (!AdbSessionManager.ping()) {
+                if (ShellTargetScanner.isScanning || ShellPermissionManager.isListing || ShellPermissionManager.isMutating) continue
+                val alive = runCatching { AdbSessionManager.ping() }.getOrDefault(true)
+                if (!alive) {
                     Log.w("SaltfishAdbPairing", "ADB keepalive stopped: transport is gone")
                     break
                 }

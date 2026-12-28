@@ -1,0 +1,100 @@
+@file:Suppress("UnstableApiUsage")
+
+plugins {
+    alias(libs.plugins.agp.app)
+    alias(libs.plugins.compose.compiler)
+}
+
+val androidCompileSdkVersion = rootProject.extra["androidCompileSdkVersion"] as Int
+val androidCompileSdkVersionMinor = rootProject.extra["androidCompileSdkVersionMinor"] as Int
+val androidBuildToolsVersion = rootProject.extra["androidBuildToolsVersion"] as String
+val androidMinSdkVersion = rootProject.extra["androidMinSdkVersion"] as Int
+val androidTargetSdkVersion = rootProject.extra["androidTargetSdkVersion"] as Int
+val androidSourceCompatibility = rootProject.extra["androidSourceCompatibility"] as JavaVersion
+val androidTargetCompatibility = rootProject.extra["androidTargetCompatibility"] as JavaVersion
+
+// The plugin deliberately reuses Saltfish Shell's own launcher artwork. Pull the
+// binary assets from the app module at build time so the plugin APK ships the
+// exact same icon without duplicating binaries in the source tree.
+val pluginGeneratedIconRes = layout.buildDirectory.dir("generated/pluginIconRes")
+val copyPluginIcons by tasks.registering(Copy::class) {
+    from("../app/src/main/res/drawable-nodpi/ic_launcher_standard.webp") { into("drawable-nodpi") }
+    from("../app/src/main/res/drawable-xxxhdpi/ic_launcher_fish_art.png") { into("drawable-xxxhdpi") }
+    from("../app/src/main/res/mipmap-hdpi/ic_launcher.webp") { into("mipmap-hdpi") }
+    from("../app/src/main/res/mipmap-mdpi/ic_launcher.webp") { into("mipmap-mdpi") }
+    from("../app/src/main/res/mipmap-xhdpi/ic_launcher.webp") { into("mipmap-xhdpi") }
+    from("../app/src/main/res/mipmap-xxhdpi/ic_launcher.webp") { into("mipmap-xxhdpi") }
+    from("../app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp") { into("mipmap-xxxhdpi") }
+    into(pluginGeneratedIconRes)
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Resources")) {
+        dependsOn(copyPluginIcons)
+    }
+}
+
+android {
+    namespace = "com.sukisu.nova.adbplugin"
+
+    compileSdk {
+        version =
+            release(androidCompileSdkVersion) {
+                minorApiLevel = androidCompileSdkVersionMinor
+            }
+    }
+    buildToolsVersion = androidBuildToolsVersion
+
+    defaultConfig {
+        applicationId = "com.sukisu.nova.adbplugin"
+        minSdk = androidMinSdkVersion
+        targetSdk = androidTargetSdkVersion
+        versionCode = 10102
+        versionName = "1.1.2"
+    }
+
+    sourceSets.getByName("main").res.srcDir(pluginGeneratedIconRes)
+
+    buildFeatures {
+        aidl = true
+        buildConfig = true
+        compose = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Must use the same signing certificate as Saltfish Shell so the
+            // signature-level BIND_ADB_PLUGIN permission and APK verification pass.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = androidSourceCompatibility
+        targetCompatibility = androidTargetCompatibility
+    }
+
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = false
+    }
+}
+
+base {
+    archivesName.set("Saltfish_ADB_Plugin_1.1.2")
+}
+
+dependencies {
+    implementation("org.conscrypt:conscrypt-android:2.5.2")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.navigationevent.compose)
+}

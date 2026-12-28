@@ -170,7 +170,7 @@ object ShellTargetScanner {
     private fun versionCodeOf(pkg: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else pkg.versionCode.toLong()
 
-    private fun detectPackage(pkg: PackageInfo, info: ApplicationInfo, isSystem: Boolean): ScanResult {
+    private fun manifestReasons(pkg: PackageInfo, info: ApplicationInfo): List<String> {
         val reasons = mutableListOf<String>()
         val permissions = pkg.requestedPermissions.orEmpty()
         if (permissions.any { it in SHIZUKU_PERMISSIONS || it.startsWith(SHIZUKU_PERMISSION_PREFIX) }) {
@@ -203,8 +203,32 @@ object ShellTargetScanner {
             pkg.receivers?.any { metaContainsShizuku(it.metaData) } == true ||
             pkg.providers?.any { metaContainsShizuku(it.metaData) } == true
         if (metaHit) reasons.add("元数据")
+        return reasons.distinct()
+    }
 
-        if (reasons.isNotEmpty()) return ScanResult(true, reasons.distinct())
+    /** Fast manifest-only check (no DEX scan) for a package that requested Shell. */
+    fun manifestReasons(context: Context, packageName: String): List<String> {
+        val flags = android.content.pm.PackageManager.GET_PERMISSIONS or
+            android.content.pm.PackageManager.GET_ACTIVITIES or
+            android.content.pm.PackageManager.GET_SERVICES or
+            android.content.pm.PackageManager.GET_RECEIVERS or
+            android.content.pm.PackageManager.GET_PROVIDERS or
+            android.content.pm.PackageManager.GET_META_DATA
+        val pkg = runCatching { context.packageManager.getPackageInfo(packageName, flags) }.getOrNull()
+            ?: return emptyList()
+        val info = pkg.applicationInfo ?: return emptyList()
+        return manifestReasons(pkg, info)
+    }
+
+    fun isGamePackage(context: Context, packageName: String): Boolean {
+        val info = runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.getOrNull()
+            ?: return false
+        return isGameApp(info) || GAME_PACKAGE.containsMatchIn(packageName.lowercase(Locale.ROOT))
+    }
+
+    private fun detectPackage(pkg: PackageInfo, info: ApplicationInfo, isSystem: Boolean): ScanResult {
+        val reasons = manifestReasons(pkg, info).toMutableList()
+        if (reasons.isNotEmpty()) return ScanResult(true, reasons)
 
         val dex = scanDex(info)
         if (dex.shizuku) {
@@ -446,6 +470,31 @@ object ShellTargetScanner {
         if (current.addAll(legacy)) {
             prefs.edit().putStringSet(KEY_HISTORY, current).apply()
         }
+    }
+
+    /** Packages the user already added or authorized, plus a new active request. */
+    fun trackedPackages(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val result = linkedSetOf<String>()
+        result += prefs.getStringSet(KEY_HISTORY, emptySet()).orEmpty()
+        result += prefs.getStringSet(KEY_MANUAL, emptySet()).orEmpty()
+        val permissions = context.getSharedPreferences("saltfish_shell_permissions", Context.MODE_PRIVATE)
+        result += permissions.getStringSet("granted_packages", emptySet()).orEmpty()
+        result += permissions.getStringSet("approved_packages", emptySet()).orEmpty()
+        return result
+    }
+
+    fun isManualCandidate(context: Context, packageName: String): Boolean =
+        packageName in context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_MANUAL, emptySet()).orEmpty()
+
+    fun removeFromTracked(context: Context, packageName: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val manual = prefs.getStringSet(KEY_MANUAL, emptySet()).orEmpty().toMutableSet().apply { remove(packageName) }
+        val history = prefs.getStringSet(KEY_HISTORY, emptySet()).orEmpty().toMutableSet().apply { remove(packageName) }
+        val ignored = prefs.getStringSet(KEY_IGNORED, emptySet()).orEmpty().toMutableSet().apply { add(packageName) }
+        prefs.edit().putStringSet(KEY_MANUAL, manual).putStringSet(KEY_HISTORY, history)
+            .putStringSet(KEY_IGNORED, ignored).apply()
     }
 
     fun recordAuthorized(context: Context, packageName: String, grantedAny: Boolean) {

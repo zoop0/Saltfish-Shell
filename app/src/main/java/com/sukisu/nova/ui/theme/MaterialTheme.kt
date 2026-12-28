@@ -70,8 +70,12 @@ fun MaterialExpressivePalette(
             overlaidScheme.withSurfaceOpacity(cardAlpha)
         }
     }
+    val readableScheme = remember(finalScheme, darkTheme) {
+        val titleColor = if (darkTheme) Color.White else Color.Black
+        finalScheme.copy(onSurface = titleColor, onBackground = titleColor)
+    }
     MaterialExpressiveTheme(
-        colorScheme = finalScheme,
+        colorScheme = readableScheme,
         motionScheme = MotionScheme.expressive(),
         shapes = Shapes,
         typography = Typography,
@@ -118,14 +122,18 @@ fun MaterialKernelSUTheme(
         val overlaid = animatedColorScheme.withAppearance(overlayTokens)
         if (hasCustomBackground) overlaid.withSurfaceOpacity(cardAlpha) else overlaid
     }
+    val readableScheme = remember(overlaidScheme, darkTheme) {
+        val titleColor = if (darkTheme) Color.White else Color.Black
+        overlaidScheme.copy(onSurface = titleColor, onBackground = titleColor)
+    }
 
     MaterialExpressiveTheme(
-        colorScheme = overlaidScheme,
+        colorScheme = readableScheme,
         motionScheme = MotionScheme.expressive(),
         shapes = Shapes,
         typography = Typography,
         content = {
-            MonetColorsProvider.UpdateCss(overlaidScheme)
+            MonetColorsProvider.UpdateCss(readableScheme)
             content()
         }
     )
@@ -142,8 +150,8 @@ fun MaterialKernelSUTheme(
 private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme = copy(
     surfaceContainerLow = surfaceContainerLow.copy(alpha = alpha),
     surfaceContainer = surfaceContainer.copy(alpha = alpha),
-    // Dialogs/popups use high-emphasis containers; keep them bright enough to read
-    // even when the theme-store opacity is very low.
-    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = maxOf(alpha, 0.94f)),
-    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = maxOf(alpha, 0.94f)),
+    // Dialogs/popups use high-emphasis containers; keep them readable without
+    // snapping back to a near-opaque white card that makes the page look overexposed.
+    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = maxOf(alpha, 0.86f)),
+    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = maxOf(alpha, 0.92f)),
 )

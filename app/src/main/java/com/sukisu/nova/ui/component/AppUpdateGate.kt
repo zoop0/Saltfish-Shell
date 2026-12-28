@@ -73,13 +73,21 @@ fun AppUpdateGate(enabled: Boolean) {
     }
 
     val channelReady = if (betaChannel) startupState.betaReady else startupState.stableReady
-    val channelCandidate = if (betaChannel) startupState.betaCandidate else startupState.stableCandidate
+    // Only the single newest build of the selected channel may prompt. Older
+    // cached candidates (or a manifest that still points at the installed
+    // build) are ignored so updating once never triggers a second prompt.
+    val channelCandidate = (if (betaChannel) startupState.betaCandidate else startupState.stableCandidate)
+        ?.takeIf { it.versionCode > BuildConfig.VERSION_CODE.toLong() }
 
     LaunchedEffect(enabled, channelReady, channelCandidate?.versionCode, channelCandidate?.forceUpdate, betaChannel) {
         if (!enabled || BuildConfig.IS_PR_BUILD || !channelReady) return@LaunchedEffect
         val candidate = channelCandidate
-        val effectiveForce = candidate != null && !betaChannel && candidate.forceUpdate
-        if (candidate != null && (effectiveForce || candidate.versionCode != skippedVersionCode)) {
+        if (candidate == null) {
+            update = null
+            return@LaunchedEffect
+        }
+        val effectiveForce = !betaChannel && candidate.forceUpdate
+        if (effectiveForce || candidate.versionCode != skippedVersionCode) {
             updateIsBeta = betaChannel
             update = candidate
         }
@@ -112,7 +120,7 @@ fun AppUpdateGate(enabled: Boolean) {
         }
     }
 
-    val currentUpdate = update ?: return
+    val currentUpdate = update?.takeIf { it.versionCode > BuildConfig.VERSION_CODE.toLong() } ?: return
     val sheet: @Composable () -> Unit = {
         AppUpdateBottomSheet(
             update = currentUpdate,

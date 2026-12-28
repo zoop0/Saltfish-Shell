@@ -32,6 +32,7 @@ dependencyResolutionManagement {
 rootProject.name = "saltfish-shell"
 include(":app")
 include(":ai-api")
+include(":adb-plugin")
 
 // The full assistant is optional: drop the module (or build the AAR into
 // app/libs) and the host keeps compiling with every AI entry hidden.
