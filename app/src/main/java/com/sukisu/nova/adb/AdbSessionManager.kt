@@ -133,14 +133,13 @@ object AdbSessionManager {
             }
             val failures = synchronized(stateLock) {
                 pluginPingFailures += 1
-                if (pluginPingFailures >= 2 && pluginActive) {
-                    pluginActive = false
-                }
                 pluginPingFailures
             }
-            // 第一次失败仍返回 true，让保活循环继续跑并在下一轮再次尝试；
-            // 只有连续两轮都失败才真正判定断开。
-            return@synchronized failures < 2
+            // 插件会在真实命令失败时按已保存端口自动重连。保活探测偶发失败
+            // （例如权限变更、设备负载高或扫描期间）不能撤销已授予的 Shell 会话；
+            // 只有用户明确执行“断开连接”时才清除 pluginActive。
+            Log.w("AdbSessionManager", "Plugin keep-alive probe failed ($failures); preserving activation")
+            return@synchronized true
         }
         val active = synchronized(stateLock) { client } ?: return@synchronized false
         val marker = "__SALTFISH_ADB_HEALTH__"
