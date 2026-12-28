@@ -41,7 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -369,14 +369,16 @@ fun MoreSettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (pluginDownloading) {
-                        LinearProgressIndicator(
+                        Text(
+                            stringResource(
+                                R.string.update_plugin_downloading,
+                            ) + " " + "${(pluginProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        )
+                        LinearWavyProgressIndicator(
                             progress = { pluginProgress.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(
-                            "${(pluginProgress.coerceIn(0f, 1f) * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                     pluginError?.let {
@@ -385,40 +387,41 @@ fun MoreSettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = !pluginDownloading,
-                    onClick = {
-                        pluginDownloading = true
-                        pluginError = null
-                        pluginProgress = 0f
-                        scope.launch {
-                            val result = AdbPluginManager.downloadAndInstallPlugin { done, total ->
-                                if (total > 0L) {
-                                    scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                if (!pluginDownloading) {
+                    TextButton(
+                        enabled = true,
+                        onClick = {
+                            pluginDownloading = true
+                            pluginError = null
+                            pluginProgress = 0f
+                            scope.launch {
+                                val result = AdbPluginManager.downloadAndInstallPlugin { done, total ->
+                                    if (total > 0L) {
+                                        scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                                    }
+                                }
+                                pluginDownloading = false
+                                result.onSuccess {
+                                    pluginDialogVisible = false
+                                    pluginVersion = AdbPluginManager.installedVersionName()
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_installer_opened))
+                                    }
+                                }.onFailure { error ->
+                                    pluginError = error.message ?: "插件更新失败"
                                 }
                             }
-                            pluginDownloading = false
-                            result.onSuccess {
-                                pluginDialogVisible = false
-                                pluginVersion = AdbPluginManager.installedVersionName()
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_installer_opened))
-                                }
-                            }.onFailure { error ->
-                                pluginError = error.message ?: "插件更新失败"
-                            }
-                        }
-                    },
-                ) {
-                    Text(
-                        if (pluginDownloading) stringResource(R.string.update_plugin_downloading)
-                        else stringResource(R.string.update_plugin_install)
-                    )
+                        },
+                    ) {
+                        Text(stringResource(R.string.update_plugin_install))
+                    }
                 }
             },
             dismissButton = {
-                TextButton(enabled = !pluginDownloading, onClick = { pluginDialogVisible = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                if (!pluginDownloading) {
+                    TextButton(onClick = { pluginDialogVisible = false }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
                 }
             },
         )

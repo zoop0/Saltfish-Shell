@@ -429,7 +429,7 @@ fun HomePager(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(shape = RoundedCornerShape(12.dp), color = activePrimaryContainer) {
+                Surface(shape = RoundedCornerShape(12.dp), color = backgroundAwareColor(activePrimaryContainer)) {
                     Icon(Icons.Rounded.Favorite, contentDescription = null,
                         modifier = Modifier.padding(12.dp), tint = activeOnPrimaryContainer)
                 }
@@ -513,7 +513,7 @@ private fun MaterialShellHeroCard(
         shape = heroShape,
         color = if (hasCardImage) Color.Transparent else backgroundAwareColor(containerColor),
         contentColor = contentColor,
-        shadowElevation = 12.dp,
+        shadowElevation = 0.dp,
         onClick = onClick,
     ) {
         BoxWithConstraints(
@@ -599,7 +599,6 @@ private fun MiuixShellHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(172.dp)
-            .shadow(10.dp, heroShape, clip = false)
             .clip(heroShape)
             .then(
                 if (cardImagePainter != null) Modifier.drawPainterCover(cardImagePainter) else Modifier
@@ -712,68 +711,36 @@ internal fun ThemeCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> {
-            val colors = MiuixTheme.colorScheme
-            val background = tint ?: colors.surfaceContainer
-            val foreground = contentTint ?: colors.onSurface
-            val shape = RoundedCornerShape(shapeRadius)
-            AppCard(
-                modifier = modifier.shadow(3.dp, shape, clip = false).clip(shape),
-                cornerRadius = shapeRadius,
-                insideMargin = PaddingValues(0.dp),
-                colors = MiuixCardDefaults.defaultColors(
-                    color = backgroundAwareColor(background),
-                    contentColor = foreground,
-                ),
-                pressFeedbackType = if (onClick != null) PressFeedbackType.Tilt else PressFeedbackType.None,
-                showIndication = onClick != null,
-                onClick = onClick,
-            ) {
-                CompositionLocalProvider(LocalContentColor provides foreground) {
-                    content()
-                }
-            }
-        }
-        UiMode.Material -> {
-            val colors = MaterialTheme.colorScheme
-            val background = tint ?: colors.surfaceBright
-            val foreground = contentTint ?: colors.onSurface
-            val shape = RoundedCornerShape(shapeRadius)
-            val containerColor = backgroundAwareColor(background)
-            if (onClick != null) {
-                Card(
-                    modifier = modifier,
-                    shape = shape,
-                    onClick = onClick,
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = elevation,
-                        pressedElevation = 2.dp,
-                    ),
-                    colors = CardDefaults.cardColors(
-                        containerColor = containerColor,
-                        contentColor = foreground,
-                    ),
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides foreground) {
-                        content()
-                    }
-                }
-            } else {
-                Card(
-                    modifier = modifier,
-                    shape = shape,
-                    elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-                    colors = CardDefaults.cardColors(
-                        containerColor = containerColor,
-                        contentColor = foreground,
-                    ),
-                ) {
-                    CompositionLocalProvider(LocalContentColor provides foreground) {
-                        content()
-                    }
-                }
-            }
+    // Deliberately a plain Box instead of Miuix Card / Material Card:
+    // Miuix's squircle background and the elevation/shadow layer produced a
+    // second, inset light rectangle on some OEM Android 12 builds (RMX3571).
+    // A single rounded background keeps the card fully translucent and lets the
+    // page wallpaper show through the whole surface.
+    val uiMode = LocalUiMode.current
+    val shape = RoundedCornerShape(shapeRadius)
+    val background = when (uiMode) {
+        UiMode.Miuix -> tint ?: MiuixTheme.colorScheme.surfaceContainer
+        UiMode.Material -> tint ?: MaterialTheme.colorScheme.surfaceBright
+    }
+    val foreground = contentTint ?: when (uiMode) {
+        UiMode.Miuix -> MiuixTheme.colorScheme.onSurface
+        UiMode.Material -> MaterialTheme.colorScheme.onSurface
+    }
+    val containerColor = backgroundAwareColor(background)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor, shape)
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            ),
+        propagateMinConstraints = true,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides foreground) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                content = content,
+            )
         }
     }
 }

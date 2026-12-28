@@ -308,18 +308,18 @@ internal fun ThemePreviewMaterial(
         paletteStyle = spec.paletteStyle,
         colorSpec = spec.colorSpec,
     )
-    val hasCustomBackground = spec.backgroundPath.isNotEmpty()
-    // Matches MaterialKernelSUTheme: default Card/Surface containers bypass backgroundAwareColor().
-    val previewScheme = remember(colorScheme, hasCustomBackground, spec.cardAlpha) {
-        if (!hasCustomBackground) {
-            colorScheme
-        } else {
-            colorScheme.copy(
-                surfaceBright = colorScheme.surfaceBright.copy(alpha = spec.cardAlpha),
-                surfaceContainerLowest = colorScheme.surfaceContainerLowest.copy(alpha = spec.cardAlpha),
-                surfaceContainerHighest = colorScheme.surfaceContainerHighest.copy(alpha = spec.cardAlpha),
-            )
-        }
+    // Match the runtime theme: every card container follows ThemeStore opacity,
+    // even when the preview has no wallpaper file attached.
+    val previewScheme = remember(colorScheme, spec.cardAlpha) {
+        val a = spec.cardAlpha.coerceIn(0f, 1f)
+        colorScheme.copy(
+            surfaceBright = colorScheme.surfaceBright.copy(alpha = a),
+            surfaceContainerLowest = colorScheme.surfaceContainerLowest.copy(alpha = a),
+            surfaceContainerLow = colorScheme.surfaceContainerLow.copy(alpha = a),
+            surfaceContainer = colorScheme.surfaceContainer.copy(alpha = a),
+            surfaceContainerHigh = colorScheme.surfaceContainerHigh.copy(alpha = a),
+            surfaceContainerHighest = colorScheme.surfaceContainerHighest.copy(alpha = a),
+        )
     }
     val overlayTokens = spec.appearance?.colorsFor(spec.isDark)
     val themedScheme = remember(previewScheme, overlayTokens) {
@@ -1032,7 +1032,7 @@ private fun MiuixPreviewBottomBar(spec: ThemePreviewSpec) {
                 },
                 contentColor = colors.onSurface,
                 border = BorderStroke(0.5.dp, colors.onSurface.copy(alpha = 0.08f)),
-                shadowElevation = 6.dp,
+                shadowElevation = 0.dp,
             ) {
                 Row(
                     modifier = Modifier
@@ -1541,7 +1541,7 @@ private fun MaterialPreviewBottomBar(spec: ThemePreviewSpec) {
             modifier = Modifier.fillMaxWidth(),
             shape = CircleShape,
             color = backgroundAwareColor(colors.surfaceContainerHighest),
-            shadowElevation = 6.dp,
+            shadowElevation = 0.dp,
         ) {
             Row(
                 modifier = Modifier

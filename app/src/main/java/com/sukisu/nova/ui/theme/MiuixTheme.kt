@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.sukisu.nova.ui.webui.MonetColorsProvider
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -106,23 +107,14 @@ fun MiuixKernelSUTheme(
             // a full-screen 50% white veil *under* every card, so cards stacked on top of it
             // and the wallpaper looked overexposed. Keep `surface` opaque and let only the
             // card containers follow the theme opacity, matching how the theme is previewed.
-            val cardAlpha = LocalCardBackgroundAlpha.current
-            val overlaidColors = if (hasCustomBackground) {
-                rawOverlaidColors.copy(
-                    surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
-                    // Miuix dialogs/dropdown overlays render on surfaceContainerHigh.
-                    // Follow the store card opacity so they no longer turn into near-opaque
-                    // white sheets, with a small contrast floor for readability.
-                    surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(
-                        alpha = maxOf(cardAlpha, 0.86f),
-                    ),
-                    surfaceContainerHighest = rawOverlaidColors.surfaceContainerHighest.copy(
-                        alpha = maxOf(cardAlpha, 0.92f),
-                    ),
-                )
-            } else {
-                rawOverlaidColors
-            }
+            val cardAlpha = LocalCardBackgroundAlpha.current.coerceIn(0f, 1f)
+            // Keep every themed container on the same opacity whether or not a
+            // wallpaper file is present. No fallback to opaque white panels.
+            val overlaidColors = rawOverlaidColors.copy(
+                surfaceContainer = rawOverlaidColors.surfaceContainer.copy(alpha = cardAlpha),
+                surfaceContainerHigh = rawOverlaidColors.surfaceContainerHigh.copy(alpha = cardAlpha),
+                surfaceContainerHighest = rawOverlaidColors.surfaceContainerHighest.copy(alpha = cardAlpha),
+            )
             // Main/top-bar titles follow the page background: pure black on light
             // pages and pure white on dark pages, even when a store theme carried a
             // text token that clashes with the current mode.
@@ -139,10 +131,14 @@ fun MiuixKernelSUTheme(
                 // to the whole UI, not only to the Miuix cards and the background image.
                 MaterialExpressivePalette(
                     appSettings = appSettings,
-                    translucentSurfaces = hasCustomBackground,
+                    translucentSurfaces = true,
                 ) {
                     CompositionLocalProvider(
                         LocalContentColor provides MiuixTheme.colorScheme.onBackground,
+                        // Avoid the miuix RuntimeShader squircle path (Android 13+);
+                        // the plain rounded fallback keeps translucency identical on
+                        // every device and avoids shader banding / split backgrounds.
+                        LocalSquircleEnabled provides false,
                     ) {
                         content()
                     }

@@ -47,7 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -686,7 +686,8 @@ private fun FrostedGlassPanel(
 }
 
 /**
- * 下载巡航动画：仅在点击下载后显示在操作按钮上方。
+ * 更新下载进度：使用与主题商店下载主题完全一致的 Material 3 波浪进度条
+ * （LinearWavyProgressIndicator）。未知总大小/校验阶段使用同款不确定波浪动画。
  */
 @Composable
 private fun DownloadCruiseBar(
@@ -695,144 +696,27 @@ private fun DownloadCruiseBar(
     label: String,
     verifying: Boolean = false,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
-    val transition = rememberInfiniteTransition(label = "download-cruise")
-    val sweep by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "cruise-head",
-    )
-    val shimmer by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "cruise-shimmer",
-    )
-    val fraction = progress?.coerceIn(0f, 1f)
-    Box(
-        modifier = modifier
-            .height(56.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        accent.copy(alpha = if (dark) 0.16f else 0.10f),
-                        MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.50f else 0.60f),
-                        accent.copy(alpha = if (dark) 0.14f else 0.08f),
-                    ),
-                ),
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        accent.copy(alpha = 0.50f),
-                        Color.White.copy(alpha = if (dark) 0.28f else 0.75f),
-                        accent.copy(alpha = 0.28f),
-                    ),
-                ),
-                RoundedCornerShape(18.dp),
-            ),
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val radius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-            val h = size.height
-            val w = size.width
-            drawRoundRect(color = track, cornerRadius = radius)
-            if (fraction != null) {
-                val fillW = (w * fraction).coerceAtLeast(0f)
-                if (fillW > 0f) {
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.34f),
-                                accent.copy(alpha = 0.62f),
-                            ),
-                            startX = 0f,
-                            endX = fillW.coerceAtLeast(1f),
-                        ),
-                        size = Size(fillW, h),
-                        cornerRadius = radius,
-                    )
-                    val headX = fillW.coerceIn(10.dp.toPx(), w - 10.dp.toPx())
-                    if (!verifying && fraction < 1f) {
-                        val glowRadius = 26.dp.toPx()
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(accent.copy(alpha = 0.55f), Color.Transparent),
-                                center = Offset(headX, h / 2f),
-                                radius = glowRadius,
-                            ),
-                            radius = glowRadius,
-                            center = Offset(headX, h / 2f),
-                        )
-                        val cruiseW = 34.dp.toPx()
-                        val cruiseH = 8.dp.toPx()
-                        val shift = (sweep - 0.5f) * 18.dp.toPx()
-                        val left = (headX - cruiseW / 2f + shift).coerceIn(
-                            4.dp.toPx(),
-                            (w - cruiseW - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = if (dark) 0.82f else 0.94f),
-                            topLeft = Offset(left, h / 2f - cruiseH / 2f),
-                            size = Size(cruiseW, cruiseH),
-                            cornerRadius = CornerRadius(cruiseH, cruiseH),
-                        )
-                    }
-                }
-                if (fillW > 32.dp.toPx() && fraction < 1f) {
-                    val streakW = 40.dp.toPx()
-                    val travel = fillW + streakW * 2f
-                    val streakLeft = (travel * shimmer - streakW).coerceIn(0f, (fillW - streakW).coerceAtLeast(0f))
-                    drawRoundRect(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent),
-                            startX = streakLeft,
-                            endX = streakLeft + streakW,
-                        ),
-                        topLeft = Offset(streakLeft, 0f),
-                        size = Size(streakW, h),
-                        cornerRadius = radius,
-                    )
-                }
-            } else {
-                val capsuleW = (w * 0.30f).coerceAtLeast(64.dp.toPx())
-                val left = (-capsuleW + (w + capsuleW) * shimmer).coerceIn(-capsuleW, w)
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            accent.copy(alpha = 0.55f),
-                            Color.White.copy(alpha = 0.55f),
-                            accent.copy(alpha = 0.45f),
-                            Color.Transparent,
-                        ),
-                        startX = left,
-                        endX = left + capsuleW,
-                    ),
-                    topLeft = Offset(left, 4.dp.toPx()),
-                    size = Size(capsuleW, h - 8.dp.toPx()),
-                    cornerRadius = CornerRadius(h / 2f, h / 2f),
-                )
-            }
-        }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.align(Alignment.Center),
         )
+        val fraction = progress?.coerceIn(0f, 1f)
+        if (fraction != null && !verifying) {
+            LinearWavyProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            LinearWavyProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -850,20 +734,16 @@ fun UpdateSweepBar(
     // 42634 的标准 M3 下载动画：无任务 / 校验中 / 未知总大小时从左到右滑动，
     // 有真实任务时按实际下载比例从左到右填充。
     val fraction = if (!indeterminate && active) progress?.coerceIn(0f, 1f) else null
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val accent = MaterialTheme.colorScheme.primary
+    // Match the Theme Store download indicator exactly: same Material 3 wavy
+    // progress component, same default colors, same width filling.
     if (fraction != null) {
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { fraction },
             modifier = modifier,
-            color = accent,
-            trackColor = trackColor,
         )
     } else {
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             modifier = modifier,
-            color = accent,
-            trackColor = trackColor,
         )
     }
 }

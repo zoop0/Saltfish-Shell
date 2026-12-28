@@ -179,11 +179,11 @@ fun backgroundAwareCardColors(
     contentColor: androidx.compose.ui.graphics.Color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceContainer,
     backgroundAlpha: Float = LocalCardBackgroundAlpha.current,
 ): top.yukonga.miuix.kmp.basic.CardColors {
-    val adjusted = if (LocalBackgroundImagePath.current.isNotEmpty()) {
-        color.copy(alpha = backgroundAlpha)
-    } else {
-        color
-    }
+    // Card containers always follow the theme-store opacity. Previously this only
+    // applied when a custom background image existed, which left an opaque white
+    // panel inside every translucent card (and showed up as a white rectangle on
+    // devices that scrolled the app out of recents).
+    val adjusted = color.copy(alpha = backgroundAlpha.coerceIn(0f, 1f))
     return top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(
         color = adjusted,
         contentColor = contentColor,
@@ -195,10 +195,6 @@ fun backgroundAwareColor(
     color: androidx.compose.ui.graphics.Color,
     backgroundAlpha: Float = LocalCardBackgroundAlpha.current,
 ): androidx.compose.ui.graphics.Color {
-    return if (LocalBackgroundImagePath.current.isNotEmpty()) {
-        color.copy(alpha = backgroundAlpha)
-    } else {
-        color
-    }
+    return color.copy(alpha = backgroundAlpha.coerceIn(0f, 1f))
 }
 

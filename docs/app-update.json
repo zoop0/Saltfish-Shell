@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42693.apk",
-    "fileName": "Saltfish_Shell_1.0_42693.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42694-release.apk",
+    "fileName": "Saltfish_Shell_1.0_42694-release.apk",
     "parts": 4,
-    "sha256": "040cfd205f795e753a5da097364e219727b92ba066e429cfa2513ec5931e4b6b",
-    "sizeBytes": 10800896
+    "sha256": "8c65e0d52cf4dc645310e46cbdbe573b1d3a50e6b39232cec0835875536176e3",
+    "sizeBytes": 10799136
   },
-  "changelog": "本次更新：\n1. 语言切换：改为不透明大浮窗，点选后浮窗立即关闭再切换语言并重建界面，重启后不再残留。\n2. 免调试激活：统一走「咸鱼 ADB 服务插件」真实配对与 UID 2000 校验，激活后自动关闭权限监控并加入省电白名单，修复给权限后自动撤销的问题。\n3. Shell 权限：新增特殊访问权限的真实检测与授权/撤销（WRITE_SECURE_SETTINGS、WRITE_SETTINGS、使用情况访问、所有文件访问、悬浮窗、安装未知应用、精确闹钟、勿扰模式访问），通过 appops / pm grant 并回读真实状态。\n4. 更新拆分：主应用更新与「ADB 服务插件更新」分开；主页设备信息新增「ADB服务版本」，实时读取已安装插件版本（未安装显示未安装）。\n5. 鲸鱼AI：由楠风科技公司研发，模型原型为楠风AI；输入栏抬到系统导航栏/返回键上方；用户发送的图片显示在对话气泡文本上方；支持拍照/相册图片压缩后随消息发送给多模态视觉模型；后台新增 Free.ai Vision / Coder / Fast 等免费模型通道并自动切换。\n6. 主题与状态：为每个已应用主题背景写入持久本地缓存，划掉后台重开直接加载；修复冷启动未校验连接就误显示「工作中」的问题。\n7. 需同时安装「咸鱼 ADB 服务插件」1.1.2（可在更多设置中单独更新）。",
+  "changelog": "本次更新：\n1. 修复主题商店主题下卡片内部出现白底/浅色方块的问题：主页所有卡片、详情页、统计卡、支持项目卡和状态卡统一改为单一透明圆角底层，不再出现二次白底。\n2. 全量 UI 透明适配：卡片、搜索框、列表、底栏、弹窗与主题商店组件都按主题卡片透明度渲染；没有背景文件时也不再回退成不透明白色，主题透明度立即生效。\n3. 关闭 Miuix 方角(超椭圆)着色器路径，统一圆角实现，避免部分机型出现卡片分裂或色带。\n4. 更新下载进度条改为与主题商店下载主题完全一致的 Material 3 波浪进度条（LinearWavyProgressIndicator），主应用更新和 ADB 插件更新同步使用；下载/校验期间继续隐藏“跳过”和“下载”按钮。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-28T13:16:12Z",
+  "publishedAt": "2026-12-28T14:12:34Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42693)",
-  "versionCode": 42693,
+  "title": "Saltfish Shell 1.0 (42694)",
+  "versionCode": 42694,
   "versionName": "1.0"
 }

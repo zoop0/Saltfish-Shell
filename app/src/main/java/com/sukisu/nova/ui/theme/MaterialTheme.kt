@@ -61,13 +61,15 @@ fun MaterialExpressivePalette(
     // theme as the Miuix pages: generated palette + theme-pack colour overlay + card opacity.
     // Opacity must be applied *after* the colour overlay: the overlay tokens are opaque and
     // would otherwise overwrite the alpha and make themed cards opaque again.
-    val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
     val cardAlpha = LocalCardBackgroundAlpha.current
-    val finalScheme = remember(overlaidScheme, translucentSurfaces, hasCustomBackground, cardAlpha) {
-        if (!translucentSurfaces || !hasCustomBackground) {
-            overlaidScheme
-        } else {
+    // Always honour the card opacity (default 60%). Cards used to fall back to
+    // opaque surface containers whenever no wallpaper file was present, which is
+    // exactly what produced the solid white rectangle inside translucent cards.
+    val finalScheme = remember(overlaidScheme, translucentSurfaces, cardAlpha) {
+        if (cardAlpha < 0.999f || translucentSurfaces) {
             overlaidScheme.withSurfaceOpacity(cardAlpha)
+        } else {
+            overlaidScheme
         }
     }
     val readableScheme = remember(finalScheme, darkTheme) {
@@ -112,15 +114,13 @@ fun MaterialKernelSUTheme(
 
     val animatedColorScheme = colorScheme.animateAsState()
 
-    val hasCustomBackground = LocalBackgroundImagePath.current.isNotEmpty()
     val cardAlpha = LocalCardBackgroundAlpha.current
     val overlayTokens = appSettings.appearance?.colorsFor(darkTheme)
     // Apply the theme colour overlay first, then the theme store opacity, so every
     // Material 3 surface role stays translucent even when the theme package supplies
     // explicit opaque surface/card colours.
-    val overlaidScheme = remember(animatedColorScheme, overlayTokens, hasCustomBackground, cardAlpha) {
-        val overlaid = animatedColorScheme.withAppearance(overlayTokens)
-        if (hasCustomBackground) overlaid.withSurfaceOpacity(cardAlpha) else overlaid
+    val overlaidScheme = remember(animatedColorScheme, overlayTokens, cardAlpha) {
+        animatedColorScheme.withAppearance(overlayTokens).withSurfaceOpacity(cardAlpha)
     }
     val readableScheme = remember(overlaidScheme, darkTheme) {
         val titleColor = if (darkTheme) Color.White else Color.Black
@@ -147,11 +147,13 @@ fun MaterialKernelSUTheme(
  * stacked a second white layer over the wallpaper and looked overexposed. Keeping those
  * roles opaque and translucenting only the card containers matches the theme preview.
  */
-private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme = copy(
-    surfaceContainerLow = surfaceContainerLow.copy(alpha = alpha),
-    surfaceContainer = surfaceContainer.copy(alpha = alpha),
-    // Dialogs/popups use high-emphasis containers; keep them readable without
-    // snapping back to a near-opaque white card that makes the page look overexposed.
-    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = maxOf(alpha, 0.86f)),
-    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = maxOf(alpha, 0.92f)),
-)
+private fun ColorScheme.withSurfaceOpacity(alpha: Float): ColorScheme {
+    val a = alpha.coerceIn(0f, 1f)
+    return copy(
+        surfaceContainerLowest = surfaceContainerLowest.copy(alpha = a),
+        surfaceContainerLow = surfaceContainerLow.copy(alpha = a),
+        surfaceContainer = surfaceContainer.copy(alpha = a),
+        surfaceContainerHigh = surfaceContainerHigh.copy(alpha = a),
+        surfaceContainerHighest = surfaceContainerHighest.copy(alpha = a),
+    )
+}

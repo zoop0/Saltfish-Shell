@@ -799,7 +799,7 @@ internal fun ThemeStoreCommentRow(
             shape = MaterialTheme.shapes.large,
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 0.dp,
-            shadowElevation = 3.dp,
+            shadowElevation = 0.dp,
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.theme_store_comments_copy)) },
