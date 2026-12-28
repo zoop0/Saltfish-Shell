@@ -545,7 +545,7 @@ private fun PluginStartupScreen(
                 return
             }
 
-            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_range, 0, 30000))
+            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_range, 0, 65535))
             val ranged = scanEphemeralPorts()
             if (ranged != null) {
                 update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_range_found, ranged.first))
