@@ -278,6 +278,10 @@ open class AdbPluginService : Service() {
             val found = AtomicReference<Pair<Int, String>?>(null)
             val lastProgressAt = AtomicLong(0L)
             val total = ports.size
+            // Some OEM builds expose adbd only on the active Wi-Fi/interface address,
+            // not on loopback. Snapshot interface hosts once instead of enumerating
+            // NetworkInterface for every port in the scan.
+            val scanHosts = (listOf("127.0.0.1", "::1") + localInterfaceHosts()).distinct()
             val pool = Executors.newFixedThreadPool(workers) { runnable ->
                 Thread(runnable, "adb-plugin-scan-$stage").apply { isDaemon = true }
             }
@@ -303,7 +307,7 @@ open class AdbPluginService : Service() {
                                     safeProgress(callback, stage, currentMessage, progress, total)
                                 }
                             }
-                            if (isTcpOpenAnyHost(port, perPortTimeout)) {
+                            if (scanHosts.any { isTcpOpen(it, port, perPortTimeout) }) {
                                 val host = verifyAdbPort(port, perPortTimeout)
                                 if (host != null && found.compareAndSet(null, port to host)) {
                                     safePortFound(callback, port, source)
@@ -718,13 +722,6 @@ open class AdbPluginService : Service() {
 
     private fun verifyAdbPort(port: Int, timeoutMs: Int): String? =
         validateAdbEndpoint(port, keepAuthorized = true)?.host
-
-    private fun isTcpOpenAnyHost(port: Int, timeoutMs: Int): Boolean {
-        // 只探测本机回环：无线 ADB 一定监听回环，避免对每个关闭端口遍历网卡地址
-        // 造成 200ms×N 的超时拖慢，35k 动态端口才可能在几秒内扫完。
-        if (isTcpOpen("127.0.0.1", port, timeoutMs)) return true
-        return isTcpOpen("::1", port, timeoutMs)
-    }
 
     private fun isTcpOpen(host: String, port: Int, timeoutMs: Int): Boolean = runCatching {
         Socket().use { socket ->
