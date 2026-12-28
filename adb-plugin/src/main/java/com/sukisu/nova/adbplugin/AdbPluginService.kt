@@ -684,7 +684,7 @@ open class AdbPluginService : Service() {
         val hosts = LinkedHashSet<String>().apply {
             add("127.0.0.1")
             add("::1")
-            addAll(localInterfaceHosts().take(1))
+            addAll(localInterfaceHosts())
         }
         for (host in hosts) {
             val attempt = AdbClient(host, port, PluginRuntime.adbKey)
