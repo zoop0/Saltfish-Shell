@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42679.apk",
-    "fileName": "Saltfish_Shell_1.0_42679.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42680.apk",
+    "fileName": "Saltfish_Shell_1.0_42680.apk",
     "parts": 4,
-    "sha256": "1e0ed8da82fb57cc06ed33785ae8f836a25b2f708338f5de21723dbc8652e95e",
-    "sizeBytes": 10747472
+    "sha256": "69687d7cee02ec8c695734a3d6410eae65fcf68fbd1555febbdd1df69082c72d",
+    "sizeBytes": 10747388
   },
-  "changelog": "本次更新：\n1. 无线调试配对页完整迁入独立签名插件「咸鱼 ADB 服务插件」1.1.0，点「开始连接 / 无线调试」直接打开插件内配对页；修复真机「插件 Service 绑定失败」，优先绑定 AdbPluginService 并支持同签名兼容服务回退，延长绑定等待时间；插件沿用 Saltfish Shell 原应用图标。\n2. 配对成功后自动写入激活状态、启动前台保活，并在应用重启时重新绑定插件执行真实 id 校验（uid=2000）恢复 Shell 会话。\n3. 鲸鱼 AI 从 Shell 权限页移到设置页「功能」卡片；界面只保留对话框与上传入口，API Key/模型配置全部移到后台 Tiana 服务（/ai/chat，支持环境变量配置多通道及免费兜底）。\n4. 新增日本語、한국어、Français 三种语言，设置、激活、配对、主页、鲸鱼 AI 等界面完成本地化适配。",
+  "changelog": "本次更新：\n1. 修复无线调试启动页：插件新增组播/WiFi 权限并常驻 mDNS 发现，系统端口改为完整 ADB 握手 + uid=2000 校验，过滤过期/假端口；端口验证后直接复用活跃连接，不再二次握手失败；动态端口扫描只探测回环、自动衔接固定扫描失败，扫描速度大幅提升。\n2. 修复「一用功能就断开」：插件进程被回收或 ADB 空闲断开后自动按上次端口 / mDNS 端口重连并重试命令；主应用保活 ping 改为两次尝试、连续失败才判断开，保活协程捕获异常不再静默退出。\n3. 配对流程新增「关闭后台耗电管理」步骤，并为主应用与插件申请电池优化白名单；Shell 权限获取成功后自动在后台执行权限稳固指令（deviceidle 白名单、活跃待机桶、后台运行 AppOps、保留 USB 调试），不伪造执行结果。\n4. 鲸鱼 AI 后台接入免 Key 免费通道 Stonechat FLM、Free.ai、BlockRun、APISFreeLLM、Pollinations 自动故障切换，实测中文多轮 1.5-6 秒流畅返回、不再触发 429 限流；App 界面移除通道名，只保留干净对话框与上传入口。\n5. 需同时安装新版「咸鱼 ADB 服务插件」1.1.1（主应用内可一键下载更新）。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-27T12:55:00Z",
+  "publishedAt": "2026-12-28T11:29:09Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42679)",
-  "versionCode": 42679,
+  "title": "Saltfish Shell 1.0 (42680)",
+  "versionCode": 42680,
   "versionName": "1.0"
 }
