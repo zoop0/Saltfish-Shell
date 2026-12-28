@@ -104,7 +104,7 @@
     <string name="step_port_title">检测 ADB 端口</string>
     <string name="scan_stage_system">正在检测系统端口…</string>
     <string name="scan_stage_fixed">正在后台检查常用端口…</string>
-    <string name="scan_stage_range">正在扫描端口 1–30000（%1$d/%2$d）</string>
+    <string name="scan_stage_range">正在扫描系统动态端口范围（%1$d/%2$d）</string>
     <string name="scan_stage_manual">自动扫描未找到可用端口，请在下方输入连接端口</string>
     <string name="scan_fixed_found">常用端口发现 ADB 端口 %1$d</string>
     <string name="scan_range_found">扫描发现 ADB 端口 %1$d</string>
