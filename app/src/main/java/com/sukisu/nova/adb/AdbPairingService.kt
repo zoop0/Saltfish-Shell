@@ -467,7 +467,7 @@ class AdbPairingService : Service() {
                 }
             }
             if (port <= 0) {
-                runCatching { takePort(AdbPluginManager.scanDynamicPorts(1, 30000, concurrency = 128, timeoutMs = 150)) }
+                runCatching { takePort(AdbPluginManager.scanDynamicPorts(1, 65535, concurrency = 128, timeoutMs = 150)) }
             }
             if (port <= 0) {
                 finishWithFailure("连接失败：未找到可用 ADB 端口，请确认无线调试已开启后重试。")
