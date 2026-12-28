@@ -94,14 +94,18 @@ open class AdbPluginService : Service() {
             timeoutMs: Int,
             callback: IAdbCallback?,
         ) {
-            val low = startPort.coerceIn(1, 65535)
-            val high = endPort.coerceIn(1, 65535)
-            if (low > high) {
-                safeError(callback, 3001, "动态端口范围无效")
+            val requestedLow = startPort.coerceIn(1, 65535)
+            val requestedHigh = endPort.coerceIn(1, 65535)
+            val kernelRange = AdbLocalEndpointFinder.ephemeralPortRange() ?: (30000..65535)
+            val low = maxOf(requestedLow, kernelRange.first)
+            val high = minOf(requestedHigh, kernelRange.last)
+            if (requestedLow > requestedHigh || low > high) {
+                safeError(callback, 3001, "动态端口范围无效或与系统临时端口范围无交集")
                 return
             }
-            // 先探测 /proc/net/tcp 中已经处于 LISTEN 的端口（若 ROM 允许读取），
-            // 真机无线调试端口通常就在这里，命中后无需等整个端口段扫完。
+            // Android 无线调试的 TLS connect 端口通常由内核临时端口分配器选择，
+            // 不能只扫描 1–30000。优先读取 /proc 中的 LISTEN 端口，再扫描
+            // /proc/sys/net/ipv4/ip_local_port_range 给出的真实系统临时端口范围。
             val listening = AdbLocalEndpointFinder.procfsListeningPorts()
                 .filter { it in low..high }
             // 按要求把区间内每一个端口都纳入任务（含 5037：会真实探测，但绝不作为连接端口通过校验）。
@@ -278,7 +282,7 @@ open class AdbPluginService : Service() {
                 Thread(runnable, "adb-plugin-scan-$stage").apply { isDaemon = true }
             }
             val latch = CountDownLatch(workers)
-            val scanMessage = if (stage == "FIXED") "正在检测常用 ADB 端口" else "正在扫描端口 1-30000"
+            val scanMessage = if (stage == "FIXED") "正在检测常用 ADB 端口" else "正在扫描系统动态端口范围"
             safeProgress(callback, stage, scanMessage, 0, total)
             repeat(workers) {
                 pool.execute {
@@ -292,7 +296,7 @@ open class AdbPluginService : Service() {
                             if (progress == total || now - lastProgressAt.get() >= 180L) {
                                 if (lastProgressAt.compareAndSet(lastProgressAt.get(), now) || progress == total) {
                                     val currentMessage = if (stage == "DYNAMIC") {
-                                        "正在扫描端口 1-30000，进度 $progress/$total"
+                                        "正在扫描系统动态端口范围，进度 $progress/$total"
                                     } else {
                                         scanMessage
                                     }
