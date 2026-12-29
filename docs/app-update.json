@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/YdJCePSwQD",
-    "fileName": "Saltfish_Shell_1.0_42704-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/QvejXiEGdY",
+    "fileName": "Saltfish_Shell_1.0_42706-release.apk",
     "parts": 1,
-    "sha256": "cc824f5dc2e2ce6d2974d208e29df1f31b95a95e6544feb59102e12d3623b838",
-    "sizeBytes": 10976353
+    "sha256": "20e8feb31fec6c7ab090ba707e39e80cf3a74b60f6f4db5abc43272ef406361b",
+    "sizeBytes": 10883253
   },
-  "changelog": "无线调试：加入 /proc/net/tcp LISTEN 端口有界兜底候选，细化连接端口失效/密钥未授权/无线调试关闭错误提示；关于页：上游作者与项目头像集群补齐 Stellar、月虹提权助手、游龙工具、libadb-android、modi-adb、adb-injector 及对应作者头像。",
+  "changelog": "无线调试底层重做：彻底删除旧配对/端口扫描/免调试实现，改用 Stellar 无线调试框架（mDNS 发现配对与连接服务、AdbPairingClient 配对、AdbClient 连接与 Shell 校验）；免调试改为通知输入配对码/无障碍自动抓码后自动发现端口并配对连接；关于页补齐 Stellar、月虹提权助手、游龙工具、libadb-android、modi-adb、adb-injector 及对应作者头像气泡。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-29T11:47:46Z",
+  "publishedAt": "2026-12-29T12:34:27Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42704)",
-  "versionCode": 42704,
+  "title": "Saltfish Shell 1.0 (42706)",
+  "versionCode": 42706,
   "versionName": "1.0"
 }

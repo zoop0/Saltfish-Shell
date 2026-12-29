@@ -201,6 +201,7 @@ base {
 }
 
 dependencies {
+    implementation(project(":stellar-adb"))
     // java.time and java.nio.file are used throughout the manager but only exist
     // from Android 8.0; desugaring keeps them available on Android 7.
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)

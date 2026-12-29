@@ -67,8 +67,8 @@ android {
         applicationId = "com.sukisu.nova.adbplugin"
         minSdk = androidMinSdkVersion
         targetSdk = androidTargetSdkVersion
-        versionCode = 10105
-        versionName = "1.1.5"
+        versionCode = 10106
+        versionName = "1.1.6"
     }
 
     buildFeatures {
@@ -98,7 +98,7 @@ android {
 }
 
 base {
-    archivesName.set("Saltfish_ADB_Plugin_1.1.5")
+    archivesName.set("Saltfish_ADB_Plugin_1.1.6")
 }
 
 androidComponents {
@@ -108,6 +108,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(project(":stellar-adb"))
     implementation("org.conscrypt:conscrypt-android:2.5.2")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
     implementation(libs.androidx.core.ktx)

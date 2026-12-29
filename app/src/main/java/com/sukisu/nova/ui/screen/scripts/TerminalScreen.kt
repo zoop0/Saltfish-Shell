@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.R
-import com.sukisu.nova.adb.AdbClient
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.ui.component.material.TopBarBackButton
@@ -196,7 +195,7 @@ fun TerminalScreen(onBack: () -> Unit, onOpenCommandStore: () -> Unit = {}, runS
                         append("\n")
                         when (execution.exitCode) {
                             null -> append(context.getString(R.string.terminal_exit_code_unavailable))
-                            AdbClient.EXIT_STATUS_UNKNOWN -> append(context.getString(R.string.terminal_exit_code_unknown))
+                            AdbSessionManager.EXIT_STATUS_UNKNOWN -> append(context.getString(R.string.terminal_exit_code_unknown))
                             else -> append(context.getString(R.string.terminal_exit_code, execution.exitCode))
                         }
                     }

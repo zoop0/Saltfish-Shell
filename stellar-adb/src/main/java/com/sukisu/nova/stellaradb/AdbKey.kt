@@ -1,5 +1,4 @@
-/* Adapted from RikkaApps/Shizuku (Apache-2.0); see LICENSE and upstream source attribution. */
-package com.sukisu.nova.adb
+package com.sukisu.nova.stellaradb
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
@@ -9,12 +8,10 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.core.content.edit
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.cert.X509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
-import org.conscrypt.Conscrypt
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
 import java.net.Socket
@@ -156,10 +153,10 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
                 val keyFactory = KeyFactory.getInstance("RSA")
                 privateKey = keyFactory.generatePrivate(PKCS8EncodedKeySpec(plaintext)) as RSAPrivateKey
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to decrypt stored ADB key; generating a new key", e)
+            } catch (_: Exception) {
             }
         }
+        
         if (privateKey == null) {
             val keyPairGenerator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA)
             keyPairGenerator.initialize(RSAKeyGenParameterSpec(2048, RSAKeyGenParameterSpec.F4))
@@ -186,7 +183,7 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
             private val alias = "key"
 
             override fun chooseClientAlias(keyTypes: Array<out String>, issuers: Array<out Principal>?, socket: Socket?): String? {
-                Log.d(TAG, "chooseClientAlias: keyType=${keyTypes.contentToString()}, issuers=${issuers?.contentToString()}")
+                Log.d(TAG, "选择客户端别名: keyType=${keyTypes.contentToString()}, issuers=${issuers?.contentToString()}")
                 for (keyType in keyTypes) {
                     if (keyType == "RSA") return alias
                 }
@@ -194,28 +191,21 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
             }
 
             override fun getCertificateChain(alias: String?): Array<X509Certificate>? {
-                Log.d(TAG, "getCertificateChain: alias=$alias")
+                Log.d(TAG, "获取证书链: alias=$alias")
                 return if (alias == this.alias) arrayOf(certificate) else null
             }
 
             override fun getPrivateKey(alias: String?): PrivateKey? {
-                Log.d(TAG, "getPrivateKey: alias=$alias")
+                Log.d(TAG, "获取私钥: alias=$alias")
                 return if (alias == this.alias) privateKey else null
             }
 
-            override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? {
-                return null
-            }
+            override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
 
-            override fun getServerAliases(keyType: String, issuers: Array<out Principal>?): Array<String>? {
-                return null
-            }
+            override fun getServerAliases(keyType: String, issuers: Array<out Principal>?): Array<String>? = null
 
-            override fun chooseServerAlias(keyType: String, issuers: Array<out Principal>?, socket: Socket?): String? {
-                return null
-            }
+            override fun chooseServerAlias(keyType: String, issuers: Array<out Principal>?, socket: Socket?): String? = null
         }
-
 
     private val trustManager
         get() =
@@ -246,44 +236,14 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
                 override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
                 }
 
-                override fun getAcceptedIssuers(): Array<X509Certificate> {
-                    return emptyArray()
-                }
+                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
             }
 
     @delegate:RequiresApi(Build.VERSION_CODES.R)
     val sslContext: SSLContext by lazy {
-        val provider = runCatching { Conscrypt.newProvider() }.getOrNull()
-        val sslContext = if (provider != null) {
-            SSLContext.getInstance("TLSv1.3", provider)
-        } else {
-            SSLContext.getInstance("TLSv1.3")
-        }
+        val sslContext = SSLContext.getInstance("TLSv1.3")
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
-    }
-}
-
-/**
- * Keeps the same in-memory AdbKey instance between pairing and connect.
- * Shizuku recreates AdbKey freely because its AndroidKeyStore decrypt path
- * always succeeds; caching here additionally guarantees that the RSA key that
- * was just registered with adbd during pairing is the exact key used for the
- * immediate TLS connect, even if keystore decryption were to fail.
- */
-object AdbKeyHolder {
-    @Volatile
-    private var cached: AdbKey? = null
-
-    fun get(store: AdbKeyStore, name: String): AdbKey {
-        cached?.let { return it }
-        return synchronized(this) {
-            cached ?: AdbKey(store, name).also { cached = it }
-        }
-    }
-
-    fun clear() {
-        synchronized(this) { cached = null }
     }
 }
 
@@ -299,7 +259,7 @@ class PreferenceAdbKeyStore(private val preference: SharedPreferences) : AdbKeyS
     private val preferenceKey = "adbkey"
 
     override fun put(bytes: ByteArray) {
-        preference.edit { putString(preferenceKey, String(Base64.encode(bytes, Base64.NO_WRAP))) }
+        preference.edit().apply { putString(preferenceKey, String(Base64.encode(bytes, Base64.NO_WRAP))) }.apply()
     }
 
     override fun get(): ByteArray? {
@@ -313,8 +273,6 @@ const val ANDROID_PUBKEY_MODULUS_SIZE_WORDS = ANDROID_PUBKEY_MODULUS_SIZE / 4
 const val RSAPublicKey_Size = 524
 
 private fun BigInteger.toAdbEncoded(): IntArray {
-    // little-endian integer with padding zeros in the end
-
     val endcoded = IntArray(ANDROID_PUBKEY_MODULUS_SIZE_WORDS)
     val r32 = BigInteger.ZERO.setBit(32)
 
@@ -328,18 +286,6 @@ private fun BigInteger.toAdbEncoded(): IntArray {
 }
 
 private fun RSAPublicKey.adbEncoded(name: String): ByteArray {
-    // https://cs.android.com/android/platform/superproject/+/android-10.0.0_r30:system/core/libcrypto_utils/android_pubkey.c
-
-    /*
-    typedef struct RSAPublicKey {
-        uint32_t modulus_size_words; // ANDROID_PUBKEY_MODULUS_SIZE
-        uint32_t n0inv; // n0inv = -1 / N[0] mod 2^32
-        uint8_t modulus[ANDROID_PUBKEY_MODULUS_SIZE];
-        uint8_t rr[ANDROID_PUBKEY_MODULUS_SIZE]; // rr = (2^(rsa_size)) ^ 2 mod N
-        uint32_t exponent;
-    } RSAPublicKey;
-    */
-
     val r32 = BigInteger.ZERO.setBit(32)
     val n0inv = modulus.remainder(r32).modInverse(r32).negate()
     val r = BigInteger.ZERO.setBit(ANDROID_PUBKEY_MODULUS_SIZE * 8)
@@ -359,3 +305,4 @@ private fun RSAPublicKey.adbEncoded(name: String): ByteArray {
     nameBytes.copyInto(bytes, base64Bytes.size)
     return bytes
 }
+

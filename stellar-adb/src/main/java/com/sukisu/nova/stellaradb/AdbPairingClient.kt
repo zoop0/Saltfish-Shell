@@ -1,5 +1,4 @@
-/* Adapted from RikkaApps/Shizuku (Apache-2.0); see LICENSE and upstream source attribution. */
-package com.sukisu.nova.adb
+package com.sukisu.nova.stellaradb
 
 import android.os.Build
 import android.util.Log
@@ -8,7 +7,6 @@ import org.conscrypt.Conscrypt
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -48,16 +46,12 @@ private class PeerInfo(
             put(data)
         }
 
-        Log.d(TAG, "write PeerInfo ${toStringShort()}")
+        Log.d(TAG, "写入对等信息 ${toStringShort()}")
     }
 
-    override fun toString(): String {
-        return "PeerInfo(${toStringShort()})"
-    }
+    override fun toString(): String = "PeerInfo(${toStringShort()})"
 
-    fun toStringShort(): String {
-        return "type=$type, data=${data.contentToString()}"
-    }
+    fun toStringShort(): String = "type=$type, data=${data.contentToString()}"
 
     companion object {
 
@@ -87,16 +81,12 @@ private class PairingPacketHeader(
             putInt(payload)
         }
 
-        Log.d(TAG, "write PairingPacketHeader ${toStringShort()}")
+        Log.d(TAG, "写入配对包头 ${toStringShort()}")
     }
 
-    override fun toString(): String {
-        return "PairingPacketHeader(${toStringShort()})"
-    }
+    override fun toString(): String = "PairingPacketHeader(${toStringShort()})"
 
-    fun toStringShort(): String {
-        return "version=${version.toInt()}, type=${type.toInt()}, payload=$payload"
-    }
+    fun toStringShort(): String = "version=${version.toInt()}, type=${type.toInt()}, payload=$payload"
 
     companion object {
 
@@ -105,21 +95,21 @@ private class PairingPacketHeader(
             val type = buffer.get()
             val payload = buffer.int
 
-            if (version < kMinSupportedKeyHeaderVersion || version > kMaxSupportedKeyHeaderVersion) {
-                Log.e(TAG, "PairingPacketHeader version mismatch (us=$kCurrentKeyHeaderVersion them=${version})")
+            if (version !in kMinSupportedKeyHeaderVersion..kMaxSupportedKeyHeaderVersion) {
+                Log.e(TAG, "配对包头版本不匹配 (我们=$kCurrentKeyHeaderVersion 对方=${version})")
                 return null
             }
             if (type != Type.SPAKE2_MSG.value && type != Type.PEER_INFO.value) {
-                Log.e(TAG, "Unknown PairingPacket type=${type}")
+                Log.e(TAG, "未知配对包类型=${type}")
                 return null
             }
-            if (payload <= 0 || payload > kMaxPayloadSize) {
-                Log.e(TAG, "header payload not within a safe payload size (size=${payload})")
+            if (payload !in 1..kMaxPayloadSize) {
+                Log.e(TAG, "头部载荷不在安全载荷大小范围内 (大小=${payload})")
                 return null
             }
 
             val header = PairingPacketHeader(version, type, payload)
-            Log.d(TAG, "read PairingPacketHeader ${header.toStringShort()}")
+            Log.d(TAG, "读取配对包头 ${header.toStringShort()}")
             return header
         }
     }
@@ -188,14 +178,14 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
         if (!doExchangeMsgs()) {
             state = State.Stopped
-            error("ADB pairing key exchange failed. Keep the Wireless debugging pairing dialog open and try a fresh code.")
+            return false
         }
 
         state = State.ExchangingPeerInfo
 
         if (!doExchangePeerInfo()) {
             state = State.Stopped
-            error("ADB peer information exchange failed. Reopen Wireless debugging pairing and try again.")
+            return false
         }
 
         state = State.Stopped
@@ -205,31 +195,20 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
     private fun setupTlsConnection() {
         socket = Socket()
         socket.tcpNoDelay = true
-        socket.connect(InetSocketAddress(host, port), 8_000)
-        socket.soTimeout = 15_000
+        socket.soTimeout = 30000
+        socket.connect(java.net.InetSocketAddress(host, port), 10000)
 
         val sslContext = key.sslContext
         val sslSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-        sslSocket.soTimeout = 15_000
+        sslSocket.soTimeout = 30000
         sslSocket.startHandshake()
-        Log.d(TAG, "Handshake succeeded.")
+        Log.d(TAG, "握手成功")
 
         inputStream = DataInputStream(sslSocket.inputStream)
         outputStream = DataOutputStream(sslSocket.outputStream)
 
         val pairCodeBytes = pairCode.toByteArray()
-        // The SSLSocket is created from the bundled Conscrypt provider. Call
-        // Conscrypt's exporter directly like Shizuku does; isConscrypt() can
-        // return false on some OEM builds and used to break Android 11 pairing.
-        val keyMaterial = runCatching {
-            Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
-        }.getOrElse { error ->
-            if (Build.VERSION.SDK_INT >= 31) {
-                android.net.ssl.SSLSockets.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
-            } else {
-                throw error
-            }
-        } ?: error("TLS key exporter returned no key material")
+        val keyMaterial = Conscrypt.exportKeyingMaterial(sslSocket, kExportedKeyLabel, null, kExportedKeySize)
         val passwordBytes = ByteArray(pairCode.length + keyMaterial.size)
         pairCodeBytes.copyInto(passwordBytes)
         keyMaterial.copyInto(passwordBytes, pairCodeBytes.size)
@@ -239,9 +218,8 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         this.pairingContext = pairingContext
     }
 
-    private fun createHeader(type: PairingPacketHeader.Type, payloadSize: Int): PairingPacketHeader {
-        return PairingPacketHeader(kCurrentKeyHeaderVersion, type.value, payloadSize)
-    }
+    private fun createHeader(type: PairingPacketHeader.Type, payloadSize: Int): PairingPacketHeader =
+        PairingPacketHeader(kCurrentKeyHeaderVersion, type.value, payloadSize)
 
     private fun readHeader(): PairingPacketHeader? {
         val bytes = ByteArray(kPairingPacketHeaderSize)
@@ -256,7 +234,7 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
         outputStream.write(buffer.array())
         outputStream.write(payload)
-        Log.d(TAG, "write payload, size=${payload.size}")
+        Log.d(TAG, "写入载荷，大小=${payload.size}")
     }
 
     private fun doExchangeMsgs(): Boolean {
@@ -272,8 +250,7 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         val theirMessage = ByteArray(theirHeader.payload)
         inputStream.readFully(theirMessage)
 
-        if (!pairingContext.initCipher(theirMessage)) throw AdbInvalidPairingCodeException()
-        return true
+        return pairingContext.initCipher(theirMessage)
     }
 
     private fun doExchangePeerInfo(): Boolean {
@@ -293,27 +270,19 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
 
         val decrypted = pairingContext.decrypt(theirMessage) ?: throw AdbInvalidPairingCodeException()
         if (decrypted.size != kMaxPeerInfoSize) {
-            Log.e(TAG, "Got size=${decrypted.size} PeerInfo.size=$kMaxPeerInfoSize")
+            Log.e(TAG, "获得大小=${decrypted.size} 对等信息大小=$kMaxPeerInfoSize")
             return false
         }
+        
         val theirPeerInfo = PeerInfo.readFrom(ByteBuffer.wrap(decrypted))
         Log.d(TAG, theirPeerInfo.toString())
         return true
     }
 
     override fun close() {
-        try {
-            inputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            outputStream.close()
-        } catch (e: Throwable) {
-        }
-        try {
-            socket.close()
-        } catch (e: Exception) {
-        }
+        runCatching { inputStream.close() }
+        runCatching { outputStream.close() }
+        runCatching { socket.close() }
 
         if (state != State.Ready) {
             pairingContext.destroy()
@@ -330,3 +299,4 @@ class AdbPairingClient(private val host: String, private val port: Int, private 
         external fun available(): Boolean
     }
 }
+

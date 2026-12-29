@@ -67,7 +67,7 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
     const val MIN_PLUGIN_VERSION_CODE = 10103L
-    const val PLUGIN_VERSION_NAME = "1.1.5"
+    const val PLUGIN_VERSION_NAME = "1.1.6"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
     const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/hiUQgujo3X"
@@ -269,6 +269,9 @@ object AdbPluginManager {
 
     suspend fun detectSystemPort(onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
         callPlugin(8000L, onEvent) { plugin, callback -> plugin.detectSystemPort(callback) }
+
+    suspend fun discoverPairingPort(onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
+        callPlugin(14_000L, onEvent) { plugin, callback -> plugin.discoverPairingPort(callback) }
 
     suspend fun scanFixedPorts(ports: IntArray, concurrency: Int = 56, timeoutMs: Int = 380, onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
         callPlugin(16_000L, onEvent) { plugin, callback ->

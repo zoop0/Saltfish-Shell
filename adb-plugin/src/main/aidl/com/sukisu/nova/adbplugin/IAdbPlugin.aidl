@@ -10,6 +10,7 @@ interface IAdbPlugin {
 
     void checkEnvironment(IAdbCallback callback);
     void detectSystemPort(IAdbCallback callback);
+    void discoverPairingPort(IAdbCallback callback);
 
     void scanFixedPorts(
         in int[] ports,

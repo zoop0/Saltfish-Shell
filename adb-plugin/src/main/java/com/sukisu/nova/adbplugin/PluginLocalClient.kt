@@ -121,6 +121,9 @@ class PluginLocalClient(context: Context) {
     suspend fun detectSystemPort(onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
         call(9000L, onEvent) { plugin, cb -> plugin.detectSystemPort(cb) }
 
+    suspend fun discoverPairingPort(onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
+        call(14000L, onEvent) { plugin, cb -> plugin.discoverPairingPort(cb) }
+
     suspend fun scanFixedPorts(ports: IntArray, concurrency: Int = 56, timeoutMs: Int = 380, onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
         call(18000L, onEvent) { plugin, cb -> plugin.scanFixedPorts(ports, concurrency, timeoutMs, cb) }
 

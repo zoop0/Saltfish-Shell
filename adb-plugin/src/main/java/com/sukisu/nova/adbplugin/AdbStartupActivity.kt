@@ -435,6 +435,14 @@ private fun PluginStartupScreen(
                     update(PluginStep.VERIFY, PluginStepStatus.PENDING, "")
                     showPairingPanel = true
                     pairingError = null
+                    // Stellar AdbMdns 自动发现 _adb-tls-pairing._tcp 配对端口，用户只需填 6 位配对码。
+                    scope.launch {
+                        val discovered = client.discoverPairingPort()
+                        val p = discovered.json?.optInt("port", -1) ?: -1
+                        if (p in 1..65535) {
+                            pairingPort = p.toString()
+                        }
+                    }
                 } else {
                     // 输入/自动端口不可用时弹出输入面板并给出内联提示，不显示红色大叉。
                     update(PluginStep.PAIR, PluginStepStatus.PENDING, "")
