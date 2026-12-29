@@ -433,8 +433,8 @@ private fun PluginStartupScreen(
         return if (port > 0) port to host else null
     }
 
-    suspend fun scanAllPorts1To30000(): Pair<Int, String>? {
-        val result = client.scanDynamicPorts(1, 30000, 128, 150) { event ->
+    suspend fun scanEphemeralPorts(): Pair<Int, String>? {
+        val result = client.scanDynamicPorts(1, 65535, 128, 150) { event ->
             if (event.total > 0) {
                 val text = context.getString(R.string.scan_stage_range, event.current, event.total)
                 scope.launch {
@@ -545,8 +545,8 @@ private fun PluginStartupScreen(
                 return
             }
 
-            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_range, 0, 30000))
-            val ranged = scanAllPorts1To30000()
+            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_range, 0, 65535))
+            val ranged = scanEphemeralPorts()
             if (ranged != null) {
                 update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_range_found, ranged.first))
                 busy = false

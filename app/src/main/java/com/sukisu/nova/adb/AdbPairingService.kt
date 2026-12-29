@@ -467,7 +467,7 @@ class AdbPairingService : Service() {
                 }
             }
             if (port <= 0) {
-                runCatching { takePort(AdbPluginManager.scanDynamicPorts(1, 30000, concurrency = 128, timeoutMs = 150)) }
+                runCatching { takePort(AdbPluginManager.scanDynamicPorts(1, 65535, concurrency = 128, timeoutMs = 150)) }
             }
             if (port <= 0) {
                 finishWithFailure("连接失败：未找到可用 ADB 端口，请确认无线调试已开启后重试。")
@@ -762,11 +762,10 @@ class AdbPairingService : Service() {
     }
 
     /**
-     * Keeps the established ADB transport observable until the user explicitly
-     * disconnects. The echo probe is skipped while the CPU-heavy permission scan
-     * runs, so a busy scanner can no longer produce a false keepalive timeout and
-     * tear down a healthy session. A real timeout inside ping() still drops the
-     * (now desynchronised) socket so the UI never reports a dead transport as active.
+     * Keeps the established ADB activation alive until the user explicitly
+     * disconnects. The echo probe is skipped while permission scanning/mutation is
+     * active; a transient probe failure never revokes the logical Shell activation.
+     * Plugin commands perform their own reconnect attempt using the saved endpoint.
      */
     private fun startKeepAlive() {
         if (keepAliveJob?.isActive == true) return
