@@ -67,7 +67,7 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
     const val MIN_PLUGIN_VERSION_CODE = 10103L
-    const val PLUGIN_VERSION_NAME = "1.1.3"
+    const val PLUGIN_VERSION_NAME = "1.1.5"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
     const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/hiUQgujo3X"
@@ -398,51 +398,84 @@ object AdbPluginManager {
     // ---- Download / verify / install ---------------------------------------
 
     suspend fun downloadAndInstallPlugin(onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<File> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                onProgress(0L, PLUGIN_SIZE_BYTES)
-                val destination = File(requireContext().cacheDir, "adb-plugin-${PLUGIN_VERSION_NAME}.apk")
-                val builder = Request.Builder().url(PLUGIN_DOWNLOAD_URL)
-                if (TianaBackend.isTianaUrl(PLUGIN_DOWNLOAD_URL)) TianaBackend.authorize(builder)
-                ksuApp.okhttpClient.newCall(builder.build()).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("插件下载失败：HTTP ${response.code}")
-                    val body = response.body
-                    val total = if (body.contentLength() > 0) body.contentLength() else PLUGIN_SIZE_BYTES
-                    var downloaded = 0L
-                    FileOutputStream(destination).use { output ->
-                        body.byteStream().use { input ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                downloaded += count
-                                output.write(buffer, 0, count)
-                                onProgress(downloaded, total)
-                            }
+        downloadAndInstallPluginInternal(null, onProgress)
+
+    /**
+     * Installs the version described by the independent plugin manifest.
+     * The main app no longer needs a new build when only the plugin changes.
+     */
+    suspend fun downloadAndInstallPlugin(
+        remote: RemotePluginInfo,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): Result<File> = downloadAndInstallPluginInternal(remote, onProgress)
+
+    private suspend fun downloadAndInstallPluginInternal(
+        remote: RemotePluginInfo?,
+        onProgress: (Long, Long) -> Unit,
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val targetVersionCode = remote?.versionCode ?: MIN_PLUGIN_VERSION_CODE
+            val targetVersionName = remote?.versionName ?: PLUGIN_VERSION_NAME
+            val targetUrl = remote?.url ?: PLUGIN_DOWNLOAD_URL
+            val targetSha = remote?.sha256 ?: PLUGIN_SHA256
+            val targetSize = remote?.sizeBytes ?: PLUGIN_SIZE_BYTES
+            val expectedApi = remote?.apiVersion ?: API_VERSION
+            val appCode = com.sukisu.nova.BuildConfig.VERSION_CODE.toLong()
+            if (remote != null && remote.minAppVersionCode > appCode) {
+                throw IOException("该插件版本需要主应用 ${remote.minAppVersionCode} 以上，请先更新主应用")
+            }
+            if (targetVersionCode < MIN_PLUGIN_VERSION_CODE || expectedApi != API_VERSION) {
+                throw IOException("插件清单与当前主应用不兼容")
+            }
+            onProgress(0L, targetSize)
+            val destination = File(requireContext().cacheDir, "adb-plugin-$targetVersionName.apk")
+            val builder = Request.Builder().url(targetUrl)
+            if (TianaBackend.isTianaUrl(targetUrl)) TianaBackend.authorize(builder)
+            ksuApp.okhttpClient.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("插件下载失败：HTTP ${response.code}")
+                val body = response.body
+                val total = if (body.contentLength() > 0) body.contentLength() else targetSize
+                var downloaded = 0L
+                FileOutputStream(destination).use { output ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            output.write(buffer, 0, count)
+                            onProgress(downloaded, total)
                         }
                     }
                 }
-                verifyPluginApk(destination)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                    !requireContext().packageManager.canRequestPackageInstalls()
-                ) {
-                    throw IOException("请在系统设置中允许 Saltfish Shell 安装未知应用")
-                }
-                if (!launchSystemInstaller(destination)) {
-                    throw IOException("无法唤起系统安装器，请检查安装未知应用权限")
-                }
-                destination
             }
+            verifyPluginApk(destination, targetVersionCode, targetVersionName, targetSha, targetSize)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !requireContext().packageManager.canRequestPackageInstalls()
+            ) {
+                throw IOException("请在系统设置中允许 Saltfish Shell 安装未知应用")
+            }
+            if (!launchSystemInstaller(destination)) {
+                throw IOException("无法唤起系统安装器，请检查安装未知应用权限")
+            }
+            destination
         }
+    }
 
-    private fun verifyPluginApk(apk: File) {
-        if (PLUGIN_SHA256.matches(Regex("[0-9a-fA-F]{64}"))) {
+    private fun verifyPluginApk(
+        apk: File,
+        expectedVersionCode: Long,
+        expectedVersionName: String,
+        expectedSha256: String,
+        expectedSizeBytes: Long,
+    ) {
+        if (expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) {
             val actual = sha256Of(apk)
-            if (!actual.equals(PLUGIN_SHA256, ignoreCase = true)) {
+            if (!actual.equals(expectedSha256, ignoreCase = true)) {
                 throw IOException("插件校验失败：SHA-256 不一致")
             }
         }
-        if (PLUGIN_SIZE_BYTES > 1L && apk.length() != PLUGIN_SIZE_BYTES) {
+        if (expectedSizeBytes > 1L && apk.length() != expectedSizeBytes) {
             throw IOException("插件校验失败：文件大小不一致")
         }
         val context = requireContext()
@@ -455,10 +488,12 @@ object AdbPluginManager {
         val archive = context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags)
             ?: throw IOException("插件校验失败：不是有效的 APK")
         if (archive.packageName != PLUGIN_PACKAGE) throw IOException("插件校验失败：包名不一致")
-        if (archive.longVersionCodeCompat() != MIN_PLUGIN_VERSION_CODE) {
+        if (archive.longVersionCodeCompat() != expectedVersionCode) {
             throw IOException("插件校验失败：版本号不一致")
         }
-        if (archive.versionName != PLUGIN_VERSION_NAME) throw IOException("插件校验失败：版本名不一致")
+        if (archive.versionName != expectedVersionName) {
+            throw IOException("插件校验失败：版本名不一致")
+        }
         val own = context.packageManager.getPackageInfo(context.packageName, flags)
         if (!sameSignature(archive, own)) throw IOException("插件校验失败：签名证书与主应用不一致")
     }

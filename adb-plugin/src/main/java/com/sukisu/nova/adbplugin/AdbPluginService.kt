@@ -312,6 +312,11 @@ open class AdbPluginService : Service() {
         if (lastPort in 1..65535 && lastPort != HOST_ADB_PORT) {
             candidates.putIfAbsent(lastPort, "CACHE")
         }
+        // 有界读取系统 LISTEN 端口作为兜底候选，排除 5037 与非无线调试端口段。
+        AdbLocalEndpointFinder.procfsListeningPorts()
+            .filter { it in 30000..65535 && it != HOST_ADB_PORT }
+            .take(16)
+            .forEach { candidates.putIfAbsent(it, "PROC") }
         val authorized = ArrayList<Triple<Int, String, String>>()
         val unpaired = ArrayList<Triple<Int, String, String>>()
         for ((port, source) in candidates) {
@@ -326,8 +331,10 @@ open class AdbPluginService : Service() {
         if (verified.isEmpty()) {
             if (wireless == 0) {
                 safeError(callback, 2001, "无线调试未开启，请在开发者选项中开启后重试")
+            } else if (candidates.isNotEmpty()) {
+                safeError(callback, 2013, "连接端口已失效或密钥未授权：请在系统无线调试页查看当前连接端口后重新配对或手动输入")
             } else {
-                safeError(callback, 2002, "未检测到可用的系统 ADB 端口")
+                safeError(callback, 2002, "未检测到可用的系统 ADB 端口：请确认已开启无线调试并连接同一 Wi-Fi")
             }
             return
         }
@@ -559,7 +566,7 @@ open class AdbPluginService : Service() {
                 } catch (e: ConnectException) {
                     runCatching { attempt.close() }
                     lastCode = 2009
-                    lastMessage = "连接端口错误：端口 $connectPort 拒绝连接"
+                    lastMessage = "连接端口已失效：端口 $connectPort 拒绝连接，请在系统无线调试页查看当前连接端口"
                 } catch (e: SocketTimeoutException) {
                     runCatching { attempt.close() }
                     lastCode = 2006
@@ -899,6 +906,6 @@ open class AdbPluginService : Service() {
         private const val EXIT_STATUS_UNKNOWN = -1
 
         const val API_VERSION = 1
-        const val PLUGIN_VERSION_CODE = 10103 // 1.1.3
+        const val PLUGIN_VERSION_CODE = 10105 // 1.1.5
     }
 }

@@ -22,7 +22,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Shell permission manager must enumerate every installed app on Android 11+
@@ -311,16 +310,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             tools:targetApi="UPSIDE_DOWN_CAKE" />
-
-        <service
-            android:name=".adb.ActivationIslandService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse"
-            tools:targetApi="UPSIDE_DOWN_CAKE">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Wireless debugging activation guidance overlay" />
-        </service>
 
         <service
             android:name=".adb.PairingCodeAccessibilityService"

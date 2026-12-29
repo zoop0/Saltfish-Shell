@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "status": "published",
+  "packageName": "com.sukisu.nova.adbplugin",
+  "versionCode": 10105,
+  "versionName": "1.1.5",
+  "apiVersion": 1,
+  "minAppVersionCode": 42694,
+  "title": "ADB 服务插件 1.1.5",
+  "changelog": "无线调试端口探测新增 /proc/net/tcp LISTEN 有界兜底候选，细化连接端口失效、密钥未授权与无线调试未开启错误分类。",
+  "url": "https://aka.doubaocdn.com/s/D8Cy63hHbA",
+  "sha256": "8ca968b26a6dff1d580f398f87d758a3ce2bde7b5d9dc30bd4661823803642b7",
+  "sizeBytes": 41294652,
+  "publishedAt": "2026-12-29T11:47:46Z"
+}

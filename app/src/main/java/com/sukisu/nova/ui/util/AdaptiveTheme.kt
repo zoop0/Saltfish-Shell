@@ -257,8 +257,18 @@ object AdaptiveThemeStore {
     fun sync(repo: SettingsRepository, dark: Boolean): Boolean {
         val state = load(repo) ?: return false
         val mode = if (dark) 1 else 0
-        if (repo.adaptiveAppliedMode == mode) return false
-        apply(repo, state.variant(dark), includeChrome = false)
+        val variant = state.variant(dark)
+        val expectedBackground = if (variant.data.hasBackground == true) variant.backgroundPath else ""
+        val activeBackground = repo.customBackgroundUri
+        val backgroundLost = variant.data.hasBackground == true &&
+            (activeBackground.isBlank() || !File(activeBackground).isFile)
+        if (repo.adaptiveAppliedMode == mode && !backgroundLost) return false
+        // 同一深浅模式下划掉后台/重启后，若持久背景路径丢失也重新套用该变体，避免背景空白。
+        apply(repo, variant, includeChrome = false)
+        if (expectedBackground.isNotBlank() && File(expectedBackground).isFile && repo.customBackgroundUri != expectedBackground) {
+            repo.customBackgroundUri = expectedBackground
+            repo.customBackgroundUpdatedAt = System.currentTimeMillis()
+        }
         repo.adaptiveAppliedMode = mode
         return true
     }

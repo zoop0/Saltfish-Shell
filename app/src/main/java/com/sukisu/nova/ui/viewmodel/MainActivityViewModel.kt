@@ -150,9 +150,19 @@ class MainActivityViewModel(
                 if (configured.isNotBlank() && java.io.File(configured).isFile) {
                     configured
                 } else {
-                    // 冷启动/后台被划掉后若原路径丢失，直接回退到主题背景持久缓存，
+                    // 冷启动/后台被划掉后若原路径丢失，直接回退到主题背景持久缓存或自适应主题路径，
                     // 首页第一帧即可拿到本地文件，不再出现背景空白。
-                    ImageStorage.cachedBackgroundFile(ksuApp)?.absolutePath.orEmpty()
+                    val cached = ImageStorage.cachedBackgroundFile(ksuApp)?.absolutePath.orEmpty()
+                    if (cached.isNotEmpty()) {
+                        cached
+                    } else {
+                        val dark = (ksuApp.resources.configuration.uiMode and
+                            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                            android.content.res.Configuration.UI_MODE_NIGHT_YES
+                        AdaptiveThemeStore.load(settingRepo)?.variant(dark)?.backgroundPath
+                            ?.takeIf { it.isNotBlank() && java.io.File(it).isFile }
+                            .orEmpty()
+                    }
                 }
             },
             customBackgroundUpdatedAt = settingRepo.customBackgroundUpdatedAt,

@@ -94,9 +94,16 @@ object ImageStorage {
         if (targetFile.exists()) {
             targetFile.delete()
         }
+        // 只清理“当前背景”缓存与索引，保留按主题 key 缓存，退出/换账号后可恢复。
         runCatching {
-            themeBackgroundCacheDir(context).deleteRecursively()
+            val dir = themeBackgroundCacheDir(context)
+            File(dir, THEME_CACHE_FILE).takeIf { it.exists() }?.delete()
+            themeBackgroundIndexFile(context).takeIf { it.exists() }?.delete()
         }
+    }
+
+    suspend fun clearAllThemeCache(context: Context) = withContext(Dispatchers.IO) {
+        runCatching { themeBackgroundCacheDir(context).deleteRecursively() }
     }
 
     private fun themeBackgroundCacheDir(context: Context): File =
@@ -127,6 +134,7 @@ object ImageStorage {
                     perTheme.outputStream().use { output -> input.copyTo(output) }
                 }
             }
+            runCatching { File(dir, "index_$safeKey").writeText(perTheme.absolutePath) }
         }
         themeBackgroundIndexFile(context).writeText(current.absolutePath)
         current.absolutePath
@@ -761,6 +769,8 @@ object ImageStorage {
                 target.delete()
                 return@runCatching null
             }
+            // 同步写入主题背景持久缓存，冷启动/划掉后台重进时可直接回退。
+            cacheAppliedBackground(context, target, "adaptive_${if (dark) "dark" else "light"}")
             target.absolutePath
         }.getOrNull()
     }

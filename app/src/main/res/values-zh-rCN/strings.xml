@@ -2248,4 +2248,7 @@
     <string name="update_plugin_downloading">下载中…</string>
     <string name="update_plugin_installer_opened">已打开系统安装器</string>
     <string name="home_adb_service_version">ADB服务版本</string>
+    <string name="update_plugin_checking">正在检查插件更新…</string>
+    <string name="update_plugin_tap_check">点击检查更新</string>
+    <string name="update_plugin_requires_app">插件 %1$s 需要更新主应用后才能安装</string>
 </resources>

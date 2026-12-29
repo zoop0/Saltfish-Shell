@@ -132,6 +132,7 @@ import com.sukisu.nova.ui.util.CustomTextKey
 import com.sukisu.nova.ui.util.ThemePackageStorage
 import com.sukisu.nova.ui.util.customText
 import com.sukisu.nova.ui.viewmodel.SettingsViewModel
+import com.sukisu.nova.ui.util.ThemeAccountBinding
 import java.util.Locale
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
@@ -392,6 +393,7 @@ fun ThemeStoreScreen(
     // stays alive in the back stack, so re-read its sessions whenever the store is resumed.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshAccounts()
+        settingsViewModel.restoreAccountTheme(context)
     }
 
     LaunchedEffect(showSubmissions) {
@@ -437,7 +439,13 @@ fun ThemeStoreScreen(
             if (downloaded.trial) {
                 settingsViewModel.startThemeTrial(context, downloaded.file)
             } else {
-                settingsViewModel.importThemeFile(context, downloaded.file)
+                val preferred = ThemeAccountBinding.isPreferredTheme(context, downloaded.item.key)
+                if (!preferred) ThemeAccountBinding.setPendingStoreThemeKey(downloaded.item.key)
+                settingsViewModel.importThemeFile(
+                    context,
+                    downloaded.file,
+                    autoConfirmThemeKey = if (preferred) downloaded.item.key else null,
+                )
             }
         }
     }

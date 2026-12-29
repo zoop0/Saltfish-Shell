@@ -39,6 +39,7 @@ import com.sukisu.nova.ui.util.HomeLayout
 import com.sukisu.nova.ui.util.HomeStatusAlignment
 import com.sukisu.nova.ui.util.HomeStatusStyle
 import com.sukisu.nova.ui.util.ImageStorage
+import com.sukisu.nova.ui.util.ThemeAccountBinding
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.ImportedTheme
 import com.sukisu.nova.ui.util.ImportedThemeVariant
@@ -1336,25 +1337,89 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
     }
 
     
-    fun importThemeFile(context: Context, file: File) {
+    fun importThemeFile(context: Context, file: File, autoConfirmThemeKey: String? = null) {
         viewModelScope.launch {
-            ThemePackageStorage.import(context, Uri.fromFile(file))
-                .onSuccess { imported ->
-                    _uiState.update {
-                        it.copy(
-                            pendingImportTheme = imported,
-                            showThemeImportDialog = true,
-                        )
-                    }
+            val imported = withContext(Dispatchers.IO) {
+                ThemePackageStorage.import(context, Uri.fromFile(file)).getOrNull()
+            }
+            if (imported == null) {
+                Toast.makeText(ksuApp, R.string.theme_import_failed, Toast.LENGTH_SHORT).show()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        pendingImportTheme = imported,
+                        showThemeImportDialog = autoConfirmThemeKey == null,
+                    )
                 }
-                .onFailure {
-                    Toast.makeText(ksuApp, R.string.theme_import_failed, Toast.LENGTH_SHORT).show()
+                if (autoConfirmThemeKey != null) {
+                    ThemeAccountBinding.setPendingStoreThemeKey(autoConfirmThemeKey)
+                    confirmImportTheme(context, ThemePackageOptions(), visualOnly = true)
                 }
+            }
             runCatching { file.delete() }
         }
     }
 
+    /** 当前登录账户之前用过的主题：划掉重进、退出再登录后自动恢复主题包与背景。 */
+    fun restoreAccountTheme(context: Context) {
+        viewModelScope.launch {
+            val bindingPrefs = ksuApp.getSharedPreferences("theme_account_binding", Context.MODE_PRIVATE)
+            val account = ThemeAccountBinding.activeAccountKey(context)
+            if (account == null) {
+                // 退出登录后清掉账户标记，下次登录同一账户时触发自动恢复。
+                bindingPrefs.edit().remove("last_account_key").apply()
+                return@launch
+            }
+            val lastAccount = bindingPrefs.getString("last_account_key", null)
+            if (lastAccount == account) return@launch
+            bindingPrefs.edit().putString("last_account_key", account).apply()
+            val themeKey = ThemeAccountBinding.bindingThemeKey(context, account) ?: return@launch
+            if (ThemeAccountBinding.pendingStoreThemeKey == themeKey && _uiState.value.showThemeImportDialog) return@launch
+            val backup = ThemeAccountBinding.bindingBackupPath(context, account)
+                ?.let { File(it) }?.takeIf { it.isFile } ?: return@launch
+            // 已应用的是该账户绑定的主题则跳过；刚应用过的包在 prefs 中记录最后主题 key。
+            val lastApplied = bindingPrefs.getString("last_applied_theme_key", null)
+            if (lastApplied == themeKey) return@launch
+            val imported = withContext(Dispatchers.IO) {
+                ThemePackageStorage.import(context, Uri.fromFile(backup)).getOrNull()
+            } ?: return@launch
+            val previousTitle = repo.customHomeTitle
+            val previousTexts = repo.customTexts
+            val options = ThemePackageOptions()
+            val applied = runCatching {
+                withContext(Dispatchers.IO) {
+                    applyImportedTheme(
+                        context,
+                        imported.forVisualOnly(isEffectiveDarkMode(context)),
+                        options,
+                        clearFirst = true,
+                    )
+                }
+            }
+            if (applied.isSuccess) {
+                preserveHomeTitle(previousTitle, previousTexts)
+                ksuApp.getSharedPreferences("theme_account_binding", Context.MODE_PRIVATE)
+                    .edit().putString("last_applied_theme_key", themeKey).apply()
+            }
+        }
+    }
+
+    private fun preserveHomeTitle(previousTitle: String, previousTexts: Map<String, String>) {
+        repo.customHomeTitle = previousTitle
+        val restored = repo.customTexts.toMutableMap()
+        if (previousTitle.isNotBlank()) {
+            restored[CustomTextKey.HOME_TITLE.key] = previousTitle
+        } else {
+            restored.remove(CustomTextKey.HOME_TITLE.key)
+        }
+        // 其它分类沿用主题文本；主标题键还原为用户原本值（默认即应用名）。
+        previousTexts[CustomTextKey.HOME_TITLE.key]?.let { restored[CustomTextKey.HOME_TITLE.key] = it }
+        repo.customTexts = restored
+        _uiState.update { it.copy(customHomeTitle = previousTitle, customTexts = restored) }
+    }
+
     fun dismissImportThemeDialog() {
+        ThemeAccountBinding.setPendingStoreThemeKey(null)
         val pending = _uiState.value.pendingImportTheme
         pending?.temporaryFiles()?.forEach { path ->
             runCatching { File(path).delete() }
@@ -1386,28 +1451,28 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                     runCatching { File(path).delete() }
                 }
             }
+            val previousHomeTitle = repo.customHomeTitle
+            val previousCustomTexts = repo.customTexts
             val applyOptions = if (visualOnly) {
-                // Theme-store themes self-adapt: always take the theme's own palette,
-                // background image, blur/scrim/card opacity and image effects so stale
-                // manual settings (high blur, white scrim, low card opacity) cannot leave
-                // the applied theme brighter/washed out than its store preview. Only the
-                // non-visual layout/interaction options stay under the user's choice.
+                // 用户要求：除最上面主标题外，主题商店主题怎么显示就怎么应用（含贴画、状态面板、
+                // 卡片布局、文本、底栏图标、界面模式与交互开关），不再强制关闭。
                 options.copy(
                     colors = true,
-                    customColors = true,
                     backgroundImage = true,
                     backgroundAppearance = true,
+                    homeCardImage = true,
+                    stickers = true,
+                    homeCardDisplay = true,
+                    appIcon = true,
+                    customTexts = true,
+                    customTextGroups = CustomTextGroup.entries.toSet(),
+                    interfaceMode = true,
+                    interfaceSwitches = true,
+                    interactionBehavior = true,
+                    moduleDisplay = true,
+                    customColors = true,
                     imageEffects = true,
                     bottomBarIcons = true,
-                    appIcon = true,
-                    stickers = false,
-                    homeCardDisplay = false,
-                    customTexts = false,
-                    customTextGroups = emptySet(),
-                    interfaceMode = false,
-                    interfaceSwitches = false,
-                    interactionBehavior = false,
-                    moduleDisplay = false,
                 )
             } else {
                 options
@@ -1457,6 +1522,20 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 return@launch
             }
             rollbackPackage?.let { file -> runCatching { file.delete() } }
+            if (visualOnly) {
+                preserveHomeTitle(previousHomeTitle, previousCustomTexts)
+                val storeKey = ThemeAccountBinding.pendingStoreThemeKey
+                if (storeKey != null) {
+                    val backup = withContext(Dispatchers.IO) {
+                        runCatching { createCurrentThemePackage(context).getOrNull() }.getOrNull()
+                    }
+                    ThemeAccountBinding.recordApplied(context, storeKey, backup)
+                    backup?.let { runCatching { it.delete() } }
+                    ksuApp.getSharedPreferences("theme_account_binding", Context.MODE_PRIVATE)
+                        .edit().putString("last_applied_theme_key", storeKey).apply()
+                    ThemeAccountBinding.setPendingStoreThemeKey(null)
+                }
+            }
             // A normal import is a permanent choice; it supersedes any running trial.
             ThemeTrialManager.clear(context)
             _uiState.update {
@@ -1506,15 +1585,15 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                         context,
                         imported.forVisualOnly(isEffectiveDarkMode(context)),
                         ThemePackageOptions(
-                            appIcon = false,
-                            stickers = false,
-                            homeCardDisplay = false,
-                            customTexts = false,
-                            customTextGroups = emptySet(),
-                            interfaceMode = false,
-                            interfaceSwitches = false,
-                            interactionBehavior = false,
-                            moduleDisplay = false,
+                            appIcon = true,
+                            stickers = true,
+                            homeCardDisplay = true,
+                            customTexts = true,
+                            customTextGroups = CustomTextGroup.entries.toSet(),
+                            interfaceMode = true,
+                            interfaceSwitches = true,
+                            interactionBehavior = true,
+                            moduleDisplay = true,
                         ),
                         clearFirst = true,
                     )

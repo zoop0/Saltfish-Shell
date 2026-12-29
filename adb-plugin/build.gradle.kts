@@ -67,8 +67,8 @@ android {
         applicationId = "com.sukisu.nova.adbplugin"
         minSdk = androidMinSdkVersion
         targetSdk = androidTargetSdkVersion
-        versionCode = 10103
-        versionName = "1.1.3"
+        versionCode = 10105
+        versionName = "1.1.5"
     }
 
     buildFeatures {
@@ -98,7 +98,7 @@ android {
 }
 
 base {
-    archivesName.set("Saltfish_ADB_Plugin_1.1.3")
+    archivesName.set("Saltfish_ADB_Plugin_1.1.5")
 }
 
 androidComponents {

@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.adbplugin.AdbPluginManager
+import com.sukisu.nova.adbplugin.PluginUpdateChecker
+import com.sukisu.nova.adbplugin.RemotePluginInfo
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.AppUpdateChannelPreference
@@ -109,6 +111,8 @@ fun MoreSettingsScreen(
     var pluginDownloading by remember { mutableStateOf(false) }
     var pluginProgress by remember { mutableStateOf(0f) }
     var pluginError by remember { mutableStateOf<String?>(null) }
+    var pluginChecking by remember { mutableStateOf(false) }
+    var pluginRemote by remember { mutableStateOf<RemotePluginInfo?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pluginVersion = AdbPluginManager.installedVersionName()
     }
@@ -230,7 +234,11 @@ fun MoreSettingsScreen(
                     summary = stringResource(
                         R.string.update_plugin_summary,
                         pluginVersion,
-                        AdbPluginManager.PLUGIN_VERSION_NAME,
+                        when {
+                            pluginChecking -> stringResource(R.string.update_plugin_checking)
+                            pluginRemote != null -> pluginRemote!!.versionName
+                            else -> stringResource(R.string.update_plugin_tap_check)
+                        },
                     ),
                     icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
                     trailing = {
@@ -241,15 +249,50 @@ fun MoreSettingsScreen(
                         )
                     },
                     onClick = {
+                        if (!pluginChecking) {
                         pluginVersion = AdbPluginManager.installedVersionName()
-                        if (AdbPluginManager.quickCompatibilityError() == 0) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_latest, pluginVersion))
-                            }
-                        } else {
-                            pluginError = null
-                            pluginProgress = 0f
-                            pluginDialogVisible = true
+                        pluginChecking = true
+                        scope.launch {
+                            val result = PluginUpdateChecker.check()
+                            pluginChecking = false
+                            result.fold(
+                                onSuccess = { remote ->
+                                    if (remote == null) {
+                                        snackbarHostState.showSnackbar(context.getString(R.string.update_plugin_latest, pluginVersion))
+                                    } else {
+                                        pluginRemote = remote
+                                        val appCode = BuildConfig.VERSION_CODE.toLong()
+                                        val installedCode = AdbPluginManager.installedVersionCode()
+                                        when {
+                                            remote.minAppVersionCode > appCode -> {
+                                                snackbarHostState.showSnackbar(
+                                                    context.getString(
+                                                        R.string.update_plugin_requires_app,
+                                                        remote.versionName,
+                                                    )
+                                                )
+                                            }
+                                            remote.versionCode > installedCode -> {
+                                                pluginError = null
+                                                pluginProgress = 0f
+                                                pluginDialogVisible = true
+                                            }
+                                            else -> snackbarHostState.showSnackbar(
+                                                context.getString(R.string.update_plugin_latest, pluginVersion)
+                                            )
+                                        }
+                                    }
+                                },
+                                onFailure = { error ->
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(
+                                            R.string.app_update_check_failed,
+                                            error.message ?: "network error",
+                                        )
+                                    )
+                                },
+                            )
+                        }
                         }
                     },
                 )
@@ -364,10 +407,17 @@ fun MoreSettingsScreen(
                         stringResource(
                             R.string.update_plugin_dialog_text,
                             pluginVersion,
-                            AdbPluginManager.PLUGIN_VERSION_NAME,
+                            pluginRemote?.versionName ?: AdbPluginManager.PLUGIN_VERSION_NAME,
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    pluginRemote?.changelog?.takeIf { it.isNotBlank() }?.let { changelog ->
+                        Text(
+                            changelog,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (pluginDownloading) {
                         Text(
                             stringResource(
@@ -395,9 +445,18 @@ fun MoreSettingsScreen(
                             pluginError = null
                             pluginProgress = 0f
                             scope.launch {
-                                val result = AdbPluginManager.downloadAndInstallPlugin { done, total ->
-                                    if (total > 0L) {
-                                        scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                                val remote = pluginRemote
+                                val result = if (remote != null) {
+                                    AdbPluginManager.downloadAndInstallPlugin(remote) { done, total ->
+                                        if (total > 0L) {
+                                            scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                                        }
+                                    }
+                                } else {
+                                    AdbPluginManager.downloadAndInstallPlugin { done, total ->
+                                        if (total > 0L) {
+                                            scope.launch { pluginProgress = (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) }
+                                        }
                                     }
                                 }
                                 pluginDownloading = false

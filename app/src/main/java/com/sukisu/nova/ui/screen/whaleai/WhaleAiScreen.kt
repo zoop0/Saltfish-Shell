@@ -65,6 +65,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
@@ -126,6 +127,7 @@ import com.sukisu.nova.data.repository.AccountRepository
 import com.sukisu.nova.data.repository.TianaBackend
 import com.sukisu.nova.ksuApp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -163,12 +165,75 @@ private data class WhaleAttachment(
     val imageDataUrl: String? = null,
 )
 
+private object WhaleChatStore {
+    private const val PREFS = "whale_ai_account_chats"
+    private const val MAX_MESSAGES = 120
+
+    fun keyFor(sessions: Map<String, com.sukisu.nova.data.model.AccountSession>): String {
+        val session = sessions.values.firstOrNull { it.token.isNotBlank() } ?: return "guest"
+        val base = session.baseUrl.trim().trimEnd('/').ifBlank { "default" }
+        val uid = session.user.id.takeIf { it.isNotBlank() }
+            ?: session.user.username.takeIf { it.isNotBlank() }
+            ?: session.user.email?.takeIf { it.isNotBlank() }
+            ?: "anonymous"
+        return base + "|" + uid
+    }
+
+    private fun storageKey(accountKey: String): String = "chat_" + Integer.toHexString(accountKey.hashCode())
+
+    fun load(context: Context, accountKey: String): List<WhaleMessage> {
+        val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(storageKey(accountKey), null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val role = runCatching { WhaleRole.valueOf(o.optString("role")) }.getOrDefault(WhaleRole.ASSISTANT)
+                val content = o.optString("content")
+                val filesArr = o.optJSONArray("files")
+                val files = if (filesArr != null) (0 until filesArr.length()).map { filesArr.optString(it) } else emptyList()
+                WhaleMessage(
+                    role = role,
+                    content = content,
+                    title = o.optString("title").takeIf { it.isNotBlank() },
+                    extra = o.optString("extra").takeIf { it.isNotBlank() },
+                    files = files,
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun save(context: Context, accountKey: String, messages: List<WhaleMessage>) {
+        runCatching {
+            val arr = JSONArray()
+            messages.filter { it.images.isEmpty() }.takeLast(MAX_MESSAGES).forEach { m ->
+                val o = JSONObject()
+                o.put("role", m.role.name)
+                o.put("content", m.content)
+                m.title?.let { o.put("title", it) }
+                m.extra?.let { o.put("extra", it) }
+                if (m.files.isNotEmpty()) o.put("files", JSONArray(m.files))
+                arr.put(o)
+            }
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(storageKey(accountKey), arr.toString()).apply()
+        }
+    }
+
+    fun clear(context: Context, accountKey: String) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(storageKey(accountKey)).apply()
+    }
+}
+
 private val WhaleGlassBorder = Color.White.copy(alpha = 0.40f)
 
 @Composable
 private fun whaleGlass(alpha: Float = 0.22f): Color {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (dark) Color.Black.copy(alpha = alpha + 0.10f) else Color.White.copy(alpha = alpha)
+    // 保持足够透明度，让主题背景图片透出到页面与输入区。
+    val translucent = (alpha * 0.55f).coerceIn(0.06f, 0.20f)
+    return if (dark) Color.Black.copy(alpha = translucent + 0.04f) else Color.White.copy(alpha = translucent)
 }
 
 private fun Context.displayName(uri: Uri): String {
@@ -412,6 +477,15 @@ fun WhaleAiScreen(onBack: () -> Unit) {
         val session = sessions.values.firstOrNull { it.token.isNotBlank() && (it.user.username.isNotBlank() || it.user.displayName.isNotBlank()) }
         session?.user?.username?.takeIf { it.isNotBlank() } ?: session?.user?.displayName.orEmpty()
     }
+    val accountChatKey = remember(sessions) { WhaleChatStore.keyFor(sessions) }
+    // 进入对应账号就加载对应账号的聊天记录，切换/退出账号自动切换会话。
+    LaunchedEffect(accountChatKey) {
+        messages.clear()
+        messages.addAll(withContext(Dispatchers.IO) { WhaleChatStore.load(context, accountChatKey) })
+        if (messages.isNotEmpty()) {
+            runCatching { listState.scrollToItem(messages.lastIndex) }
+        }
+    }
 
     val execShellTitle = stringResource(R.string.whale_exec_shell_title)
     val execRootTitle = stringResource(R.string.whale_exec_root_title)
@@ -606,6 +680,7 @@ fun WhaleAiScreen(onBack: () -> Unit) {
 
     fun appendMessage(message: WhaleMessage) {
         messages.add(message)
+        WhaleChatStore.save(context, accountChatKey, messages)
         scope.launch { listState.animateScrollToItem((messages.size - 1).coerceAtLeast(0)) }
     }
 
@@ -718,11 +793,20 @@ fun WhaleAiScreen(onBack: () -> Unit) {
                     apiMessages.add(JSONObject().put("role", "user").put("content", content))
                 }
 
-                val result = runCatching {
-                    withContext(Dispatchers.IO) { callBackend(JSONArray(apiMessages), mode.apiValue) }
+                // 只走后台免费聚合通道：失败最多重试 2 次（间隔 800ms/1500ms），不出现充值/订阅提示。
+                var result: Result<Pair<String, String?>> = Result.failure(IllegalStateException("unknown"))
+                var lastError: Throwable? = null
+                for (attempt in 0 until 3) {
+                    val attemptResult = runCatching {
+                        withContext(Dispatchers.IO) { callBackend(JSONArray(apiMessages), mode.apiValue) }
+                    }
+                    result = attemptResult
+                    if (attemptResult.isSuccess) break
+                    lastError = attemptResult.exceptionOrNull()
+                    if (attempt < 2) delay(if (attempt == 0) 800L else 1500L)
                 }
                 if (result.isSuccess) {
-                    val (answer, _) = result.getOrThrow()
+                    val (answer, provider) = result.getOrThrow()
                     appendMessage(
                         WhaleMessage(
                             role = WhaleRole.ASSISTANT,
@@ -735,7 +819,7 @@ fun WhaleAiScreen(onBack: () -> Unit) {
                         WhaleMessage(
                             role = WhaleRole.SYSTEM,
                             title = noAnswerTitle,
-                            content = noAnswerBody + (result.exceptionOrNull()?.message ?: "unknown").take(400),
+                            content = "免费通道暂不可用，请稍后重试。" + (lastError?.message ?: "unknown").take(300),
                         ),
                     )
                 }
@@ -781,6 +865,22 @@ fun WhaleAiScreen(onBack: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (messages.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            if (sending) return@IconButton
+                            messages.clear()
+                            WhaleChatStore.clear(context, accountChatKey)
+                        },
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.DeleteSweep,
+                            contentDescription = "清空当前账号对话",
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                        )
+                    }
                 }
                 Box {
                     Surface(

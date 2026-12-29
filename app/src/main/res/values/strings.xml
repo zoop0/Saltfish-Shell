@@ -2254,4 +2254,7 @@ Latest: %2$s</string>
     <string name="update_plugin_downloading">Downloading…</string>
     <string name="update_plugin_installer_opened">System installer opened</string>
     <string name="home_adb_service_version">ADB service version</string>
+    <string name="update_plugin_checking">Checking plugin update…</string>
+    <string name="update_plugin_tap_check">Tap to check</string>
+    <string name="update_plugin_requires_app">Plugin %1$s requires a newer main app, please update the app first</string>
 </resources>

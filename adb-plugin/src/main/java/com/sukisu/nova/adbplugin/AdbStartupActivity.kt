@@ -108,7 +108,6 @@ private data class PluginStepUi(
 )
 
 // 只做少量常见本地 ADB 端口的有界兜底；主路径是插件内 mDNS + 系统端口 + 真实 uid=2000 握手。
-private val PLUGIN_FIXED_PORTS: IntArray = intArrayOf(5555, 5554, 37373, 42069)
 
 private fun stepTitleRes(step: PluginStep): Int = when (step) {
     PluginStep.WIRELESS -> R.string.step_wireless
@@ -415,31 +414,6 @@ private fun PluginStartupScreen(
         }
     }
 
-    suspend fun scanCommonPortsSilently(): Pair<Int, String>? {
-        val result = client.scanFixedPorts(PLUGIN_FIXED_PORTS, 32, 180)
-        if (!result.ok) return null
-        val port = result.json?.optInt("port", -1) ?: -1
-        val host = result.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
-        return if (port > 0) port to host else null
-    }
-
-    suspend fun scanAllPorts1To30000(): Pair<Int, String>? {
-        val result = client.scanDynamicPorts(1, 30000, 128, 150) { event ->
-            if (event.total > 0) {
-                val text = context.getString(R.string.scan_stage_range, event.current, event.total)
-                scope.launch {
-                    if (stepStates[PluginStep.SYSTEM_PORT]?.status == PluginStepStatus.RUNNING) {
-                        update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, text)
-                    }
-                }
-            }
-        }
-        if (!result.ok) return null
-        val port = result.json?.optInt("port", -1) ?: -1
-        val host = result.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
-        return if (port > 0) port to host else null
-    }
-
     suspend fun continueAfterPort(host: String, port: Int, source: String) {
         connectHost = host
         connectPort = port
@@ -515,7 +489,7 @@ private fun PluginStartupScreen(
             }
             update(PluginStep.WIRELESS, PluginStepStatus.SUCCESS, context.getString(R.string.wireless_on))
 
-            // 单一步骤内完成：系统端口 → 常用固定端口（后台静默）→ 1–30000 全量扫描。
+            // 单一步骤内完成：mDNS / 系统端口发现，失败转手动输入，不扫描固定端口。
             update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_system))
             val sys = client.detectSystemPort()
             if (sys.ok) {
@@ -530,16 +504,8 @@ private fun PluginStartupScreen(
                 }
             }
 
-            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_fixed))
-            val fixed = scanCommonPortsSilently()
-            if (fixed != null) {
-                update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_fixed_found, fixed.first))
-                busy = false
-                continueAfterPort(fixed.second, fixed.first, "FIXED")
-                return
-            }
-
-            // 不再自动扫 1–30000 全端口：失败直接进入手动输入端口，避免耗电与超时。
+            // 仅使用 mDNS / 系统无线调试端口；不再探测固定端口或全端口范围。
+            // 发现失败时直接让用户输入系统“无线调试”页面显示的连接端口。
             showManualPort = true
             manualPortError = null
             update(PluginStep.SYSTEM_PORT, PluginStepStatus.NEEDS_INPUT, context.getString(R.string.scan_stage_manual))

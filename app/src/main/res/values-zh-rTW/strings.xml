@@ -2249,4 +2249,7 @@
     <string name="update_plugin_downloading">下載中…</string>
     <string name="update_plugin_installer_opened">已開啟系統安裝程式</string>
     <string name="home_adb_service_version">ADB服務版本</string>
+    <string name="update_plugin_checking">正在檢查外掛更新…</string>
+    <string name="update_plugin_tap_check">點擊檢查更新</string>
+    <string name="update_plugin_requires_app">外掛 %1$s 需要更新主應用後才能安裝</string>
 </resources>

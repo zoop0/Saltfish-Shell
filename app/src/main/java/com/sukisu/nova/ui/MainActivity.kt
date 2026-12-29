@@ -24,6 +24,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.ui.component.AppUpdateGate
+import com.sukisu.nova.ui.component.PluginUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
 import com.sukisu.nova.ui.component.AppStartupPrefetch
 import com.sukisu.nova.adb.AdbPairingService
@@ -644,7 +645,10 @@ class MainActivity : ComponentActivity() {
                                 enabled = true,
                                 onFinished = { announcementGateFinished = true },
                             )
-                            if (announcementGateFinished) AppUpdateGate(enabled = true)
+                            if (announcementGateFinished) {
+                                AppUpdateGate(enabled = true)
+                                PluginUpdateGate(enabled = true)
+                            }
                         }
                         if (splashDismissed && !agreementAccepted) {
                             AgreementDialog(

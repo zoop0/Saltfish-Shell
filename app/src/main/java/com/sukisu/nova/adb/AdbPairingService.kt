@@ -467,7 +467,7 @@ class AdbPairingService : Service() {
         }
     }
 
-    /** 免调试激活复用插件内的真实配对连接；优先 mDNS，其次插件检测，最后少量固定端口兜底。 */
+    /** 免调试激活复用插件内的真实配对连接；优先 mDNS，其次插件系统端口检测，不做固定端口扫描。 */
     private fun startPluginConnectJob() {
         connectJob?.cancel()
         connectJob = serviceScope.launch {
@@ -491,23 +491,7 @@ class AdbPairingService : Service() {
                     candidates.add(h to p)
                 }
             }
-            // 3) 有界兜底：仅少量常见端口，绝不调用 scanDynamicPorts(1, 30000)。
-            if (candidates.isEmpty()) {
-                val scan = runCatching {
-                    AdbPluginManager.scanFixedPorts(
-                        intArrayOf(5555, 5554, 37373, 42069),
-                        concurrency = 8,
-                        timeoutMs = 160,
-                    )
-                }.getOrNull()
-                if (scan?.ok == true) {
-                    val p = scan.json?.optInt("port", -1) ?: -1
-                    if (p in 1..65535) {
-                        val h = scan.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
-                        candidates.add(h to p)
-                    }
-                }
-            }
+            // 3) 不再探测固定端口；插件 detectSystemPort 已覆盖 mDNS、系统端口与上次成功端口。
             if (candidates.isEmpty()) {
                 finishWithFailure("连接失败：未找到可用 ADB 端口，请确认无线调试已开启后重试。")
                 return@launch
