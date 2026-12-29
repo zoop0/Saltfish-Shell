@@ -71,13 +71,13 @@ object ShellPermissionManager {
     // requestedPermissionsFlags 里显示），需要 appops 或开发权限授权并真实回读。
     private val SPECIAL_ACCESS = listOf(
         SpecialAccessSpec("android.permission.WRITE_SECURE_SETTINGS", null, "修改安全设置（WRITE_SECURE_SETTINGS）", pmGrant = true),
-        SpecialAccessSpec("android.permission.WRITE_SETTINGS", "android:write_settings", "修改系统设置（WRITE_SETTINGS）", pmGrant = true),
-        SpecialAccessSpec("android.permission.PACKAGE_USAGE_STATS", "android:get_usage_stats", "使用情况访问"),
-        SpecialAccessSpec("android.permission.MANAGE_EXTERNAL_STORAGE", "android:manage_external_storage", "所有文件访问"),
-        SpecialAccessSpec("android.permission.SYSTEM_ALERT_WINDOW", "android:system_alert_window", "悬浮窗"),
-        SpecialAccessSpec("android.permission.REQUEST_INSTALL_PACKAGES", "android:request_install_packages", "安装未知应用"),
-        SpecialAccessSpec("android.permission.SCHEDULE_EXACT_ALARM", "android:schedule_exact_alarm", "精确闹钟"),
-        SpecialAccessSpec("android.permission.ACCESS_NOTIFICATION_POLICY", "android:access_notifications", "勿扰模式访问"),
+        SpecialAccessSpec("android.permission.WRITE_SETTINGS", "WRITE_SETTINGS", "修改系统设置（WRITE_SETTINGS）", pmGrant = false),
+        SpecialAccessSpec("android.permission.PACKAGE_USAGE_STATS", "GET_USAGE_STATS", "使用情况访问"),
+        SpecialAccessSpec("android.permission.MANAGE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "所有文件访问"),
+        SpecialAccessSpec("android.permission.SYSTEM_ALERT_WINDOW", "SYSTEM_ALERT_WINDOW", "悬浮窗"),
+        SpecialAccessSpec("android.permission.REQUEST_INSTALL_PACKAGES", "REQUEST_INSTALL_PACKAGES", "安装未知应用"),
+        SpecialAccessSpec("android.permission.SCHEDULE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM", "精确闹钟"),
+        SpecialAccessSpec("android.permission.ACCESS_NOTIFICATION_POLICY", "ACCESS_NOTIFICATIONS", "勿扰模式访问"),
     )
     private val specialByPermission = SPECIAL_ACCESS.associateBy { it.permission }
 
@@ -356,13 +356,27 @@ object ShellPermissionManager {
 
     private fun appOpModeAllows(output: String, op: String): Boolean? {
         val trimmed = output.trim()
-        if (trimmed.isEmpty() || trimmed.contains("No operations", true) ||
-            trimmed.contains("Unknown operation", true) || trimmed.contains("unknown appop", true)
+        if (trimmed.isEmpty() ||
+            trimmed.contains("Unknown operation", true) || trimmed.contains("unknown appop", true) ||
+            trimmed.contains("Error:", true)
         ) return null
-        // 典型输出：Uid ...: android:get_usage_stats: allow; time=+1s...
-        val match = Regex("""android:[a-z_]+:\s*(allow|ignore|deny|default|foreground|errored)""")
-            .find(trimmed) ?: return null
-        return match.groupValues[1].equals("allow", true)
+        if (trimmed.contains("No operations", true)) {
+            // `cmd appops get` 没有历史记录时会打印默认模式；直接按默认模式判断，
+            // 避免回退到 pm check-permission 得到与 appops 不一致的结果。
+            val defaultMode = Regex("""Default mode:\s*(allow|ignore|deny|default|foreground|errored)""", RegexOption.IGNORE_CASE)
+                .find(trimmed)?.groupValues?.getOrNull(1) ?: return null
+            return defaultMode.equals("allow", true) || defaultMode.equals("foreground", true)
+        }
+        val normalizedOp = op.removePrefix("android:").uppercase(Locale.ROOT)
+        // `cmd appops get` 实际打印 AppOpsManager.opToName() 的 simpleName（大写无前缀），
+        // 例如 "GET_USAGE_STATS: allow"；部分 ROM 也可能打印带 android: 前缀的形式。
+        val regex = Regex("""(?:android:)?([A-Za-z_]+):\s*(allow|ignore|deny|default|foreground|errored)""")
+        for (line in trimmed.lineSequence()) {
+            val match = regex.find(line) ?: continue
+            if (match.groupValues[1].uppercase(Locale.ROOT) != normalizedOp) continue
+            return match.groupValues[2].equals("allow", true)
+        }
+        return null
     }
 
     private suspend fun pmCheckPermission(packageName: String, permission: String): Boolean? {
@@ -407,20 +421,20 @@ object ShellPermissionManager {
     ): Result<Boolean> {
         var commandError: String? = null
         if (spec.op != null) {
-            val mode = if (grant) "allow" else "default"
+            val mode = if (grant) "allow" else "ignore"
             val out = shellOutput("cmd appops set $packageName ${spec.op} $mode")
             val lowerOut = out.lowercase(Locale.ROOT)
             if (lowerOut.contains("error") || lowerOut.contains("exception") || lowerOut.contains("unknown")) {
                 commandError = out.trim()
             }
             var now = querySpecialGranted(packageName, spec)
-            if (grant && now != true && spec.pmGrant) {
-                executePmCommand("grant", packageName, spec.permission).onFailure { commandError = it.message }
+            if (!grant && now == true) {
+                // 部分 ROM 的 ignore 仍不生效时再补 deny。
+                shellOutput("cmd appops set $packageName ${spec.op} deny")
                 now = querySpecialGranted(packageName, spec)
             }
-            if (!grant && now == true) {
-                // 部分 ROM 的 default 模式仍为 allow（如 WRITE_SETTINGS），改用 ignore 再回读。
-                shellOutput("cmd appops set $packageName ${spec.op} ignore")
+            if (grant && now != true && spec.pmGrant) {
+                executePmCommand("grant", packageName, spec.permission).onFailure { commandError = it.message }
                 now = querySpecialGranted(packageName, spec)
             }
             if (now == null) {

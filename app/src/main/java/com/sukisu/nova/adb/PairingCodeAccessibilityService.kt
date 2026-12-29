@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.core.content.ContextCompat
 import java.util.Locale
 
 /**
@@ -127,7 +126,6 @@ class PairingCodeAccessibilityService : AccessibilityService() {
     private fun capturePairingCode() {
         val state = prefs.getString("state", "idle")
         if (!prefs.getBoolean(KEY_ACTIVE, false) ||
-            prefs.getBoolean(KEY_SUBMITTED, false) ||
             state !in setOf("searching", "found")
         ) return
 
@@ -167,27 +165,14 @@ class PairingCodeAccessibilityService : AccessibilityService() {
         // code via its SharedPreferences listener).
         if (AdbPairingService.isPairingServiceRunning()) {
             AdbPairingService.notifyPendingCodeQueued()
-            setCaptureActive(this, false)
             returnToAppAttempts = 0
             mainHandler.removeCallbacks(returnToAppRunnable)
             mainHandler.postDelayed(returnToAppRunnable, 400L)
         } else {
-            try {
-                ContextCompat.startForegroundService(
-                    this,
-                    AdbPairingService.replyIntent(this, host, port, code),
-                )
-                setCaptureActive(this, false)
-                returnToAppAttempts = 0
-                mainHandler.removeCallbacks(returnToAppRunnable)
-                mainHandler.postDelayed(returnToAppRunnable, 400L)
-            } catch (error: Throwable) {
-                // Leave the submitted flag set only for the queued prefs path:
-                // once the user returns to Saltfish Shell the service listener can
-                // still pick it up. Reset so a second event can retry if not running.
-                prefs.edit().putBoolean(KEY_SUBMITTED, false).apply()
-                Log.w(TAG, "Automatic submission failed; manual pairing remains available", error)
-            }
+            // Android 12+ 禁止后台应用在系统设置页前台时启动 FGS；代码已写入 prefs，
+            // 不再尝试 startForegroundService，重置提交标记以便回到应用后可重试。
+            prefs.edit().putBoolean(KEY_SUBMITTED, false).apply()
+            Log.w(TAG, "Pairing service not running; pairing code queued in prefs")
         }
     }
 

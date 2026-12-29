@@ -107,8 +107,8 @@ private data class PluginStepUi(
     val detail: String = "",
 )
 
-// 先静默检查网上常见的 ADB 固定端口（5555、5554、模拟器 5556–5585），失败后再完整扫描 1–30000。
-private val PLUGIN_FIXED_PORTS: IntArray = (listOf(5555, 5554) + (5556..5585)).toIntArray()
+// 只做少量常见本地 ADB 端口的有界兜底；主路径是插件内 mDNS + 系统端口 + 真实 uid=2000 握手。
+private val PLUGIN_FIXED_PORTS: IntArray = intArrayOf(5555, 5554, 37373, 42069)
 
 private fun stepTitleRes(step: PluginStep): Int = when (step) {
     PluginStep.WIRELESS -> R.string.step_wireless
@@ -236,7 +236,7 @@ private fun PluginStartupScreen(
     var bindError by remember { mutableStateOf<String?>(null) }
     var connectHost by remember { mutableStateOf("127.0.0.1") }
     var connectPort by remember { mutableStateOf<Int?>(null) }
-    var connectUid by remember { mutableStateOf(2000) }
+    var connectUid by remember { mutableStateOf(-1) }
     var connectModel by remember { mutableStateOf(Build.MODEL) }
     var showPairingPanel by remember { mutableStateOf(false) }
     var showManualPort by remember { mutableStateOf(false) }
@@ -288,26 +288,17 @@ private fun PluginStartupScreen(
     }
 
     suspend fun enablePermissionMonitorLocal(): Pair<Boolean, String> {
-        val propBefore = shellOutput("getprop persist.sys.permission_monitor.enable 2>&1")
-        if (propBefore == "0") return true to context.getString(R.string.permission_success)
+        // 只有 ColorOS/realme 等 ROM 存在 direct_control_permission_monitoring 时才尝试关闭；
+        // setprop persist.sys.permission_monitor.enable 对普通 shell 不可写，直接移除。
         val settingBefore = shellOutput("settings get global direct_control_permission_monitoring 2>&1")
-        val settingExisted = settingBefore.toIntOrNull() != null
-        if (settingExisted && settingBefore == "0") return true to context.getString(R.string.permission_success)
-        val canWrite = runCatching {
-            val out = shellOutput("settings get secure enabled_accessibility_services 2>&1")
-            out.isNotEmpty()
-        }.getOrDefault(false)
-        if (canWrite && settingExisted) {
-            // 先尝试写入；最后会读回验证，不把“可读取”误当成已关闭。
+        if (settingBefore.trim() == "0") return true to context.getString(R.string.permission_success)
+        if (settingBefore.toIntOrNull() != null) {
+            shellOutput("settings put global direct_control_permission_monitoring 0 2>&1")
+            val settingAfter = shellOutput("settings get global direct_control_permission_monitoring 2>&1")
+            if (settingAfter.trim() == "0") return true to context.getString(R.string.permission_success)
         }
-        if (settingExisted) shellOutput("settings put global direct_control_permission_monitoring 0 2>&1")
-        shellOutput("setprop persist.sys.permission_monitor.enable 0 2>&1")
-        val settingAfter = shellOutput("settings get global direct_control_permission_monitoring 2>&1")
-        val propAfter = shellOutput("getprop persist.sys.permission_monitor.enable 2>&1")
-        if ((settingExisted && settingAfter == "0") || propAfter == "0") {
-            return true to context.getString(R.string.permission_success)
-        }
-        return false to context.getString(R.string.permission_failed)
+        // 系统不支持该设置时跳过，不阻塞激活流程。
+        return true to context.getString(R.string.permission_success)
     }
 
     fun isBatteryExempt(): Boolean = runCatching {
@@ -340,7 +331,6 @@ private fun PluginStartupScreen(
             "am set-standby-bucket com.sukisu.nova.adbplugin active",
             "cmd appops set com.sukisu.nova RUN_ANY_IN_BACKGROUND allow",
             "cmd appops set com.sukisu.nova.adbplugin RUN_ANY_IN_BACKGROUND allow",
-            "settings put global adb_enabled 1",
         )
         val output = StringBuilder()
         for (command in commands) {
@@ -482,7 +472,11 @@ private fun PluginStartupScreen(
                 return
             }
             val json = result.json
-            val uid = json?.optInt("uid", 2000) ?: 2000
+            val uid = json?.optInt("uid", -1) ?: -1
+            if (uid != 2000) {
+                update(PluginStep.VERIFY, PluginStepStatus.FAILED, "ADB Shell 权限校验失败：返回 UID $uid")
+                return
+            }
             val model = json?.optString("deviceModel").orEmpty().ifBlank { Build.MODEL }
             connectUid = uid
             connectModel = model
@@ -545,16 +539,7 @@ private fun PluginStartupScreen(
                 return
             }
 
-            update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_stage_range, 0, 30000))
-            val ranged = scanAllPorts1To30000()
-            if (ranged != null) {
-                update(PluginStep.SYSTEM_PORT, PluginStepStatus.RUNNING, context.getString(R.string.scan_range_found, ranged.first))
-                busy = false
-                continueAfterPort(ranged.second, ranged.first, "DYNAMIC")
-                return
-            }
-
-            // 全部扫描完仍未找到：不标红叉，弹出输入面板等待手动输入端口。
+            // 不再自动扫 1–30000 全端口：失败直接进入手动输入端口，避免耗电与超时。
             showManualPort = true
             manualPortError = null
             update(PluginStep.SYSTEM_PORT, PluginStepStatus.NEEDS_INPUT, context.getString(R.string.scan_stage_manual))

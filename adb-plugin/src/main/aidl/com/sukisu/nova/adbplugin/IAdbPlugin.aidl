@@ -46,4 +46,6 @@ interface IAdbPlugin {
 
     void cancelScan();
     void disconnect(IAdbCallback callback);
+    void resetKey(IAdbCallback callback);
+    boolean checkPaired();
 }

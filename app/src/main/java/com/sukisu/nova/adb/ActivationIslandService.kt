@@ -151,14 +151,10 @@ class ActivationIslandService : Service() {
         val view = islandView ?: return
         val prefs = getSharedPreferences(AdbPairingService.PREFS, MODE_PRIVATE)
         val state = prefs.getString("state", "idle") ?: "idle"
+        val needsWireless = prefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)
         val devOptionsEnabled = runCatching {
             Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
         }.getOrDefault(false)
-        val wirelessEnabled = runCatching {
-            Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1
-        }.getOrDefault(false)
-        val capturedAt = prefs.getLong(AdbPairingService.KEY_CODE_CAPTURED_AT, 0L)
-        val codeCaptured = capturedAt > 0L && System.currentTimeMillis() - capturedAt < 180_000L
 
         when {
             state == "connected" -> {
@@ -171,20 +167,16 @@ class ActivationIslandService : Service() {
                     handler.postDelayed(stopRunnable, SUCCESS_HOLD_MS)
                 }
             }
-            state == "working" -> view.showPill(IslandView.Mode.PAIRING, "正在配对中…")
-            state == "connecting" -> view.showPill(IslandView.Mode.PAIRING, "正在配对中…")
-            state == "waiting_wireless" && devOptionsEnabled ->
-                view.showPill(IslandView.Mode.STEP_WIRELESS, "第 2 步 · 找到并打开「无线调试」")
+            state == "working" || state == "connecting" ->
+                view.showPill(IslandView.Mode.PAIRING, "正在配对中…")
             !devOptionsEnabled ->
                 view.showPill(IslandView.Mode.STEP_DEVELOPER, "第 1 步 · 打开开发者选项")
-            !wirelessEnabled ->
-                view.showPill(IslandView.Mode.STEP_WIRELESS, "第 2 步 · 找到并打开「无线调试」")
-            codeCaptured || state == "found" && prefs.getBoolean("auto_capture_submitted", false) ->
-                view.showPill(IslandView.Mode.PAIRING, "正在配对中…")
-            state == "failed" && prefs.getBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false) ->
+            needsWireless || state == "waiting_wireless" ->
                 view.showPill(IslandView.Mode.STEP_WIRELESS, "第 2 步 · 找到并打开「无线调试」")
             state == "failed" ->
                 view.showPill(IslandView.Mode.STEP_PAIR_CODE, "第 3 步 · 重新点击「使用配对码配对设备」")
+            state == "found" && prefs.getBoolean("auto_capture_submitted", false) ->
+                view.showPill(IslandView.Mode.PAIRING, "正在配对中…")
             else ->
                 view.showPill(IslandView.Mode.STEP_PAIR_CODE, "第 3 步 · 点击「使用配对码配对设备」")
         }

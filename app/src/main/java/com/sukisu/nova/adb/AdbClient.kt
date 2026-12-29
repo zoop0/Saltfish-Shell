@@ -16,6 +16,7 @@ import com.sukisu.nova.adb.AdbProtocol.A_OPEN
 import com.sukisu.nova.adb.AdbProtocol.A_OKAY
 import com.sukisu.nova.adb.AdbProtocol.A_WRTE
 import com.sukisu.nova.adb.AdbProtocol.A_CLSE
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.IOException
@@ -35,19 +36,58 @@ sealed interface AdbShellV2Packet {
     data class Unknown(val streamId: Int) : AdbShellV2Packet
 }
 
-internal fun parseAdbShellV2Packet(data: ByteArray): AdbShellV2Packet {
-    require(data.isNotEmpty()) { "ADB shell v2 packet has no stream identifier" }
-    val streamId = data[0].toInt() and 0xff
-    val payload = data.copyOfRange(1, data.size)
-    return when (streamId) {
-        1 -> AdbShellV2Packet.Output(isStderr = false, bytes = payload)
-        2 -> AdbShellV2Packet.Output(isStderr = true, bytes = payload)
-        3 -> {
-            require(payload.isNotEmpty()) { "ADB shell v2 returned an empty exit status" }
-            AdbShellV2Packet.Exit(payload[0].toInt() and 0xff)
+/**
+ * ADB shell protocol v2 的 A_WRTE 载荷是带 5 字节包头的帧流：
+ *   [id:1][length:4 little-endian][payload:length]
+ * adbd 可能把多个帧合并进一次 WRTE，也可能把一帧拆到多次 WRTE，
+ * 因此必须按字节流累积后再拆帧；不能假设“一个 WRTE 恰好是一个完整包”。
+ */
+internal class AdbShellV2Decoder {
+    private var buffer = ByteArray(0)
+
+    fun feed(data: ByteArray): List<AdbShellV2Packet> {
+        if (data.isEmpty()) return emptyList()
+        val merged = ByteArray(buffer.size + data.size)
+        buffer.copyInto(merged)
+        data.copyInto(merged, buffer.size)
+        var offset = 0
+        val frames = ArrayList<AdbShellV2Packet>()
+        while (merged.size - offset >= V2_HEADER_SIZE) {
+            val streamId = merged[offset].toInt() and 0xff
+            val length = (merged[offset + 1].toInt() and 0xff) or
+                ((merged[offset + 2].toInt() and 0xff) shl 8) or
+                ((merged[offset + 3].toInt() and 0xff) shl 16) or
+                ((merged[offset + 4].toInt() and 0xff) shl 24)
+            if (length < 0 || length > V2_MAX_FRAME_SIZE) {
+                throw IOException("Invalid ADB shell v2 frame length: $length")
+            }
+            if (merged.size - offset - V2_HEADER_SIZE < length) break
+            val start = offset + V2_HEADER_SIZE
+            val payload = merged.copyOfRange(start, start + length)
+            when (streamId) {
+                1 -> frames.add(AdbShellV2Packet.Output(isStderr = false, bytes = payload))
+                2 -> frames.add(AdbShellV2Packet.Output(isStderr = true, bytes = payload))
+                3 -> if (payload.isNotEmpty()) {
+                    frames.add(AdbShellV2Packet.Exit(payload[0].toInt() and 0xff))
+                }
+                else -> frames.add(AdbShellV2Packet.Unknown(streamId))
+            }
+            offset += V2_HEADER_SIZE + length
         }
-        else -> AdbShellV2Packet.Unknown(streamId)
+        buffer = if (offset >= merged.size) ByteArray(0) else merged.copyOfRange(offset, merged.size)
+        return frames
     }
+
+    companion object {
+        const val V2_HEADER_SIZE = 5
+        const val V2_MAX_FRAME_SIZE = 4 * 1024 * 1024
+    }
+}
+
+internal fun parseAdbShellV2Packet(data: ByteArray): AdbShellV2Packet {
+    val frames = AdbShellV2Decoder().feed(data)
+    require(frames.size == 1) { "Expected one complete ADB shell v2 frame, got ${frames.size}" }
+    return frames.first()
 }
 
 class AdbClient(
@@ -110,21 +150,25 @@ class AdbClient(
             useTls = true
             message = read()
         }
-        if (message.command == A_AUTH && message.arg0 == ADB_AUTH_TOKEN) {
-            write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
-            message = read()
-            if (message.command != A_CNXN) {
-                if (!allowAuthPrompt) {
-                    throw AdbAuthRequiredException()
-                }
-                // Unknown key: send the public key and wait for the user to
-                // accept "Allow USB debugging?" on the phone. Give the dialog
-                // enough time instead of timing out after 12 seconds.
-                write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
-                runCatching { socket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
-                runCatching { tlsSocket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
+        var authGuard = 0
+        while (message.command == A_AUTH && message.arg0 == ADB_AUTH_TOKEN && authGuard < 3) {
+            authGuard++
+            if (authGuard == 1) {
+                // First token: present the signature of our persisted key.
+                write(A_AUTH, ADB_AUTH_SIGNATURE, 0, key.sign(message.data))
                 message = read()
+                continue
             }
+            if (!allowAuthPrompt) {
+                throw AdbAuthRequiredException()
+            }
+            // Unknown key: send the public key and wait for the user to
+            // accept "Allow USB debugging?" on the phone. Give the dialog
+            // enough time instead of timing out after 12 seconds.
+            write(A_AUTH, ADB_AUTH_RSAPUBLICKEY, 0, key.adbPublicKey)
+            runCatching { socket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
+            runCatching { tlsSocket?.soTimeout = AUTH_PROMPT_TIMEOUT_MS }
+            message = read()
         }
         if (message.command != A_CNXN) {
             runCatching { socket?.soTimeout = HANDSHAKE_READ_TIMEOUT_MS }
@@ -207,7 +251,11 @@ class AdbClient(
                                     write(A_CLSE, localId, remoteId)
                                     break
                                 }
-                                else -> error("Unexpected ADB shell packet 0x${message.command.toString(16)}")
+                                else -> {
+                                    Log.w(TAG, "Ignoring unexpected ADB shell packet 0x${message.command.toString(16)}")
+                                    write(A_CLSE, localId, remoteId)
+                                    break
+                                }
                             }
                         }
                     } finally {
@@ -218,7 +266,7 @@ class AdbClient(
                     write(A_CLSE, localId, message.arg0)
                     clearOpenStream(localId)
                 }
-                else -> error("ADB shell channel was not opened")
+                else -> throw IOException("ADB shell channel was not opened (command=0x${message.command.toString(16)})")
             }
         } finally {
             runCatching { socket?.soTimeout = 0 }
@@ -239,34 +287,42 @@ class AdbClient(
         command: String,
         onStdout: (ByteArray) -> Unit,
         onStderr: (ByteArray) -> Unit,
+        readTimeoutMs: Int = DEFAULT_SHELL_V2_TIMEOUT_MS,
     ): Int {
         require(command.isNotBlank()) { "Command must not be blank" }
-        runCatching { socket?.soTimeout = 0 }
-        runCatching { tlsSocket?.soTimeout = 0 }
+        val timeout = if (readTimeoutMs > 0) readTimeoutMs else DEFAULT_SHELL_V2_TIMEOUT_MS
+        runCatching { socket?.soTimeout = timeout }
+        runCatching { tlsSocket?.soTimeout = timeout }
         val localId = allocateLocalId()
-        write(A_OPEN, localId, 0, "shell,v2,raw:$command")
-        val opened = read()
-        if (opened.command == A_CLSE) {
-            write(A_CLSE, localId, opened.arg0)
-            throw AdbShellV2UnsupportedException("ADB daemon does not support shell protocol v2")
-        }
-        check(opened.command == A_OKAY) { "ADB shell v2 channel was not opened" }
-        val remoteId = opened.arg0
-        setOpenStream(localId, remoteId)
+        var remoteId = 0
         var exitCode: Int? = null
         try {
+            write(A_OPEN, localId, 0, "shell,v2,raw:$command")
+            val opened = read()
+            if (opened.command == A_CLSE) {
+                write(A_CLSE, localId, opened.arg0)
+                throw AdbShellV2UnsupportedException("ADB daemon does not support shell protocol v2")
+            }
+            if (opened.command != A_OKAY) {
+                throw IOException("ADB shell v2 channel was not opened (command=0x${opened.command.toString(16)})")
+            }
+            remoteId = opened.arg0
+            setOpenStream(localId, remoteId)
+            val decoder = AdbShellV2Decoder()
             while (true) {
                 val message = read()
                 when (message.command) {
                     A_WRTE -> {
                         val packet = message.data
                         if (packet != null && packet.isNotEmpty()) {
-                            when (val frame = parseAdbShellV2Packet(packet)) {
-                                is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
-                                    if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
+                            for (frame in decoder.feed(packet)) {
+                                when (frame) {
+                                    is AdbShellV2Packet.Output -> if (frame.bytes.isNotEmpty()) {
+                                        if (frame.isStderr) onStderr(frame.bytes) else onStdout(frame.bytes)
+                                    }
+                                    is AdbShellV2Packet.Exit -> exitCode = frame.code
+                                    is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
                                 }
-                                is AdbShellV2Packet.Exit -> exitCode = frame.code
-                                is AdbShellV2Packet.Unknown -> Log.d(TAG, "Ignoring unknown ADB shell v2 stream ${frame.streamId}")
                             }
                         }
                         write(A_OKAY, localId, remoteId)
@@ -283,11 +339,13 @@ class AdbClient(
                         }
                         return code ?: EXIT_STATUS_UNKNOWN
                     }
-                    else -> error("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
+                    else -> throw IOException("Unexpected ADB shell v2 packet 0x${message.command.toString(16)}")
                 }
             }
         } finally {
             clearOpenStream(localId)
+            runCatching { socket?.soTimeout = 0 }
+            runCatching { tlsSocket?.soTimeout = 0 }
         }
     }
 
@@ -363,6 +421,7 @@ class AdbClient(
         private const val MIN_LOCAL_ID = 1
         private const val MAX_LOCAL_ID = 0x3fffffff
         private const val AUTH_PROMPT_TIMEOUT_MS = 60_000
+        private const val DEFAULT_SHELL_V2_TIMEOUT_MS = 180_000
 
         /**
          * Reported when the daemon closes a shell v2 channel without sending the

@@ -112,35 +112,26 @@ object AdbSessionManager {
     fun ping(): Boolean = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) return@synchronized true
         if (synchronized(stateLock) { pluginActive }) {
-            var ok = false
-            // 插件进程被系统回收/ADB 空闲断线时，插件端会自动用上次端口重连；
-            // 这里给两次机会，不能一次 echo 超时就永久把 Shell 判成断开。
-            for (attempt in 0 until 2) {
-                val command = if (attempt == 0) "echo __SALTFISH_ADB_HEALTH__" else "id"
-                val result = AdbPluginManager.executeBlocking(command, if (attempt == 0) 15_000L else 20_000L)
-                val detail = result.json?.optString("stdout").orEmpty()
-                ok = if (attempt == 0) {
-                    result.ok && detail.contains("__SALTFISH_ADB_HEALTH__")
-                } else {
-                    result.ok && detail.contains("uid=2000")
-                }
-                if (ok) break
-                runCatching { Thread.sleep(180L) }
-            }
-            if (ok) {
+            // 以插件真实执行的 `id` 结果为准（uid=2000）；插件端 executeCommand 在
+            // 真正传输层错误时会自动用上次端口/mDNS 重连并重试一次。
+            val probe = AdbPluginManager.executeBlocking("id", 12_000L)
+            val realUid = Regex("uid=(\\d+)")
+                .find(probe.json?.optString("stdout").orEmpty())
+                ?.groupValues?.get(1)?.toIntOrNull()
+            if (probe.ok && realUid == 2000) {
                 synchronized(stateLock) { pluginPingFailures = 0 }
                 return@synchronized true
             }
             val failures = synchronized(stateLock) {
                 pluginPingFailures += 1
-                if (pluginPingFailures >= 2 && pluginActive) {
+                if (pluginPingFailures >= 3 && pluginActive) {
                     pluginActive = false
                 }
                 pluginPingFailures
             }
-            // 第一次失败仍返回 true，让保活循环继续跑并在下一轮再次尝试；
-            // 只有连续两轮都失败才真正判定断开。
-            return@synchronized failures < 2
+            // 单轮超时可能是扫描/授权期间 CPU 忙导致的瞬时失败；连续 3 轮（约 60 秒）
+            // 都拿不到 uid=2000 才真正判定断开，避免误杀健康连接。
+            return@synchronized failures < 3
         }
         val active = synchronized(stateLock) { client } ?: return@synchronized false
         val marker = "__SALTFISH_ADB_HEALTH__"
@@ -224,7 +215,7 @@ object AdbSessionManager {
             return@synchronized result.stdout + result.stderr
         }
         if (synchronized(stateLock) { pluginActive }) {
-            val result = AdbPluginManager.executeBlocking(command, 120_000L)
+            val result = AdbPluginManager.executeBlocking(command, 200_000L)
             if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
             val json = result.json
             val text = json?.optString("stdout").orEmpty() + json?.optString("stderr").orEmpty()
@@ -281,7 +272,7 @@ object AdbSessionManager {
             return@synchronized runRootStreamingWithExit(command, onStdout = { onOutput(false, it) }, onStderr = { onOutput(true, it) })
         }
         if (synchronized(stateLock) { pluginActive }) {
-            val result = AdbPluginManager.executeBlocking(command, 120_000L)
+            val result = AdbPluginManager.executeBlocking(command, 200_000L)
             if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
             val json = result.json
             val stdout = json?.optString("stdout").orEmpty()
@@ -385,7 +376,7 @@ object AdbSessionManager {
     }
 
     private fun runPluginCommand(command: String): String {
-        val result = AdbPluginManager.executeBlocking(command, 120_000L)
+        val result = AdbPluginManager.executeBlocking(command, 200_000L)
         if (!result.ok) error(result.message.ifBlank { "ADB shell 执行失败" })
         val json = result.json
         return json?.optString("stdout").orEmpty() + json?.optString("stderr").orEmpty()

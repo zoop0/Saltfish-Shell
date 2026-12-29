@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"
@@ -27,8 +30,13 @@
             android:name=".AdbPluginService"
             android:enabled="true"
             android:exported="true"
+            android:foregroundServiceType="specialUse"
             android:permission="com.sukisu.nova.permission.BIND_ADB_PLUGIN"
-            android:process=":adbplugin" />
+            android:process=":adbplugin">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the verified wireless ADB shell session alive until the user disconnects" />
+        </service>
 
         <!-- 同签名兼容服务：主应用正常优先绑定带签名权限的 AdbPluginService；
              若个别 ROM 对跨应用 signature 权限绑定异常，则回退到此服务，
@@ -37,7 +45,12 @@
             android:name=".AdbPluginCompatService"
             android:enabled="true"
             android:exported="true"
-            android:process=":adbplugin" />
+            android:foregroundServiceType="specialUse"
+            android:process=":adbplugin">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the verified wireless ADB shell session alive until the user disconnects" />
+        </service>
 
         <!-- 无线调试启动页（含全部检测/扫描/配对/连接步骤）完全位于插件 APK 内。
              主应用通过显式 ComponentName 启动，不向桌面暴露入口。 -->

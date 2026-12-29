@@ -378,7 +378,16 @@ fun ShellPermissionsPager(
                         onSuccess = {
                             if (grant) "已真实授予 ${state.label}" else "已撤销 ${state.label}"
                         },
-                        onFailure = { "${if (grant) "获取" else "撤销"}失败：${it.message.orEmpty()}" },
+                        onFailure = { error ->
+                            val msg = error.message.orEmpty()
+                            if (state.permission == "android.permission.MANAGE_EXTERNAL_STORAGE" &&
+                                (msg.contains("无法读取") || msg.contains("未生效"))
+                            ) {
+                                "所有文件访问需在系统设置中手动开启：设置 → 应用 → 特殊应用权限 → 所有文件访问"
+                            } else {
+                                "${if (grant) "获取" else "撤销"}失败：$msg"
+                            }
+                        },
                     )
                     val load = ShellPermissionManager.loadPermissionStatesDetailed(context, app.packageName)
                     permissions = load.states

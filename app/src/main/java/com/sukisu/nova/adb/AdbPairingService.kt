@@ -27,6 +27,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.EOFException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -218,16 +219,12 @@ class AdbPairingService : Service() {
                 ) {
                     startAsForeground(connectedNotification(getString(R.string.activation_connected)))
                     startKeepAlive()
-                } else if (hasPairedKey()) {
-                    beginConnectOnce(forceWireless = true)
                 } else {
-                    beginPairingDiscovery()
+                    dispatchStartOrReconnect(isStart = true)
                 }
             }
             ACTION_RECONNECT -> {
-                if (isTcpMode() && !hasPairedKey()) beginConnectOnce(forceWireless = false)
-                else if (hasPairedKey()) beginConnectOnce(forceWireless = true)
-                else beginPairingDiscovery()
+                dispatchStartOrReconnect(isStart = false)
             }
             ACTION_TCP_CONNECT -> {
                 val host = safeIntent.getStringExtra(EXTRA_HOST).orEmpty().trim().ifBlank { DEFAULT_TCP_HOST }
@@ -235,7 +232,7 @@ class AdbPairingService : Service() {
                 beginTcpConnect(host, port)
             }
             ACTION_REPAIR -> {
-                // An explicit re-pair always starts with a fresh key.
+                // An explicit re-pair always starts with a fresh key (both main app and plugin).
                 cancelJobs()
                 stopMdns()
                 AdbSessionManager.close()
@@ -245,7 +242,10 @@ class AdbPairingService : Service() {
                     .putBoolean("paired", false)
                     .commit()
                 AdbKeyHolder.clear()
-                beginPairingDiscovery()
+                serviceScope.launch {
+                    if (pluginReady()) runCatching { AdbPluginManager.resetKey() }
+                    beginPairingDiscovery()
+                }
             }
             ACTION_REPLY -> {
                 val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -279,8 +279,33 @@ class AdbPairingService : Service() {
         return START_STICKY
     }
 
-    private fun hasPairedKey(): Boolean =
-        getSharedPreferences(ADB_KEY_PREFS, MODE_PRIVATE).getBoolean("paired", false)
+    /** 先让服务进入前台（满足 startForegroundService 5 秒限制），再在 IO 线程查询插件密钥状态。 */
+    private fun dispatchStartOrReconnect(isStart: Boolean) {
+        runCatching { startAsForeground(workingNotification()) }
+        serviceScope.launch {
+            val paired = resolvePairedKey()
+            mainHandler.post {
+                if (isStart) {
+                    if (paired) beginConnectOnce(forceWireless = true) else beginPairingDiscovery()
+                } else {
+                    if (isTcpMode() && !paired) beginConnectOnce(forceWireless = false)
+                    else if (paired) beginConnectOnce(forceWireless = true)
+                    else beginPairingDiscovery()
+                }
+            }
+        }
+    }
+
+    /** 插件模式下以插件真实持久化的 key 为准，避免两套 paired 标记错位。 */
+    private suspend fun resolvePairedKey(): Boolean {
+        if (pluginReady()) {
+            val pluginHasKey = runCatching {
+                withContext(Dispatchers.IO) { AdbPluginManager.checkPairedBlocking(2_500L) }
+            }.getOrNull()
+            if (pluginHasKey != null) return pluginHasKey
+        }
+        return getSharedPreferences(ADB_KEY_PREFS, MODE_PRIVATE).getBoolean("paired", false)
+    }
 
     private fun transport(): String = getSharedPreferences(PREFS, MODE_PRIVATE)
         .getString(KEY_TRANSPORT, TRANSPORT_WIRELESS) ?: TRANSPORT_WIRELESS
@@ -442,45 +467,69 @@ class AdbPairingService : Service() {
         }
     }
 
-    /** 免调试激活复用插件内的真实配对连接；失败时回退旧的直连实现。 */
+    /** 免调试激活复用插件内的真实配对连接；优先 mDNS，其次插件检测，最后少量固定端口兜底。 */
     private fun startPluginConnectJob() {
         connectJob?.cancel()
         connectJob = serviceScope.launch {
-            if (!isWirelessDebuggingEnabled()) {
-                finishWithFailure("无线调试未开启，请先打开系统“无线调试”再连接。", needsWireless = true)
-                return@launch
+            val candidates = LinkedHashSet<Pair<String, Int>>()
+            // 1) 主应用 _adb-tls-connect._tcp 的 mDNS 结果优先（beginPairingDiscovery 已启动监听）。
+            if (connectMdns == null) startConnectMdns()
+            val mdnsDeadline = System.currentTimeMillis() + 3_500L
+            while (System.currentTimeMillis() < mdnsDeadline) {
+                discoveredConnect?.takeIf { it.second in 1..65535 }?.let {
+                    candidates.add(it)
+                    break
+                }
+                delay(120L)
             }
-            var host = "127.0.0.1"
-            var port = -1
-            fun takePort(result: com.sukisu.nova.adbplugin.PluginCallResult) {
-                if (!result.ok) return
-                val p = result.json?.optInt("port", -1) ?: -1
-                if (p > 0) {
-                    port = p
-                    host = result.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
+            // 2) 交给插件内部发现：常驻 mDNS + 系统端口 + lastPort + 真实 uid=2000 握手。
+            val detect = runCatching { AdbPluginManager.detectSystemPort() }.getOrNull()
+            if (detect?.ok == true) {
+                val p = detect.json?.optInt("port", -1) ?: -1
+                if (p in 1..65535) {
+                    val h = detect.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
+                    candidates.add(h to p)
                 }
             }
-            runCatching { takePort(AdbPluginManager.detectSystemPort()) }
-            if (port <= 0) {
-                runCatching {
-                    takePort(AdbPluginManager.scanFixedPorts(intArrayOf(5555, 5554, 37373, 42069), concurrency = 24, timeoutMs = 180))
+            // 3) 有界兜底：仅少量常见端口，绝不调用 scanDynamicPorts(1, 30000)。
+            if (candidates.isEmpty()) {
+                val scan = runCatching {
+                    AdbPluginManager.scanFixedPorts(
+                        intArrayOf(5555, 5554, 37373, 42069),
+                        concurrency = 8,
+                        timeoutMs = 160,
+                    )
+                }.getOrNull()
+                if (scan?.ok == true) {
+                    val p = scan.json?.optInt("port", -1) ?: -1
+                    if (p in 1..65535) {
+                        val h = scan.json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
+                        candidates.add(h to p)
+                    }
                 }
             }
-            if (port <= 0) {
-                runCatching { takePort(AdbPluginManager.scanDynamicPorts(1, 30000, concurrency = 128, timeoutMs = 150)) }
-            }
-            if (port <= 0) {
+            if (candidates.isEmpty()) {
                 finishWithFailure("连接失败：未找到可用 ADB 端口，请确认无线调试已开启后重试。")
                 return@launch
             }
-            val result = runCatching { AdbPluginManager.connectDevice(host, port) }.getOrNull()
-            if (result?.ok == true) {
-                val uid = result.json?.optInt("uid", 2000) ?: 2000
-                val model = result.json?.optString("deviceModel").orEmpty().ifBlank { Build.MODEL }
-                onVerified(uid, host, port, pluginSession = true, deviceModel = model)
-            } else {
-                finishWithFailure(result?.message?.takeIf { it.isNotBlank() } ?: "ADB 握手失败，请重试或重新配对。")
+            var lastFailure: String? = null
+            for ((host, port) in candidates) {
+                if (!isActive) return@launch
+                val result = runCatching { AdbPluginManager.connectDevice(host, port) }.getOrNull()
+                if (result?.ok == true) {
+                    // 缺失 uid 字段绝不允许默认成 2000；必须由插件真实返回并等于 2000。
+                    val uid = result.json?.optInt("uid", -1) ?: -1
+                    if (uid != 2000) {
+                        lastFailure = "ADB Shell 权限校验失败：返回 UID $uid，需要 2000。"
+                        continue
+                    }
+                    val model = result.json?.optString("deviceModel").orEmpty().ifBlank { Build.MODEL }
+                    onVerified(uid, host, port, pluginSession = true, deviceModel = model)
+                    return@launch
+                }
+                lastFailure = result?.message?.takeIf { it.isNotBlank() }
             }
+            finishWithFailure(lastFailure ?: "ADB 握手失败，请重试或重新配对。")
         }
     }
 
@@ -513,7 +562,8 @@ class AdbPairingService : Service() {
             startTcpJob(host, port)
             return
         }
-        if (!isWirelessDebuggingEnabled()) {
+        // 部分 ROM 会把 adb_wifi_enabled 隐藏成 0；插件模式以插件内真实 mDNS/端口检测为准。
+        if (!isWirelessDebuggingEnabled() && !pluginReady()) {
             finishWithFailure("无线调试未开启，请先打开系统“无线调试”再点连接。", needsWireless = true)
             return
         }
@@ -581,7 +631,7 @@ class AdbPairingService : Service() {
                     finishWithFailure("连接超时：请确认无线调试仍然开启，然后点“重试连接”。")
                     return@launch
                 }
-                if (!tcp && !isWirelessDebuggingEnabled()) {
+                if (!tcp && !pluginReady() && !isWirelessDebuggingEnabled()) {
                     finishWithFailure("无线调试已关闭，请重新打开后再点连接。", needsWireless = true)
                     return@launch
                 }
@@ -697,8 +747,19 @@ class AdbPairingService : Service() {
         deviceModel: String = "",
     ) {
         if (pluginSession) {
+            if (!AdbPluginManager.ensureBoundSync(9_000L)) {
+                finishWithFailure("插件绑定失败，无法保持 ADB 会话。")
+                return
+            }
+            val probe = AdbPluginManager.executeBlocking("id", 9_000L)
+            val realUid = Regex("uid=(\\d+)")
+                .find(probe.json?.optString("stdout").orEmpty())
+                ?.groupValues?.get(1)?.toIntOrNull()
+            if (!probe.ok || realUid != 2000) {
+                finishWithFailure("ADB Shell 校验失败：未取得 uid=2000。")
+                return
+            }
             runCatching { AdbSessionManager.installPluginSession() }
-            runCatching { AdbPluginManager.ensureBoundSync(9_000L) }
         }
         val activationPrefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
         val wasActive = activationPrefs.getBoolean("activated", false) && AdbSessionManager.isConnected()
@@ -724,6 +785,7 @@ class AdbPairingService : Service() {
             }
         }
         presentingStopDiscovery()
+        PairingCodeAccessibilityService.setCaptureActive(this, false)
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", "connected")
             .putString("result", getString(R.string.activation_connected))
@@ -746,18 +808,20 @@ class AdbPairingService : Service() {
     private suspend fun stabilizeAfterActivation() {
         if (!AdbSessionManager.isConnected()) return
         val commands = listOf(
-            "settings put global direct_control_permission_monitoring 0",
-            "setprop persist.sys.permission_monitor.enable 0",
             "cmd deviceidle whitelist +com.sukisu.nova",
             "cmd deviceidle whitelist +com.sukisu.nova.adbplugin",
             "am set-standby-bucket com.sukisu.nova active",
             "am set-standby-bucket com.sukisu.nova.adbplugin active",
             "cmd appops set com.sukisu.nova RUN_ANY_IN_BACKGROUND allow",
             "cmd appops set com.sukisu.nova.adbplugin RUN_ANY_IN_BACKGROUND allow",
-            "settings put global adb_enabled 1",
         )
         for (command in commands) {
             runCatching { AdbSessionManager.execute("$command 2>&1") }
+        }
+        // 仅做诊断记录，不阻塞激活；用于定位 OEM 后台清理（o-kill）。
+        runCatching {
+            val exitInfo = AdbSessionManager.execute("dumpsys activity exit-info com.sukisu.nova.adbplugin 2>&1")
+            Log.i("SaltfishStabilize", "plugin exit-info: ${exitInfo.take(800)}")
         }
     }
 
@@ -809,15 +873,18 @@ class AdbPairingService : Service() {
     }
 
     private fun finishWithFailure(message: String, needsWireless: Boolean = false) {
+        val keepCapture = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean("auto_capture_active", false) && !needsWireless
         cancelJobs()
         stopMdns()
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString("state", "failed")
             .putString("result", message)
-            .putBoolean("auto_capture_active", false)
+            .putBoolean("auto_capture_active", keepCapture)
             .putBoolean("auto_capture_submitted", false)
             .putBoolean(KEY_NEEDS_WIRELESS, needsWireless)
             .apply()
+        if (keepCapture) PairingCodeAccessibilityService.setCaptureActive(this, true)
         stopForeground(STOP_FOREGROUND_REMOVE)
         runCatching {
             getSystemService(NotificationManager::class.java).notify(

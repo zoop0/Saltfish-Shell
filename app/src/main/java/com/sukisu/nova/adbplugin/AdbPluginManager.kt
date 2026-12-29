@@ -66,13 +66,13 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE = "com.sukisu.nova.adbplugin.AdbPluginService"
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
-    const val MIN_PLUGIN_VERSION_CODE = 10102L
-    const val PLUGIN_VERSION_NAME = "1.1.2"
+    const val MIN_PLUGIN_VERSION_CODE = 10103L
+    const val PLUGIN_VERSION_NAME = "1.1.3"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
-    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/3yHpjnI8EQ"
-    const val PLUGIN_SHA256 = "249a163cada72b0118f3afc6d004078d280e6f19d611cb9686b0d097986246c5"
-    const val PLUGIN_SIZE_BYTES = 41327152L
+    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/hiUQgujo3X"
+    const val PLUGIN_SHA256 = "229442b74c8aca8cffde75a24cad9674663f1f2414ccfea2afefaa55493af973"
+    const val PLUGIN_SIZE_BYTES = 41294652L
 
     private const val TAG = "AdbPluginManager"
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -297,6 +297,16 @@ object AdbPluginManager {
         val plugin = service ?: return
         runCatching { plugin.disconnect(null) }
     }
+
+    /** 查询插件持久化的 ADB 密钥是否存在；未绑定或插件未响应返回 null。 */
+    fun checkPairedBlocking(timeoutMs: Long = 2_500L): Boolean? {
+        if (!ensureBoundSync(timeoutMs)) return null
+        return runCatching { service?.checkPaired() }.getOrNull()
+    }
+
+    /** 清空插件进程里的 ADB 密钥与当前连接，下一次配对必须使用全新密钥。 */
+    suspend fun resetKey(onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
+        callPlugin(6_000L, onEvent) { plugin, callback -> plugin.resetKey(callback) }
 
     private suspend fun callPlugin(
         timeoutMs: Long,

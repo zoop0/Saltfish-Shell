@@ -107,15 +107,10 @@ fun NoDebugActivationScreen(onBack: () -> Unit) {
     }
 
     fun launchNoDebug() {
+        // 统一交给 AdbPairingService 自己根据插件真实 key 状态决定连接还是配对，
+        // 主应用不再读 saltfish_adb_keys.paired 判断已配对。先配对服务、后灵动岛。
+        runCatching { ContextCompat.startForegroundService(context, AdbPairingService.startIntent(context)) }
         runCatching { ContextCompat.startForegroundService(context, ActivationIslandService.startIntent(context)) }
-        val alreadyPaired = context.getSharedPreferences("saltfish_adb_keys", 0).getBoolean("paired", false)
-        // Reuse an existing key: only an unpaired device needs a fresh pairing code.
-        val serviceIntent = if (alreadyPaired) {
-            AdbPairingService.reconnectIntent(context)
-        } else {
-            AdbPairingService.repairIntent(context)
-        }
-        runCatching { ContextCompat.startForegroundService(context, serviceIntent) }
         started = true
         openWirelessSettings()
     }

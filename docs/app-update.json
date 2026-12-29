@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42694-release.apk",
-    "fileName": "Saltfish_Shell_1.0_42694-release.apk",
+    "downloadUrl": "https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/apk/Saltfish_Shell_1.0_42700-release.apk",
+    "fileName": "Saltfish_Shell_1.0_42700-release.apk",
     "parts": 4,
-    "sha256": "8c65e0d52cf4dc645310e46cbdbe573b1d3a50e6b39232cec0835875536176e3",
-    "sizeBytes": 10799136
+    "sha256": "cbeb3876c032d45a978048a106a1f5f7a565794f1d3c48960ab19b48556b3266",
+    "sizeBytes": 10801124
   },
-  "changelog": "本次更新：\n1. 修复主题商店主题下卡片内部出现白底/浅色方块的问题：主页所有卡片、详情页、统计卡、支持项目卡和状态卡统一改为单一透明圆角底层，不再出现二次白底。\n2. 全量 UI 透明适配：卡片、搜索框、列表、底栏、弹窗与主题商店组件都按主题卡片透明度渲染；没有背景文件时也不再回退成不透明白色，主题透明度立即生效。\n3. 关闭 Miuix 方角(超椭圆)着色器路径，统一圆角实现，避免部分机型出现卡片分裂或色带。\n4. 更新下载进度条改为与主题商店下载主题完全一致的 Material 3 波浪进度条（LinearWavyProgressIndicator），主应用更新和 ADB 插件更新同步使用；下载/校验期间继续隐藏“跳过”和“下载”按钮。",
+  "changelog": "ADB 无线调试与免调试激活修复：Shell v2 帧解析与长时命令保活、插件前台服务与连接复用、配对状态统一与重试链路修复、特殊权限 appops 授权修复、免调试启动页/灵动岛步骤与插件 1.1.3 更新。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-28T14:12:34Z",
+  "publishedAt": "2026-12-29T11:08:01Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42694)",
-  "versionCode": 42694,
+  "title": "Saltfish Shell 1.0 (42700)",
+  "versionCode": 42700,
   "versionName": "1.0"
 }

@@ -1,8 +1,12 @@
 package com.sukisu.nova.adbplugin
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.nsd.NsdManager
 import android.os.Build
 import android.os.IBinder
@@ -142,7 +146,25 @@ open class AdbPluginService : Service() {
                     PluginRuntime.activeClient = null
                     PluginRuntime.activePort = -1
                 }
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
                 safeSuccess(callback, JSONObject().put("disconnected", true).toString())
+            }
+        }
+
+        override fun checkPaired(): Boolean = PluginRuntime.hasStoredKey()
+
+        override fun resetKey(callback: IAdbCallback?) {
+            runAsync {
+                synchronized(PluginRuntime.stateLock) {
+                    runCatching { PluginRuntime.activeClient?.close() }
+                    PluginRuntime.activeClient = null
+                    PluginRuntime.activeHost = "127.0.0.1"
+                    PluginRuntime.activePort = -1
+                }
+                PluginRuntime.prefs.edit().remove("adbkey").commit()
+                AdbKeyHolder.clear()
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                safeSuccess(callback, JSONObject().put("reset", true).toString())
             }
         }
     }
@@ -152,6 +174,53 @@ open class AdbPluginService : Service() {
     override fun onDestroy() {
         // 保持共享运行时与已建立的 ADB 连接：配对页退出后主应用会立即重新绑定。
         super.onDestroy()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForegroundChannel()
+        runCatching { startAsForeground() }.onFailure { Log.w(TAG, "startForeground failed", it) }
+        return START_STICKY
+    }
+
+    private fun ensureForegroundChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(FG_CHANNEL) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(FG_CHANNEL, "咸鱼 ADB 服务", NotificationManager.IMPORTANCE_LOW),
+                )
+            }
+        }
+    }
+
+    private fun startAsForeground() {
+        ensureForegroundChannel()
+        val connected = synchronized(PluginRuntime.stateLock) { PluginRuntime.activeClient != null }
+        val notification = Notification.Builder(this, FG_CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+            .setContentTitle("咸鱼 ADB 服务")
+            .setContentText(if (connected) "ADB Shell 会话运行中" else "正在保持 ADB 服务")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(FG_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(FG_NOTIFICATION_ID, notification)
+        }
+    }
+
+    /**
+     * 主应用连接成功后把插件进程提升为前台服务，保证 ADB 会话在后台/息屏时不被 OEM 回收。
+     * Android 12+ 后台启动 FGS 可能被系统拒绝，失败时保留已绑定服务继续运行，不打断会话。
+     */
+    private fun promoteToForeground() {
+        ensureForegroundChannel()
+        runCatching {
+            val intent = Intent(this, AdbPluginService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        }.onFailure { Log.w(TAG, "startForegroundService rejected", it) }
+        runCatching { startAsForeground() }.onFailure { Log.w(TAG, "startAsForeground failed", it) }
     }
 
     private fun runAsync(block: () -> Unit) {
@@ -203,6 +272,37 @@ open class AdbPluginService : Service() {
     }
 
     private fun doDetectSystemPort(callback: IAdbCallback?) {
+        // 已有经过 uid=2000 验证的活跃连接时直接返回它，不再重复 TLS 握手。
+        val existing = synchronized(PluginRuntime.stateLock) {
+            PluginRuntime.activeClient?.let { Triple(it, PluginRuntime.activeHost, PluginRuntime.activePort) }
+        }
+        if (existing != null && existing.third in 1..65535 && existing.third != HOST_ADB_PORT) {
+            val (client, host, port) = existing
+            val id = runCatching { runCommandLocked(client, "id") }.getOrNull()
+            val uid = Regex("uid=(\\d+)").find(id?.stdout.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+            if (uid == 2000) {
+                promoteToForeground()
+                safePortFound(callback, port, "ACTIVE")
+                val json = JSONObject().apply {
+                    put("port", port)
+                    put("host", host)
+                    put("source", "ACTIVE")
+                    put("needsPairing", false)
+                    put("verified", true)
+                    put("ports", JSONArray(listOf(port)))
+                    put("hosts", JSONArray(listOf(host)))
+                }
+                safeSuccess(callback, json.toString())
+                return
+            }
+            runCatching { client.close() }
+            synchronized(PluginRuntime.stateLock) {
+                if (PluginRuntime.activeClient === client) {
+                    PluginRuntime.activeClient = null
+                    PluginRuntime.activePort = -1
+                }
+            }
+        }
         val wireless = wirelessSetting()
         val candidates = LinkedHashMap<Int, String>()
         // mDNS 真实连接端口优先；系统 Settings/属性可能是过期缓存或配对端口。
@@ -390,11 +490,12 @@ open class AdbPluginService : Service() {
         }
         if (existing != null) {
             val reused = try {
-                val id = runCommand(existing, "id")
+                val id = runCommandLocked(existing, "id")
                 val uid = Regex("uid=(\\d+)").find(id.stdout)?.groupValues?.get(1)?.toIntOrNull()
                 if (uid == 2000) {
-                    val model = runCatching { runCommand(existing, "getprop ro.product.model").stdout.trim() }
+                    val model = runCatching { runCommandLocked(existing, "getprop ro.product.model").stdout.trim() }
                         .getOrNull()?.takeIf { it.isNotEmpty() } ?: Build.MODEL
+                    promoteToForeground()
                     safeProgress(callback, "CONNECT", "ADB 协议握手成功，正在验证 Shell 权限…", 1, 3)
                     safePortFound(callback, connectPort, "SYSTEM")
                     val json = JSONObject().apply {
@@ -484,7 +585,7 @@ open class AdbPluginService : Service() {
         val targetHost = workingHost
         try {
             safeProgress(callback, "CONNECT", "ADB 协议握手成功，正在验证 Shell 权限…", 1, 3)
-            val id = runCommand(connected, "id")
+            val id = runCommandLocked(connected, "id")
             val uid = Regex("uid=(\\d+)").find(id.stdout)?.groupValues?.get(1)?.toIntOrNull()
             if (uid == null) {
                 runCatching { connected.close() }
@@ -497,7 +598,7 @@ open class AdbPluginService : Service() {
                 return
             }
             val model = runCatching {
-                runCommand(connected, "getprop ro.product.model").stdout.trim()
+                runCommandLocked(connected, "getprop ro.product.model").stdout.trim()
             }.getOrNull()?.takeIf { it.isNotEmpty() } ?: Build.MODEL
 
             synchronized(PluginRuntime.stateLock) {
@@ -510,6 +611,7 @@ open class AdbPluginService : Service() {
                 .putString(KEY_LAST_HOST, targetHost)
                 .putInt(KEY_LAST_PORT, connectPort)
                 .apply()
+            promoteToForeground()
             safeProgress(callback, "CONNECT", "连接成功", 3, 3)
             val json = JSONObject().apply {
                 put("host", targetHost)
@@ -528,31 +630,41 @@ open class AdbPluginService : Service() {
         }
     }
 
+    private fun isTransportError(error: Throwable): Boolean = error is IOException
+
     private fun doExecuteCommand(command: String?, callback: IAdbCallback?) {
         val cmd = command?.trim().orEmpty()
         if (cmd.isEmpty()) {
             safeError(callback, 2011, "命令执行失败：命令不能为空")
             return
         }
-        var client = ensureConnectedClient()
-        if (client == null) {
-            safeError(callback, 2010, "设备未授权或尚未连接，请先完成配对和连接")
-            return
-        }
-        val started = SystemClock.elapsedRealtime()
-        try {
-            val result = runCommand(client, cmd) { line -> safeOutput(callback, line) }
-            val duration = SystemClock.elapsedRealtime() - started
-            val json = JSONObject().apply {
-                put("exitCode", result.exitCode)
-                put("stdout", result.stdout)
-                put("stderr", result.stderr)
-                put("durationMs", duration)
+        synchronized(PluginRuntime.commandLock) {
+            var client = ensureConnectedClient()
+            if (client == null) {
+                safeError(callback, 2010, "设备未授权或尚未连接，请先完成配对和连接")
+                return
             }
-            safeSuccess(callback, json.toString())
-            return
-        } catch (first: Throwable) {
-            Log.w(TAG, "executeCommand failed, trying reconnect once", first)
+            val started = SystemClock.elapsedRealtime()
+            val firstAttempt = runCatching { runCommandLocked(client, cmd) { line -> safeOutput(callback, line) } }
+            val result = firstAttempt.getOrNull()
+            if (result != null) {
+                val json = JSONObject().apply {
+                    put("exitCode", result.exitCode)
+                    put("stdout", result.stdout)
+                    put("stderr", result.stderr)
+                    put("durationMs", SystemClock.elapsedRealtime() - started)
+                }
+                safeSuccess(callback, json.toString())
+                return
+            }
+            val first = firstAttempt.exceptionOrNull() ?: IOException("未知错误")
+            // 业务失败（参数/解析等非 IO 异常）绝不销毁已经验证的 ADB 会话。
+            if (!isTransportError(first)) {
+                Log.w(TAG, "executeCommand business failure, keeping session", first)
+                safeError(callback, 2011, "命令执行失败：${first.message ?: "未知错误"}")
+                return
+            }
+            Log.w(TAG, "executeCommand transport error, reconnecting once", first)
             runCatching { client?.close() }
             synchronized(PluginRuntime.stateLock) {
                 if (PluginRuntime.activeClient === client) {
@@ -560,28 +672,28 @@ open class AdbPluginService : Service() {
                     PluginRuntime.activePort = -1
                 }
             }
-        }
-        // 插件进程被系统回收/ADB 空闲断开后，用上次端口或 mDNS 端口自动重连并重试一次，
-        // 避免主应用用功能时一次失败就被判定“Shell 已断开”。
-        client = ensureConnectedClient(forceReconnect = true)
-        if (client == null) {
-            safeError(callback, 2011, "命令执行失败：连接已断开且自动重连失败，请重新激活")
-            return
-        }
-        try {
-            val result = runCommand(client, cmd) { line -> safeOutput(callback, line) }
-            val duration = SystemClock.elapsedRealtime() - started
-            val json = JSONObject().apply {
-                put("exitCode", result.exitCode)
-                put("stdout", result.stdout)
-                put("stderr", result.stderr)
-                put("durationMs", duration)
-                put("reconnected", true)
+            // 传输层中断（进程被回收/ADB 空闲断开）时用上次端口或 mDNS 端口自动重连并重试一次。
+            client = ensureConnectedClient(forceReconnect = true)
+            if (client == null) {
+                safeError(callback, 2011, "命令执行失败：连接已断开且自动重连失败，请重新激活")
+                return
             }
-            safeSuccess(callback, json.toString())
-        } catch (second: Throwable) {
-            Log.w(TAG, "executeCommand retry failed", second)
-            safeError(callback, 2011, "命令执行失败：${second.message ?: "未知错误"}")
+            val retry = runCatching { runCommandLocked(client, cmd) { line -> safeOutput(callback, line) } }
+            val retryResult = retry.getOrNull()
+            if (retryResult != null) {
+                val json = JSONObject().apply {
+                    put("exitCode", retryResult.exitCode)
+                    put("stdout", retryResult.stdout)
+                    put("stderr", retryResult.stderr)
+                    put("durationMs", SystemClock.elapsedRealtime() - started)
+                    put("reconnected", true)
+                }
+                safeSuccess(callback, json.toString())
+            } else {
+                val second = retry.exceptionOrNull() ?: IOException("未知错误")
+                Log.w(TAG, "executeCommand retry failed", second)
+                safeError(callback, 2011, "命令执行失败：${second.message ?: "未知错误"}")
+            }
         }
     }
 
@@ -609,6 +721,9 @@ open class AdbPluginService : Service() {
     }
 
     private data class CommandResult(val exitCode: Int, val stdout: String, val stderr: String)
+
+    private fun runCommandLocked(client: AdbClient, command: String, onLine: ((String) -> Unit)? = null): CommandResult =
+        synchronized(PluginRuntime.commandLock) { runCommand(client, command, onLine) }
 
     private fun runCommand(client: AdbClient, command: String, onLine: ((String) -> Unit)? = null): CommandResult {
         val stdout = StringBuilder()
@@ -682,7 +797,7 @@ open class AdbPluginService : Service() {
             val attempt = AdbClient(host, port, PluginRuntime.adbKey)
             try {
                 attempt.connect(allowAuthPrompt = false)
-                val id = runCatching { runCommand(attempt, "id") }
+                val id = runCatching { runCommandLocked(attempt, "id") }
                 val uid = Regex("uid=(\\d+)").find(id.getOrNull()?.stdout.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
                 if (uid == 2000) {
                     if (keepAuthorized) {
@@ -696,6 +811,7 @@ open class AdbPluginService : Service() {
                             .putString(KEY_LAST_HOST, host)
                             .putInt(KEY_LAST_PORT, port)
                             .apply()
+                        promoteToForeground()
                         return AdbEndpointCheck(host, true)
                     }
                     runCatching { attempt.close() }
@@ -772,6 +888,8 @@ open class AdbPluginService : Service() {
 
     companion object {
         private const val TAG = "AdbPluginService"
+        private const val FG_CHANNEL = "saltfish_adb_plugin_fg"
+        private const val FG_NOTIFICATION_ID = 10103
         private const val PREFS_NAME = "adb_plugin_keys"
         private const val KEY_LAST_HOST = "last_connect_host"
         private const val KEY_LAST_PORT = "last_connect_port"
@@ -781,6 +899,6 @@ open class AdbPluginService : Service() {
         private const val EXIT_STATUS_UNKNOWN = -1
 
         const val API_VERSION = 1
-        const val PLUGIN_VERSION_CODE = 10102 // 1.1.2
+        const val PLUGIN_VERSION_CODE = 10103 // 1.1.3
     }
 }
