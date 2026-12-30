@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/3puezEovZ4",
-    "fileName": "Saltfish_Shell_1.0_42707-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/SypHHGWdEK",
+    "fileName": "Saltfish_Shell_1.0_42708-release.apk",
     "parts": 1,
-    "sha256": "ab320ee72ea4630d11655f81603b0de74b8d44466d312df9b8bdc650f1f9413c",
-    "sizeBytes": 10888397
+    "sha256": "132c267c7ed721571373e2fcbf8b5f1cd059a40036b2297d14ca89984d318fa6",
+    "sizeBytes": 10827533
   },
-  "changelog": "更新下载弹窗改为纯白色不透明界面：移除磨砂、半透明、渐变与颗粒效果，深色/浅色主题下均保持纯白底和深色文字，保留版本对照、更新公告与下载进度。",
+  "changelog": "无线调试全面切换为 Stellar 无线调试框架：移除旧配对服务与旧扫描逻辑；新增插件 AdbPairingService，用 mDNS 发现配对/连接端口，AdbPairingClient 配对后由 AdbClient 校验 Shell 权限；激活方式选择页迁移到 ADB 服务插件；主页点击激活卡片时若插件缺失或过旧会提示下载，安装后直接进入插件激活页。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2026-12-30T04:38:08Z",
+  "publishedAt": "2026-12-30T13:20:02Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.0 (42707)",
-  "versionCode": 42707,
+  "title": "Saltfish Shell 1.0 (42708)",
+  "versionCode": 42708,
   "versionName": "1.0"
 }

@@ -1,7 +1,6 @@
 package com.sukisu.nova.adb
 
 import android.content.Context
-import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
 import kotlinx.coroutines.Dispatchers
@@ -194,19 +193,6 @@ object RootActivation {
             if (!probe.available) {
                 error("未检测到可用 Root：su 不存在或未授权。无线调试模式请继续使用 ADB，临时 Root 需先在设备上取得后再扫描。")
             }
-            // Stop any wireless activation service without letting its later
-            // lifecycle callbacks close the new root transport.
-            runCatching { context.stopService(Intent(context, AdbPairingService::class.java)) }
-            val pairingPrefs = context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE)
-            pairingPrefs.edit()
-                .putString("state", "idle")
-                .putString("result", "")
-                .putBoolean("auto_capture_active", false)
-                .putBoolean("auto_capture_submitted", false)
-                .putBoolean(AdbPairingService.KEY_NEEDS_WIRELESS, false)
-                .remove("found_host").remove("captured_pair_host").putInt("found_port", -1)
-                .apply()
-
             AdbSessionManager.installRoot(permanent = probe.permanent)
             val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
             val bootCount = runCatching {

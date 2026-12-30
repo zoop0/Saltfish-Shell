@@ -1,8 +1,12 @@
 package com.sukisu.nova.ui.screen.home
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,8 +91,9 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
-import com.sukisu.nova.adb.AdbPairingService
+import com.sukisu.nova.adb.ActivationResult
 import com.sukisu.nova.adbplugin.AdbPluginManager
+import com.sukisu.nova.adbplugin.PluginUpdateChecker
 import com.sukisu.nova.adb.ShellMode
 import com.sukisu.nova.adb.ShellModeDetector
 import com.sukisu.nova.adb.ShellUptimeMath
@@ -279,6 +284,40 @@ fun HomePager(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         adbServiceVersion = AdbPluginManager.installedVersionName()
     }
+    var pluginPromptVisible by remember { mutableStateOf(false) }
+    var pluginInstalling by remember { mutableStateOf(false) }
+    var pluginPromptText by remember { mutableStateOf("") }
+    var pluginPromptError by remember { mutableStateOf<String?>(null) }
+    val pluginActivationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            runCatching { ActivationResult.apply(context, result.data!!) }
+        }
+        shellSessionConnected = AdbSessionManager.isConnected()
+        adbServiceVersion = AdbPluginManager.installedVersionName()
+    }
+    fun launchPluginActivation() {
+        val intent = Intent().setClassName(
+            AdbPluginManager.PLUGIN_PACKAGE,
+            "com.sukisu.nova.adbplugin.ActivationActivity",
+        )
+        runCatching { pluginActivationLauncher.launch(intent) }.onFailure {
+            pluginPromptVisible = true
+            pluginPromptText = ""
+            pluginPromptError = "无法打开插件激活页：${it.message ?: "请重新安装插件"}"
+        }
+    }
+    fun openActivationEntry() {
+        val compatError = AdbPluginManager.quickCompatibilityError()
+        if (compatError == 0) {
+            launchPluginActivation()
+        } else {
+            pluginPromptVisible = true
+            pluginPromptText = ""
+            pluginPromptError = null
+        }
+    }
     val themeState = homeLoadState.content
     val themeCardImagePath = themeState?.homeCardImagePath.orEmpty()
         .takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
@@ -378,12 +417,12 @@ fun HomePager(
             hideDecoration = themeHideDecoration,
             hideStatusText = themeHideStatusText,
             stickers = themeStickers,
-            onClick = { navigator.push(Route.Activation) },
+            onClick = { openActivationEntry() },
         )
 
         if (!activationValid) {
             Button(
-                onClick = { navigator.push(Route.Activation) },
+                onClick = { openActivationEntry() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Rounded.Wifi, contentDescription = null)
@@ -442,6 +481,67 @@ fun HomePager(
             }
         }
     }
+    }
+
+    if (pluginPromptVisible) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!pluginInstalling) {
+                    pluginPromptVisible = false
+                    pluginPromptError = null
+                }
+            },
+            title = { Text(if (AdbPluginManager.isInstalled()) "需要更新 ADB 服务插件" else "需要下载 ADB 服务插件") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "激活方式选择页与全部无线调试流程已迁移到「咸鱼 ADB 服务插件」。请先下载并安装插件，安装完成后返回主页，再次点击卡片即可进入插件激活页。",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (pluginPromptText.isNotBlank()) {
+                        Text(pluginPromptText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    pluginPromptError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                if (!pluginInstalling) {
+                    TextButton(onClick = {
+                        pluginInstalling = true
+                        pluginPromptError = null
+                        pluginPromptText = "正在获取插件清单并校验下载…"
+                        scope.launch {
+                            val remote = PluginUpdateChecker.check().getOrNull()
+                            val result = if (remote != null) {
+                                AdbPluginManager.downloadAndInstallPlugin(remote)
+                            } else {
+                                AdbPluginManager.downloadAndInstallPlugin()
+                            }
+                            result.onSuccess {
+                                pluginPromptText = "插件已下载并校验，已调起系统安装器；安装完成后返回主页再次点击卡片"
+                            }.onFailure {
+                                pluginPromptError = it.message ?: "插件下载或安装失败"
+                                pluginPromptText = ""
+                            }
+                            pluginInstalling = false
+                            adbServiceVersion = AdbPluginManager.installedVersionName()
+                        }
+                    }) {
+                        Text(if (AdbPluginManager.isInstalled()) "更新并安装" else "下载并安装")
+                    }
+                }
+            },
+            dismissButton = {
+                if (!pluginInstalling) {
+                    TextButton(onClick = {
+                        pluginPromptVisible = false
+                        pluginPromptError = null
+                    }) { Text("取消") }
+                }
+            },
+        )
     }
 
 }

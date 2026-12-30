@@ -109,4 +109,5 @@
     <string name="scan_fixed_found">常用埠發現 ADB 埠 %1$d</string>
     <string name="scan_range_found">掃描發現 ADB 埠 %1$d</string>
     <string name="title_needs_input">需要你輸入連線埠</string>
+    <string name="pairing_accessibility_service_description">僅在免手動無線啟用期間讀取 Android 設定中可見的配對碼，並交給插件的 Stellar 配對服務；忽略其他應用程式內容。</string>
 </resources>

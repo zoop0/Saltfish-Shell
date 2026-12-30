@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <permission
         android:name="com.sukisu.nova.permission.BIND_ADB_PLUGIN"
@@ -15,6 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="false"
@@ -52,14 +54,46 @@
                 android:value="Keeps the verified wireless ADB shell session alive until the user disconnects" />
         </service>
 
-        <!-- 无线调试启动页（含全部检测/扫描/配对/连接步骤）完全位于插件 APK 内。
-             主应用通过显式 ComponentName 启动，不向桌面暴露入口。 -->
+        <!-- 激活方式选择页（无线调试 / 免调试 / TCP / Root / PC 指引）完全位于插件 APK 内。
+             主应用主页卡片检测插件后通过显式 ComponentName 启动。 -->
         <activity
-            android:name=".AdbStartupActivity"
+            android:name=".ActivationActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
             android:exported="true"
             android:label="@string/startup_title"
             android:theme="@style/Theme.PluginCompose" />
+
+        <!-- 兼容旧主应用显式启动 AdbStartupActivity 的别名，统一落到新的激活方式页。 -->
+        <activity-alias
+            android:name=".AdbStartupActivity"
+            android:exported="true"
+            android:targetActivity=".ActivationActivity" />
+
+        <!-- Stellar 无线调试配对服务：mDNS 搜配对端口、通知 RemoteInput 输入配对码、
+             AdbPairingClient 配对、mDNS 搜连接端口、AdbClient 授权并回到激活页。 -->
+        <service
+            android:name=".AdbPairingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":adbplugin">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Stellar wireless debugging pairing and connection discovery" />
+        </service>
+
+        <!-- 免调试激活时读取系统配对弹窗里的 6 位配对码，并交给 Stellar 配对服务。 -->
+        <service
+            android:name=".PairingCodeAccessibilityService"
+            android:exported="true"
+            android:process=":adbplugin"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/pairing_accessibility_service" />
+        </service>
 
         <!-- Legacy entry kept exported for old launchers/shortcuts: redirects to
              Saltfish Shell instead of crashing. -->

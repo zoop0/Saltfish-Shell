@@ -14,7 +14,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelStoreOwner
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiHost
-import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.adbplugin.AdbPluginManager
@@ -150,8 +149,5 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
             return
         }
         AdbSessionManager.installPluginSession()
-        runCatching {
-            ContextCompat.startForegroundService(this, AdbPairingService.holdIntent(this))
-        }
     }
 }

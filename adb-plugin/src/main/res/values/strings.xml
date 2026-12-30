@@ -109,4 +109,5 @@
     <string name="scan_fixed_found">Found ADB port %1$d on a common port</string>
     <string name="scan_range_found">Found ADB port %1$d while scanning</string>
     <string name="title_needs_input">Enter the port to continue</string>
+    <string name="pairing_accessibility_service_description">Only during hands-free Stellar wireless activation, read the visible pairing code from Android Settings and submit it to the plugin pairing service. Other app content is ignored.</string>
 </resources>

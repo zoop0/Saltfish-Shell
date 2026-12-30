@@ -109,4 +109,5 @@
     <string name="scan_fixed_found">常用端口发现 ADB 端口 %1$d</string>
     <string name="scan_range_found">扫描发现 ADB 端口 %1$d</string>
     <string name="title_needs_input">需要你输入连接端口</string>
+    <string name="pairing_accessibility_service_description">仅在免调试无线激活期间读取 Android 设置中可见的配对码，并交给插件的 Stellar 配对服务；忽略其他应用内容。</string>
 </resources>

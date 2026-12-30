@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10106,
-  "versionName": "1.1.6",
+  "versionCode": 10107,
+  "versionName": "1.1.7",
   "apiVersion": 1,
   "minAppVersionCode": 42694,
-  "title": "ADB 服务插件 1.1.6",
-  "changelog": "底层迁移到 Stellar 无线调试框架：使用 Stellar AdbKey/AdbClient/AdbMdns/AdbPairingClient；新增 discoverPairingPort 通过 mDNS 自动发现配对端口；连接端口优先 mDNS 发现并校验 uid 2000/0，失败回退系统端口与缓存端口；命令异常保活并自动重连；移除旧端口扫描逻辑。",
-  "url": "https://aka.doubaocdn.com/s/T5R7xlEMUD",
-  "sha256": "091e4a210cec86ed842ca8d1c4733def330c260acf7f3ea3e23ccd639f7510f0",
-  "sizeBytes": 41278268,
-  "publishedAt": "2026-12-29T12:34:27Z"
+  "title": "ADB 服务插件 1.1.7",
+  "changelog": "新增独立激活页并迁入完整激活方式选择；无线调试严格采用 Stellar 框架：AdbPairingService 通过 mDNS 自动发现 _adb-tls-pairing/_adb-tls-connect，通知输入配对码，AdbPairingClient 配对，AdbClient 连接并校验 Shell 权限；免调试抓码迁入插件仅辅助输入，旧配对与端口扫描逻辑全部删除。",
+  "url": "https://aka.doubaocdn.com/s/0uEX2i8dpq",
+  "sha256": "ead9a2b0c560222b41ac8b52d3ecd517d87d5331305f33b8652c88c6080fe09c",
+  "sizeBytes": 41296532,
+  "publishedAt": "2026-12-30T13:20:02Z"
 }

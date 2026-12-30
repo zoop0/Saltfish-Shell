@@ -27,7 +27,6 @@ import com.sukisu.nova.ui.component.AppUpdateGate
 import com.sukisu.nova.ui.component.PluginUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
 import com.sukisu.nova.ui.component.AppStartupPrefetch
-import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
 import com.sukisu.nova.ui.theme.LocalAppSettings
 import com.sukisu.nova.ui.theme.MaterialExpressivePalette
@@ -110,9 +109,7 @@ import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
-import com.sukisu.nova.ui.screen.activation.ActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
-import com.sukisu.nova.ui.screen.activation.NoDebugActivationScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
 import com.sukisu.nova.ui.screen.appicon.AppIconScreen
@@ -273,6 +270,19 @@ class MainActivity : ComponentActivity() {
 
             val navigator = rememberNavigator(Route.Main)
             val context = LocalContext.current
+            val activityIntent = hostContext.findActivity()?.intent
+            LaunchedEffect(Unit) {
+                when (activityIntent?.getStringExtra("saltfish_route")) {
+                    "pc_code" -> {
+                        activityIntent.removeExtra("saltfish_route")
+                        navigator.push(Route.PcCodeGuide)
+                    }
+                    "pc_tool" -> {
+                        activityIntent.removeExtra("saltfish_route")
+                        navigator.push(Route.PcToolGuide)
+                    }
+                }
+            }
             val uriHandler = LocalUriHandler.current
             val systemDensity = LocalDensity.current
             val density = remember(systemDensity, uiState.pageScale) {
@@ -406,16 +416,6 @@ class MainActivity : ComponentActivity() {
                             entry<Route.DisplayScale>(swipeDismiss = swipeDismiss) { DisplayScaleScreen(onBack = { navigator.pop() }) }
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
-                            entry<Route.Activation>(swipeDismiss = swipeDismiss) {
-                                ActivationScreen(
-                                    onBack = { navigator.pop() },
-                                    onFinished = {
-                                        viewModel.setSelectedMainPage(0)
-                                        navigator.navigateTo(Route.Main)
-                                    },
-                                )
-                            }
-                            entry<Route.NoDebugActivation>(swipeDismiss = swipeDismiss) { NoDebugActivationScreen(onBack = { navigator.pop() }) }
                             entry<Route.PcCodeGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = false, onBack = { navigator.pop() }) }
                             entry<Route.PcToolGuide>(swipeDismiss = swipeDismiss) { PcDebugGuideScreen(toolMode = true, onBack = { navigator.pop() }) }
                             entry<Route.MoreSettings>(swipeDismiss = swipeDismiss) {

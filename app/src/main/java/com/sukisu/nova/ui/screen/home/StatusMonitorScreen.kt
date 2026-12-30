@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.sukisu.nova.adb.AdbPairingService
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.ShellMonitor
@@ -130,8 +129,8 @@ fun StatusPager(
     )
     val runtimeText = formatRuntime(uptime.elapsedMs)
     val wirelessPort = remember {
-        context.getSharedPreferences(AdbPairingService.PREFS, Context.MODE_PRIVATE)
-            .getInt("found_port", -1)
+        context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+            .getInt("last_plugin_port", -1)
             .takeIf { it > 0 }
     }
     val deviceLabel = buildString {

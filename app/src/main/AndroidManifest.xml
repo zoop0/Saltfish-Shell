@@ -305,23 +305,15 @@
             android:useAppZygote="true"
             tools:targetApi="S" />
 
-        <service
-            android:name=".adb.AdbPairingService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync"
-            tools:targetApi="UPSIDE_DOWN_CAKE" />
-
-        <service
-            android:name=".adb.PairingCodeAccessibilityService"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
+        <!-- 激活方式页与所有无线调试流程均已迁入插件；主应用只接收签名级激活结果。 -->
+        <receiver
+            android:name=".adb.ActivationResultReceiver"
+            android:exported="true"
+            android:permission="com.sukisu.nova.permission.BIND_ADB_PLUGIN">
             <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
+                <action android:name="com.sukisu.nova.action.ADB_ACTIVATION_RESULT" />
             </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/pairing_accessibility_service" />
-        </service>
+        </receiver>
 
         <service
             android:name=".ui.util.DownloadService"
