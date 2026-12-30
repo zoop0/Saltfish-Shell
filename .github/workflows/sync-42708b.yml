@@ -1,0 +1,32 @@
+name: Sync Saltfish 42708 source
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-42708b.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BASE: https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com
+      TOKEN: tia_1iK1p4kInNCGctjcY1sOwN4XUs8ydUxSvwoOoFB9jItU
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Download source bundle and apply
+        run: |
+          curl -fsSL --max-time 120 --retry 4 -H "Authorization: Bearer $TOKEN" "$BASE/apk/saltfish_src_42708.apk?part=0" -o /tmp/bundle.tar.gz
+          echo "fd2e7add4db11d938a9593ea2c8f6ec75b37faf665d20346956357ed9844c12c  /tmp/bundle.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/bundle.tar.gz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "Saltfish Release Bot"
+          git config user.email "saltfish@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: Stellar wireless framework in plugin, activation page moved to plugin (42708 / plugin 1.1.7)" || true
+          git push origin HEAD:master
