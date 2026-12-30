@@ -195,9 +195,30 @@ fun AppUpdateBottomSheet(
         }
     }
 
-    val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.4f
-    val currentColor = if (darkTheme) VersionRedDark else VersionRedLight
-    val targetColor = if (darkTheme) VersionGreenDark else VersionGreenLight
+    // The download sheet is intentionally a pure-white surface in every theme.
+    val currentColor = VersionRedLight
+    val targetColor = VersionGreenLight
+    val sourceScheme = MaterialTheme.colorScheme
+    val baseIsDark = sourceScheme.surface.luminance() < 0.4f
+    val dialogColorScheme = sourceScheme.copy(
+        primary = if (baseIsDark) Color(0xFF1F6FEB) else sourceScheme.primary,
+        onPrimary = if (baseIsDark) Color.White else sourceScheme.onPrimary,
+        error = Color(0xFFBA1A1A),
+        onError = Color.White,
+        background = Color.White,
+        onBackground = Color(0xFF111111),
+        surface = Color.White,
+        onSurface = Color(0xFF111111),
+        surfaceVariant = Color.White,
+        onSurfaceVariant = Color(0xFF5A5A5A),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color.White,
+        surfaceContainer = Color.White,
+        surfaceContainerHigh = Color.White,
+        surfaceContainerHighest = Color.White,
+        outline = Color(0xFFBDBDBD),
+        outlineVariant = Color(0xFFE6E6E6),
+    )
 
     fun openInstallPermissionSettings() {
         runCatching {
@@ -273,6 +294,7 @@ fun AppUpdateBottomSheet(
             decorFitsSystemWindows = false,
         ),
     ) {
+        MaterialTheme(colorScheme = dialogColorScheme) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val density = LocalDensity.current
             val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -552,6 +574,7 @@ fun AppUpdateBottomSheet(
                 }
             }
         }
+        }
     }
 }
 
@@ -584,9 +607,10 @@ private fun GlassPill(text: String, color: Color) {
 }
 
 /**
- * Frosted glass surface used by the update sheet. Works on Android 10+:
- * layered translucent gradients + soft radial color blobs (blurred on API 31+),
- * fine frosted grain and a bright linear highlight border.
+ * Pure-white surface used by the download sheet. No translucency, blur,
+ * gradients, grain or theme overlay, so the dialog stays solid white in both
+ * light and dark mode. The outer sheet keeps a soft shadow; inner sections use
+ * a thin neutral outline so they remain readable on the white background.
  */
 @Composable
 private fun FrostedGlassPanel(
@@ -598,85 +622,28 @@ private fun FrostedGlassPanel(
     fillHeight: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
-    val surface = MaterialTheme.colorScheme.surface
-    val topTint = if (dark) Color(0xFF2C313C) else Color.White
-    val bottomTint = if (dark) Color(0xFF11141A) else Color.White
-    val baseBrush = Brush.linearGradient(
-        listOf(
-            topTint.copy(alpha = if (dark) 0.72f else 0.66f),
-            surface.copy(alpha = if (dark) 0.68f else 0.54f),
-            bottomTint.copy(alpha = if (dark) 0.74f else 0.48f),
-        ),
-    )
-    val borderBrush = Brush.linearGradient(
-        listOf(
-            Color.White.copy(alpha = if (dark) 0.46f else 0.90f),
-            Color.White.copy(alpha = 0.10f),
-            accent.copy(alpha = if (dark) 0.34f else 0.22f),
-            Color.White.copy(alpha = if (dark) 0.28f else 0.55f),
-        ),
-    )
-    val grain = remember {
-        val rnd = Random(73)
-        List(240) {
-            Triple(rnd.nextFloat(), rnd.nextFloat(), rnd.nextFloat())
-        }
+    val outerShadow = if (fillHeight) {
+        Modifier.shadow(
+            elevation = 18.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = Color.Black.copy(alpha = 0.16f),
+            spotColor = Color.Black.copy(alpha = 0.22f),
+        )
+    } else {
+        Modifier
     }
-
     Box(
         modifier = modifier
-            .shadow(
-                elevation = 22.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.22f),
-                spotColor = Color.Black.copy(alpha = 0.30f),
-            )
+            .then(outerShadow)
             .clip(shape)
-            .background(baseBrush),
+            .background(Color.White)
+            .border(
+                width = 1.dp,
+                color = if (fillHeight) Color(0xFFE8E8E8) else Color(0xFFE5E5E5),
+                shape = shape,
+            ),
     ) {
-        // Decorative layers sit behind the content and match the final card size.
-        Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .blur(34.dp),
-        ) {
-            val firstRadius = size.maxDimension * 0.55f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.34f), Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.06f),
-                    radius = firstRadius,
-                ),
-                radius = firstRadius,
-                center = Offset(size.width * 0.12f, size.height * 0.06f),
-            )
-            val secondRadius = size.maxDimension * 0.50f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(secondaryAccent.copy(alpha = 0.24f), Color.Transparent),
-                    center = Offset(size.width * 0.90f, size.height * 0.94f),
-                    radius = secondRadius,
-                ),
-                radius = secondRadius,
-                center = Offset(size.width * 0.90f, size.height * 0.94f),
-            )
-        }
-        Canvas(modifier = Modifier.matchParentSize()) {
-            grain.forEach { (x, y, a) ->
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.025f + a * 0.050f),
-                    radius = 0.7f + a * 0.7f,
-                    center = Offset(x * size.width, y * size.height),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .border(1.dp, borderBrush, shape),
-        )
         Column(
             modifier = (if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .padding(contentPadding),
