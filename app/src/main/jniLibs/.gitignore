@@ -8,3 +8,6 @@ libmmrl-kernelsu.so
 libadbroot.so
 # Release builds randomize the daemon and JNI library names.
 *.so
+!libstellar.so
+!libchid.so
+!librish.so

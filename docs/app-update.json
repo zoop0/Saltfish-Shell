@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/qTQugjUYrm",
-    "fileName": "Saltfish_Shell_1.1_42714-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/GVXCZmgyAp",
+    "fileName": "Saltfish_Shell_1.1_42715-release.apk",
     "parts": 1,
-    "sha256": "0c5c87cdafa9d37370de65549c959cfae9e9a8f3065c93ac978d9e97cd55f9e5",
-    "sizeBytes": 10856105
+    "sha256": "3efd7e4b7aed66ab24d184eb36879ba0e792f5947a7a092ca1167b8fca018fc8",
+    "sizeBytes": 11002917
   },
-  "changelog": "1.1 增强版（42714）：①「Shell 权限」页改为 Stellar 式「授权应用」——自动扫描已安装应用，按「Stellar 应用 / Shizuku 兼容应用」分组，自动识别声明 Shizuku V3 元数据、Shizuku Provider、权限或 Stellar 元数据的应用，无需手动添加；② 每行只显示真实授权状态「询问 / 允许 / 拒绝」，点击展开用三态切换保存授权决定，不再弹出运行时权限详情，也不再要求授予「管理所有文件 / 使用情况访问」等无法直接授予的特殊权限；③ 首次扫描跳过游戏包并限制 DEX 扫描预算，安装/卸载应用后自动刷新；④ 保留此前无线调试配对修复、越狱模式识别、插件保活、Shizuku 激活入口、KSU 机型库与主题读取等功能。",
+  "changelog": "1.1 增强版（42715）：①「授权应用」页真正内嵌 Stellar 特权服务端（MPL-2.0，声明已补充）——从 Stellar v1.1 提取原版 libstellar.so / libchid.so / librish.so 并内嵌 Stellar server、AIDL、Shizuku 兼容拦截层与 rish 运行时，Shell 激活后自动以无线调试/Root/Shizuku 身份启动内嵌服务；② 页面按 Stellar 授权管理逻辑工作：在「授权应用」里对某应用选择「允许」会写入 Saltfish 配置 Provider，内嵌服务按原版 Stellar/Shizuku 协议把真实 Binder 推送给该应用自己的兼容 Provider，NP管理器、aShell You、游龙工具/护盾、Saltfish Shell 等可直接获得授权，不再需要「管理所有文件 / 使用情况访问」等额外权限；③ 修复扫描为空：改为 Stellar ApplicationQueryHelper 同款快速清单元数据/Provider 检测，自动识别 Stellar 应用与 Shizuku 兼容应用，不再做慢速全量 DEX 扫描；④ 每行保持「询问 / 允许 / 拒绝」三态，修改后自动重建配置并重启内嵌服务，已运行客户端会收到新 Binder。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-01T11:05:00Z",
+  "publishedAt": "2027-01-01T15:04:32Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1 增强版 (42714)",
-  "versionCode": 42714,
+  "title": "Saltfish Shell 1.1 增强版 (42715)",
+  "versionCode": 42715,
   "versionName": "1.1"
 }

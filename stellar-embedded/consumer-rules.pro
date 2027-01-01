@@ -1,0 +1,13 @@
+-keep class roro.stellar.server.** { *; }
+-keep class roro.stellar.StellarApiConstants { *; }
+-keep class com.stellar.api.** { *; }
+-keep class com.stellar.server.** { *; }
+-keep class moe.shizuku.** { *; }
+-keep class roro.stellar.shizuku.** { *; }
+-keep class rikka.hidden.** { *; }
+-keepclassmembers class * implements android.os.Parcelable { public static final ** CREATOR; }
+-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
+-keep class roro.stellar.server.StellarService { public static void main(java.lang.String[]); }
+-keep class roro.stellar.server.bootstrap.ServerBootstrap { public static void main(java.lang.String[]); }
+-keep class roro.stellar.server.userservice.UserServiceStarter { public static void main(java.lang.String[]); }
+-keep class roro.stellar.server.daemon.StellarDaemon { public static void main(java.lang.String[]); }

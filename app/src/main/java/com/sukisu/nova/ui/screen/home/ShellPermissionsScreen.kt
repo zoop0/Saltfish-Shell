@@ -73,14 +73,17 @@ import com.sukisu.nova.adb.ShellActivation
 import com.sukisu.nova.adb.ShellAppCategory
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.adb.ShellRequestStore
+import com.sukisu.nova.adb.StellarCompatService
 import com.sukisu.nova.ui.component.AppIconImage
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.util.rememberShellActivationActive
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 「授权应用」页 —— 对齐 Stellar 的交互：
@@ -136,6 +139,12 @@ fun ShellPermissionsPager(
                 snapshotFlow { refreshToken }.first { it != token }
             }
             delay(150)
+        }
+    }
+
+    LaunchedEffect(shellActive, isCurrentPage) {
+        if (shellActive && isCurrentPage) {
+            withContext(Dispatchers.IO) { StellarCompatService.ensureRunning(context) }
         }
     }
 
@@ -353,6 +362,9 @@ fun ShellPermissionsPager(
                                         if (it.packageName == app.packageName) it.copy(decision = decision) else it
                                     }
                                     changedPackage = null
+                                    withContext(Dispatchers.IO) {
+                                        StellarCompatService.syncAndRestart(context)
+                                    }
                                     refresh()
                                 }
                             },
@@ -379,6 +391,9 @@ fun ShellPermissionsPager(
                                         if (it.packageName == app.packageName) it.copy(decision = decision) else it
                                     }
                                     changedPackage = null
+                                    withContext(Dispatchers.IO) {
+                                        StellarCompatService.syncAndRestart(context)
+                                    }
                                     refresh()
                                 }
                             },

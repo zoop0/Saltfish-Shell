@@ -177,6 +177,12 @@ object ShellTargetScanner {
     private fun versionCodeOf(pkg: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pkg.longVersionCode else pkg.versionCode.toLong()
 
+    /** Fast manifest-only detection identical in spirit to Stellar's ApplicationQueryHelper. */
+    fun quickReasons(pkg: PackageInfo): List<String> {
+        val info = pkg.applicationInfo ?: return emptyList()
+        return runCatching { manifestReasons(pkg, info) }.getOrDefault(emptyList())
+    }
+
     private fun manifestReasons(pkg: PackageInfo, info: ApplicationInfo): List<String> {
         val reasons = mutableListOf<String>()
         val permissions = pkg.requestedPermissions.orEmpty()
@@ -255,13 +261,14 @@ object ShellTargetScanner {
     }
 
     private fun isStellarPackage(pkg: PackageInfo, info: ApplicationInfo): Boolean {
-        val meta = info.metaData
-        val declared = meta?.getString(STELLAR_META_KEY, "").orEmpty()
-        if (declared.split(",").map { it.trim() }.any { it == STELLAR_PERMISSION }) return true
-        val authority = pkg.providers?.flatMap { provider ->
-            provider.authority?.split(';').orEmpty()
-        }.orEmpty()
-        return authority.any { it.trim() == "${pkg.packageName}.stellar" }
+        return runCatching {
+            val declared = info.metaData?.get(STELLAR_META_KEY)?.toString().orEmpty()
+            if (declared.split(",").map { it.trim() }.any { it == STELLAR_PERMISSION || it == "follow_stellar_startup" }) return true
+            val authority = pkg.providers?.flatMap { provider ->
+                provider.authority?.split(';').orEmpty()
+            }.orEmpty()
+            authority.any { it.trim() == "${pkg.packageName}.stellar" }
+        }.getOrDefault(false)
     }
 
     private fun isShizukuPackage(pkg: PackageInfo, info: ApplicationInfo): Boolean {

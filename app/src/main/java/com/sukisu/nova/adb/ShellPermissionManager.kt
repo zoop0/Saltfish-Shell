@@ -191,9 +191,15 @@ object ShellPermissionManager {
     ): List<AppItem> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val installed = runCatching { pm.getInstalledPackages(PACKAGE_FLAGS) }.getOrElse { emptyList() }
-        val scanResults = runCatching {
-            ShellTargetScanner.scan(context, installed, includeSystem)
-        }.getOrDefault(emptyMap())
+        // Stellar 式快速自动检测：只读清单里的元数据 / Provider / 权限声明，
+        // 不做耗时 DEX 扫描，避免个别异常包导致整页检测结果被清空。
+        val scanResults = installed.mapNotNull { pkg ->
+            val info = pkg.applicationInfo ?: return@mapNotNull null
+            if (info.packageName == context.packageName) return@mapNotNull null
+            val reasons = ShellTargetScanner.quickReasons(pkg)
+            if (reasons.isEmpty()) return@mapNotNull null
+            info.packageName to ShellTargetScanner.ScanResult(matched = true, reasons = reasons)
+        }.toMap()
         val pkgMap = installed.associateBy { it.packageName }
         val tracked = linkedSetOf<String>()
         tracked += scanResults.keys
