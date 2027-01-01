@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/R9RqbfcOa5",
-    "fileName": "Saltfish_Shell_1.1_42712-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/M6wa4barlA",
+    "fileName": "Saltfish_Shell_1.1_42713-release.apk",
     "parts": 1,
-    "sha256": "f078ab992639c0d0f4b60a615c6937c15ae9a9383e2c4c77e5e55ddec5c580cf",
-    "sizeBytes": 10851133
+    "sha256": "8360cb61cbdd579b950e44760d019b0ce8a0690416fc0f9d7c9479f448fe49a6",
+    "sizeBytes": 10877997
   },
-  "changelog": "1.1 新春增强版：① 咸鱼临时 Root 移入设置「Root 功能」，内置四系内核优先（4.4/4.9/4.14/4.19，重点覆盖 4.19.191+ MT6833/MT6877/MT6893 同内核同平台扩展）、五系兼容（5.4/5.10）、六系沿用清单，51 个 KSU 载荷与 Oplus Root 3.04 加载器全部托管服务器按需拉取，自动扫描内核与 SoC 并做指纹校验，指纹不匹配即使已有权限也会阻止并提示；② 删除内存清理；③ 删除所有插件主动推送，点击时才检查/下载，ADB 插件 1.1.9 独立下载，服务连接状态真实，主应用后台检测服务器并在重连成功时底部弹窗提示；④ 独立 ADB 插件激活页读取主应用当前主题背景与配色；⑤ 设置页服务器状态显示「服务器已连接 · 最新版本v1.1 / 点击检测更新」，离线仍可使用；⑥ 新春底部栏立体字「新 年 快 乐」保持原版玻璃底栏，后台可切回原版图标；⑦ 修复主题商店图标连续切换不生效（两个图标交替）、无线调试配对码与 Stellar 框架配对；打开插件显示「Adb插件服务启动正常」。",
+  "changelog": "1.1 春节增强版（42713）：① 无线调试按 Stellar（MPL-2.0，已附来源声明与许可证全文）完整修复——TLS 改用随包 Conscrypt Provider，修复 exportKeyingMaterial 因 socket 类型不一致导致必定配对失败；恢复 Stellar 原版 mDNS 50 秒发现预算；新增激活页可编辑配对端口 + 6 位配对码，点击自动检测 _adb-tls-pairing._tcp 后可直接配对并连接；② 修复临时 Root/越狱模式被显示成 ADB：优先真实探测 su，KSU 流程成功后写回越狱模式，冷启动恢复 Root 会话；③ 新增插件前台保活服务：Wi-Fi/MulticastLock、8 秒真实 id 校验、自动重连、划掉任务与开机恢复；④ 设置「Shell 功能」新增「使用 Shizuku 激活」入口与咸鱼临时 Root，已安装并授权 Shizuku 的设备可直接复用其 Shell，无需重复无线配对；⑤ 保留 KSU 机型库/面具管理器安装、页内全屏终端、服务器连接状态、新春底栏与主题读取等 1.1 功能。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-01T06:25:00Z",
+  "publishedAt": "2027-01-01T10:22:00Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1 增强版 (42712)",
-  "versionCode": 42712,
+  "title": "Saltfish Shell 1.1 增强版 (42713)",
+  "versionCode": 42713,
   "versionName": "1.1"
 }

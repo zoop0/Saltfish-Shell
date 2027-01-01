@@ -47,6 +47,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object ShizukuActivation : Route
+
+    @Parcelize
+    @Serializable
     data object SuperUser : Route
 
     @Parcelize

@@ -15,6 +15,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiHost
 import com.sukisu.nova.adb.AdbSessionManager
+import com.sukisu.nova.adb.RootAccess
+import com.sukisu.nova.adb.ShizukuShell
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.sukisu.nova.BuildConfig
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -71,7 +74,7 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         if (AiFeatureBridge.isAvailable) AiFeatureBridge.install(ManagerAiHost(this))
 
         if (!isUserUnlocked()) return
-        launcherRestoreScope.launch { restorePluginSessionIfNeeded() }
+        launcherRestoreScope.launch { restoreSessionIfNeeded() }
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
@@ -128,6 +131,54 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
      * 这里重新绑定插件并执行真实的 `id` 校验（uid=2000），验证成功后恢复 Shell 会话与前台保活通知；
      * 若插件进程已不存在或连接失效，则清除会话，让界面如实显示未激活。
      */
+    private suspend fun restoreSessionIfNeeded() = withContext(Dispatchers.IO) {
+        val prefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean("activated", false)) return@withContext
+        val savedBoot = prefs.getInt("activation_boot_count", -1)
+        val currentBoot = runCatching {
+            Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+        if (savedBoot >= 0 && currentBoot >= 0 && savedBoot != currentBoot) return@withContext
+        val backend = prefs.getString("backend", "adb_shell")
+        if (backend == "root" || backend == "jailbreak") {
+            val probe = runCatching { RootAccess.probe(force = true) }.getOrNull()
+            if (probe?.available == true) {
+                AdbSessionManager.installRoot(probe.permanent)
+                prefs.edit()
+                    .putString("backend", if (probe.permanent) "root" else "jailbreak")
+                    .putString("transport", "root")
+                    .putInt("shell_uid", 0)
+                    .apply()
+            } else {
+                AdbSessionManager.close()
+                prefs.edit()
+                    .putBoolean("activated", false)
+                    .putString("backend", "adb_shell")
+                    .putInt("shell_uid", -1)
+                    .apply()
+            }
+            return@withContext
+        }
+        if (backend == "adb_shell" && prefs.getString("transport", "") == "shizuku") {
+            if (ShizukuShell.checkPermission() && ShizukuShell.pingBinder()) {
+                val uid = runCatching { ShizukuShell.exec("id -u").trim().toIntOrNull() }.getOrNull()
+                if (uid == 2000 || uid == 0) {
+                    AdbSessionManager.installShizukuSession()
+                    prefs.edit().putInt("shell_uid", uid).apply()
+                    return@withContext
+                }
+            }
+            AdbSessionManager.close()
+            prefs.edit()
+                .putBoolean("activated", false)
+                .putString("backend", "adb_shell")
+                .putInt("shell_uid", -1)
+                .apply()
+            return@withContext
+        }
+        restorePluginSessionIfNeeded()
+    }
+
     private suspend fun restorePluginSessionIfNeeded() {
         val prefs = getSharedPreferences(ShellUptime.PREFS, MODE_PRIVATE)
         if (!prefs.getBoolean("activated", false)) return

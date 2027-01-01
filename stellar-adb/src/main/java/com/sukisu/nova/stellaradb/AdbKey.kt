@@ -1,3 +1,13 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Source: https://github.com/roro2239/Stellar (MPL-2.0)
+ * Modified for Saltfish Shell: package renamed to
+ * com.sukisu.nova.stellaradb / com.sukisu.nova.adbplugin, Android/Compose
+ * integration and Saltfish's UI/theme flow.
+ */
 package com.sukisu.nova.stellaradb
 
 import android.annotation.SuppressLint
@@ -8,6 +18,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import androidx.annotation.RequiresApi
+import org.conscrypt.Conscrypt
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
 import org.bouncycastle.cert.X509v3CertificateBuilder
@@ -241,7 +252,17 @@ class AdbKey(private val adbKeyStore: AdbKeyStore, name: String) {
 
     @delegate:RequiresApi(Build.VERSION_CODES.R)
     val sslContext: SSLContext by lazy {
-        val sslContext = SSLContext.getInstance("TLSv1.3")
+        // Pairing needs Conscrypt.exportKeyingMaterial(), which requires the
+        // socket to be created by the very same Conscrypt provider. Using the
+        // platform's default provider returns a system Conscrypt socket that
+        // the bundled org.conscrypt.Conscrypt rejects (and pairing always
+        // failed). Always create the TLS context with the bundled provider.
+        val provider = runCatching { Conscrypt.newProvider() }.getOrNull()
+        val sslContext = if (provider != null) {
+            SSLContext.getInstance("TLSv1.3", provider)
+        } else {
+            SSLContext.getInstance("TLSv1.3")
+        }
         sslContext.init(arrayOf(keyManager), arrayOf(trustManager), SecureRandom())
         sslContext
     }

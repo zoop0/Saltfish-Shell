@@ -143,9 +143,23 @@ data class KsuLoaderInfo(
     val isComplete: Boolean get() = packageName.isNotBlank() && downloadUrl.isNotBlank() && sha256.length == 64
 }
 
+data class KsuManagerInfo(
+    val name: String,
+    val version: String,
+    val versionCode: Int,
+    val packageName: String,
+    val downloadUrl: String,
+    val sha256: String,
+    val sizeBytes: Long,
+    val note: String = "",
+) {
+    val isComplete: Boolean get() = packageName.isNotBlank() && downloadUrl.isNotBlank() && sha256.length == 64
+}
+
 data class KsuCatalogResult(
     val entries: List<KsuDeviceEntry> = emptyList(),
     val loader: KsuLoaderInfo? = null,
+    val manager: KsuManagerInfo? = null,
     val serverConnected: Boolean = false,
     val fromCache: Boolean = false,
     val error: String? = null,
@@ -200,6 +214,28 @@ object XianyuRootSession {
         }.getOrDefault(false)
     }
 
+    fun isPackageInstalled(pkg: String?): Boolean {
+        val name = pkg?.takeIf { it.isNotBlank() } ?: return false
+        return runCatching {
+            @Suppress("DEPRECATION")
+            ksuApp.packageManager.getPackageInfo(name, 0) != null
+        }.getOrDefault(false)
+    }
+
+    fun kernelCheckForTerminal(entry: KsuDeviceEntry, actualKernel: String): Pair<Boolean, String> {
+        val actualNorm = normalizeKernelRelease(actualKernel)
+        val expectedNorm = normalizeKernelRelease(entry.kernelRelease)
+        if (actualNorm.isNotEmpty() && actualNorm == expectedNorm) {
+            return true to "内核构建指纹校验通过：$actualKernel"
+        }
+        val actualBase = kernelBaseOf(actualKernel)
+        val expectedBase = kernelBaseOf(entry.kernelRelease)
+        if (entry.isShell && actualBase.isNotEmpty() && expectedBase.isNotEmpty() && actualBase == expectedBase) {
+            return true to "内核基础版本校验通过（同基础版本）：$actualKernel"
+        }
+        return false to "内核指纹不匹配：设备 $actualKernel ≠ 配置 ${entry.kernelRelease}，已停止执行"
+    }
+
     suspend fun fetchCatalog(context: Context): KsuCatalogResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val client = ksuApp.okhttpClient.newBuilder()
@@ -223,6 +259,7 @@ object XianyuRootSession {
             return@withContext KsuCatalogResult(
                 entries = serverPayload.entries,
                 loader = serverPayload.loader,
+                manager = serverPayload.manager,
                 serverConnected = true,
                 fromCache = false,
             )
@@ -245,6 +282,7 @@ object XianyuRootSession {
             return@withContext KsuCatalogResult(
                 entries = githubPayload.entries,
                 loader = githubPayload.loader,
+                manager = githubPayload.manager,
                 serverConnected = false,
                 fromCache = false,
             )
@@ -257,6 +295,7 @@ object XianyuRootSession {
             return@withContext KsuCatalogResult(
                 entries = cachePayload.entries,
                 loader = cachePayload.loader,
+                manager = cachePayload.manager,
                 serverConnected = false,
                 fromCache = true,
             )
@@ -283,6 +322,7 @@ object XianyuRootSession {
     private data class ManifestPayload(
         val entries: List<KsuDeviceEntry>,
         val loader: KsuLoaderInfo?,
+        val manager: KsuManagerInfo?,
     )
 
     private fun parseManifest(raw: String): ManifestPayload? {
@@ -337,7 +377,19 @@ object XianyuRootSession {
                     note = it.optString("note").trim(),
                 ).takeIf { info -> info.downloadUrl.isNotBlank() && info.sha256.length == 64 }
             }
-            ManifestPayload(entries, loader)
+            val manager = root.optJSONObject("manager")?.let {
+                KsuManagerInfo(
+                    name = it.optString("name").ifBlank { "KernelSU 面具" },
+                    version = it.optString("version").trim(),
+                    versionCode = it.optInt("versionCode", 0),
+                    packageName = it.optString("packageName").trim(),
+                    downloadUrl = it.optString("downloadUrl").trim(),
+                    sha256 = it.optString("sha256").trim().lowercase(),
+                    sizeBytes = it.optLong("sizeBytes", 0L),
+                    note = it.optString("note").trim(),
+                ).takeIf { info -> info.downloadUrl.isNotBlank() && info.sha256.length == 64 }
+            }
+            ManifestPayload(entries, loader, manager)
         }.getOrNull()
     }
 

@@ -165,7 +165,7 @@ private class PluginClient(private val context: Context) {
 
     suspend fun connect(host: String, port: Int, onProgress: (String) -> Unit): CallResult {
         val plugin = bind() ?: return CallResult(false, code = 1004, message = "插件 ADB 服务绑定失败")
-        return withTimeoutOrNull(15_000L) {
+        return withTimeoutOrNull(25_000L) {
             suspendCancellableCoroutine { cont ->
                 val finished = AtomicBoolean(false)
                 val cb = object : IAdbCallback.Stub() {
@@ -191,6 +191,67 @@ private class PluginClient(private val context: Context) {
                 }
             }
         } ?: CallResult(false, code = 3001, message = "连接超时")
+    }
+
+    suspend fun discoverPairingPort(onFound: (Int) -> Unit): CallResult {
+        val plugin = bind() ?: return CallResult(false, code = 1004, message = "插件 ADB 服务绑定失败")
+        return withTimeoutOrNull(45_000L) {
+            suspendCancellableCoroutine { cont ->
+                val finished = AtomicBoolean(false)
+                val cb = object : IAdbCallback.Stub() {
+                    override fun onProgress(stage: String?, message: String?, current: Int, total: Int) = Unit
+                    override fun onPortFound(port: Int, source: String?) {
+                        if (port > 0) onFound(port)
+                    }
+                    override fun onSuccess(resultJson: String?) {
+                        if (!finished.compareAndSet(false, true)) return
+                        val json = runCatching { JSONObject(resultJson.orEmpty()) }.getOrNull()
+                        json?.optInt("port", -1)?.takeIf { it > 0 }?.let(onFound)
+                        if (cont.isActive) cont.resume(CallResult(true, json, 0, ""))
+                    }
+                    override fun onError(code: Int, message: String?) {
+                        if (!finished.compareAndSet(false, true)) return
+                        if (cont.isActive) cont.resume(CallResult(false, null, code, message.orEmpty()))
+                    }
+                    override fun onOutput(line: String?) = Unit
+                }
+                runCatching { plugin.discoverPairingPort(cb) }.onFailure {
+                    if (finished.compareAndSet(false, true) && cont.isActive) {
+                        cont.resume(CallResult(false, code = 1004, message = it.message ?: "调用插件失败"))
+                    }
+                }
+            }
+        } ?: CallResult(false, code = 3001, message = "mDNS 发现配对端口超时，请直接填写系统弹窗中的端口")
+    }
+
+    suspend fun pairDevice(port: Int, code: String, onProgress: (String) -> Unit): CallResult {
+        val plugin = bind() ?: return CallResult(false, code = 1004, message = "插件 ADB 服务绑定失败")
+        return withTimeoutOrNull(35_000L) {
+            suspendCancellableCoroutine { cont ->
+                val finished = AtomicBoolean(false)
+                val cb = object : IAdbCallback.Stub() {
+                    override fun onProgress(stage: String?, message: String?, current: Int, total: Int) {
+                        if (!message.isNullOrBlank()) onProgress(message)
+                    }
+                    override fun onPortFound(port: Int, source: String?) = Unit
+                    override fun onSuccess(resultJson: String?) {
+                        if (!finished.compareAndSet(false, true)) return
+                        val json = runCatching { JSONObject(resultJson.orEmpty()) }.getOrNull()
+                        if (cont.isActive) cont.resume(CallResult(true, json, 0, ""))
+                    }
+                    override fun onError(code: Int, message: String?) {
+                        if (!finished.compareAndSet(false, true)) return
+                        if (cont.isActive) cont.resume(CallResult(false, null, code, message.orEmpty()))
+                    }
+                    override fun onOutput(line: String?) = Unit
+                }
+                runCatching { plugin.pairDevice("127.0.0.1", port, code, cb) }.onFailure {
+                    if (finished.compareAndSet(false, true) && cont.isActive) {
+                        cont.resume(CallResult(false, code = 1004, message = it.message ?: "调用插件失败"))
+                    }
+                }
+            }
+        } ?: CallResult(false, code = 3001, message = "配对握手超时")
     }
 
     suspend fun disconnect() {
@@ -348,6 +409,10 @@ private fun PluginActivationScreen(
     var accessibilityEnabled by remember { mutableStateOf(PairingCodeAccessibilityService.isEnabled(context)) }
     var pendingPermissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var autoHandledKey by remember { mutableStateOf("") }
+    var pairingPort by remember { mutableStateOf("") }
+    var pairingCode by remember { mutableStateOf("") }
+    var pairingBusy by remember { mutableStateOf(false) }
+    var pairingMessage by remember { mutableStateOf("点击“自动检测配对端口”，或填写系统配对弹窗中的端口与 6 位配对码") }
 
     LaunchedEffect(resumeTick) {
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
@@ -415,6 +480,8 @@ private fun PluginActivationScreen(
 
     fun finishActivated(backend: String = "adb_shell", uid: Int = 2000, host: String = "127.0.0.1", port: Int = -1, model: String = Build.MODEL, method: String = selected.key, permanent: Boolean = false) {
         prefs.edit().putString("last_method", method).apply()
+        runCatching { context.stopService(Intent(context, AdbPairingService::class.java)) }
+        PairingCodeAccessibilityService.setCaptureActive(context, false)
         status = if (backend == "adb_shell") "已连接 · Shell 工作中" else "已激活 · ${if (backend == "root") "Root 模式" else "越狱模式"}"
         busy = false
         error = null
@@ -447,12 +514,14 @@ private fun PluginActivationScreen(
                 error = "无法启动 Stellar 配对服务：${it.message ?: "未知错误"}"
                 return@withNotificationPermission
             }
-            busy = true
+            // 不锁死页面：用户从系统无线调试页返回后，仍可在本页手动填写
+            // 配对端口和 6 位配对码完成配对（和通知输入二选一）。
+            busy = false
             error = null
             status = if (method == ActivationMethod.NO_DEBUG) {
                 "Stellar 免调试已启动：打开系统无线调试 → 使用配对码配对设备，无障碍会自动提交配对码"
             } else {
-                "Stellar 配对服务已启动：打开系统无线调试 → 使用配对码配对设备，在通知中输入 6 位配对码"
+                "Stellar 配对服务已启动：打开系统无线调试 → 使用配对码配对设备，返回本页填写端口/配对码，或在通知中输入配对码"
             }
             openWirelessSettings()
         }
@@ -476,6 +545,80 @@ private fun PluginActivationScreen(
                 busy = false
                 error = result.message.ifBlank { "TCP 连接失败" }
                 status = "连接失败"
+            }
+        }
+    }
+
+    fun detectPairingPort() {
+        if (pairingBusy) return
+        scope.launch {
+            pairingBusy = true
+            error = null
+            pairingMessage = "Stellar mDNS 正在发现 _adb-tls-pairing._tcp…"
+            status = "正在检测配对端口…"
+            val result = client.discoverPairingPort { port ->
+                pairingPort = port.toString()
+                pairingMessage = "已发现配对端口：$port（保持系统配对弹窗打开）"
+            }
+            val found = result.json?.optInt("port", -1) ?: pairingPort.toIntOrNull() ?: -1
+            if (result.ok && found in 1..65535) {
+                pairingPort = found.toString()
+                pairingMessage = "已发现配对端口：$found · 输入配对弹窗里的 6 位配对码后点“配对并连接”"
+                status = "配对端口 $found 已就绪"
+            } else {
+                pairingMessage = "mDNS 未发现配对端口：请保持系统“使用配对码配对设备”弹窗打开，或把弹窗里的 IP:端口 填到上方"
+                if (result.message.isNotBlank()) error = result.message
+                status = "未发现配对端口"
+            }
+            pairingBusy = false
+        }
+    }
+
+    fun pairAndConnect() {
+        if (pairingBusy) return
+        val port = pairingPort.filter(Char::isDigit).toIntOrNull()
+        val code = pairingCode.filter(Char::isDigit).take(6)
+        if (port == null || port !in 1..65535) {
+            error = "请先点击“自动检测配对端口”，或填写系统配对弹窗中的配对端口"
+            return
+        }
+        if (code.length != 6) {
+            error = "请输入系统配对弹窗中的 6 位配对码"
+            return
+        }
+        scope.launch {
+            pairingBusy = true
+            busy = true
+            error = null
+            status = "Stellar 正在与 127.0.0.1:$port 配对…"
+            pairingMessage = "配对中：校验 TLS 与 6 位配对码…"
+            val pair = client.pairDevice(port, code) { message ->
+                status = message
+                pairingMessage = message
+            }
+            if (!pair.ok) {
+                error = pair.message.ifBlank { "配对失败，请重新打开系统配对弹窗获取新的配对码和端口" }
+                pairingMessage = "配对失败：${error}"
+                status = "配对失败"
+                pairingBusy = false
+                busy = false
+                return@launch
+            }
+            pairingMessage = "配对成功，Stellar mDNS 正在查找连接端口并建立授权会话…"
+            status = "配对成功，正在连接…"
+            val connect = client.connect("127.0.0.1", -1) { message -> status = message }
+            if (connect.ok) {
+                val uid = connect.json?.optInt("uid", 2000) ?: 2000
+                val model = connect.json?.optString("deviceModel").orEmpty().ifBlank { Build.MODEL }
+                val connectPort = connect.json?.optInt("port", -1) ?: -1
+                pairingBusy = false
+                finishActivated(uid = uid, host = "127.0.0.1", port = connectPort, model = model, method = ActivationMethod.WIRELESS.key)
+            } else {
+                error = connect.message.ifBlank { "配对成功但连接失败，请确认无线调试仍开启" }
+                pairingMessage = "配对成功，但连接失败：${error}"
+                status = "连接失败"
+                pairingBusy = false
+                busy = false
             }
         }
     }
@@ -520,6 +663,7 @@ private fun PluginActivationScreen(
                 }
             }
             if (needPairing) {
+                busy = false
                 startPairingFlow(method)
                 return@launch
             }
@@ -535,6 +679,7 @@ private fun PluginActivationScreen(
                     finishActivated(uid = uid, host = "127.0.0.1", port = mdnsPort, model = model, method = method.key)
                     return@launch
                 }
+                busy = false
                 startPairingFlow(method)
             } else {
                 busy = false
@@ -750,7 +895,39 @@ private fun PluginActivationScreen(
                     Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Stellar 无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("流程：检测无线调试 → mDNS 发现端口 → 已授权直接连接；未授权则启动 Stellar AdbPairingService → 配对 → 自动搜索连接端口 → AdbClient 校验 uid=2000。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("标准 ADB 无线调试流程（底层使用 Stellar AdbMdns / AdbPairingClient / AdbClient）：\n1. 打开系统无线调试 → 点击“使用配对码配对设备”\n2. 保持弹窗打开，点下方“自动检测配对端口”\n3. 输入弹窗中的 6 位配对码 → 点“配对并连接”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = pairingPort,
+                                    onValueChange = { pairingPort = it.filter(Char::isDigit).take(5); error = null },
+                                    label = { Text("配对端口") },
+                                    singleLine = true,
+                                    enabled = !pairingBusy && !busy,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedButton(
+                                    onClick = ::detectPairingPort,
+                                    enabled = !pairingBusy && !busy,
+                                ) { Text(if (pairingBusy) "检测中…" else "自动检测") }
+                            }
+                            OutlinedTextField(
+                                value = pairingCode,
+                                onValueChange = { pairingCode = it.filter(Char::isDigit).take(6); error = null },
+                                label = { Text("6 位配对码") },
+                                singleLine = true,
+                                enabled = !pairingBusy && !busy,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(pairingMessage, style = MaterialTheme.typography.bodySmall, color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = ::pairAndConnect, enabled = !pairingBusy && !busy, modifier = Modifier.fillMaxWidth()) {
+                                if (pairingBusy) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.size(8.dp))
+                                }
+                                Text(if (pairingBusy) "配对/连接中…" else "配对并连接")
+                            }
                             TextButton(onClick = { openWirelessSettings() }) { Text("打开系统无线调试页面") }
                         }
                     }
@@ -760,7 +937,7 @@ private fun PluginActivationScreen(
 
             Button(
                 onClick = ::startSelected,
-                enabled = !busy,
+                enabled = !busy && !pairingBusy,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
                 if (busy) {

@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10109,
-  "versionName": "1.1.9",
+  "versionCode": 10110,
+  "versionName": "1.1.10",
   "apiVersion": 1,
   "minAppVersionCode": 42694,
-  "title": "ADB 服务插件 1.1.9",
-  "changelog": "插件激活页自动读取主应用当前主题背景与配色，沿用主应用玻璃视觉；保持 Stellar 无线调试配对、libadb 配对与 AdbClient 连接校验；仅在点击检查时更新，不主动推送。",
-  "url": "https://aka.doubaocdn.com/s/u3SJxeDugb",
-  "sha256": "0def448d077cbb953cc503c804df5f84b418602667035d5fe351454d7eff840e",
-  "sizeBytes": 42541985,
-  "publishedAt": "2027-01-01T06:20:00Z"
+  "title": "ADB 服务插件 1.1.10",
+  "changelog": "修复无线调试配对：TLS 改用随包 Conscrypt Provider，解决 exportKeyingMaterial 因系统/内置 Conscrypt socket 类型不一致而必定配对失败的问题；mDNS/配对发现等待恢复 Stellar 原版 50 秒预算，失败后自动重新发现新端口；激活页新增可编辑配对端口 + 6 位配对码，自动检测 _adb-tls-pairing._tcp 后可直接配对并连接；新增插件前台保活服务（Wi-Fi/MulticastLock + 8 秒真实 id 校验 + 自动重连 + 划掉任务/开机恢复）；激活成功后即时停止配对通知服务；保留主题读取与点击才检查更新。",
+  "url": "https://aka.doubaocdn.com/s/ULJmQMogX5",
+  "sha256": "1cdb05749cccb7eb51dce62dabe990ecc99da01df126a48fb0f865a0aaa8fe1f",
+  "sizeBytes": 42542245,
+  "publishedAt": "2027-01-01T10:10:00Z"
 }

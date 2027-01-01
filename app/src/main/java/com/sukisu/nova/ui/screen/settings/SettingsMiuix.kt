@@ -272,6 +272,18 @@ fun SettingPagerMiuix(
                             onClick = { navigator.push(Route.Terminal) },
                         )
                         ArrowPreference(
+                            title = "使用 Shizuku 激活",
+                            summary = "已安装 Shizuku 时直接复用其 Shell，无需重复无线配对",
+                            startAction = { Icon(Icons.Rounded.Security, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.ShizukuActivation) },
+                        )
+                        ArrowPreference(
+                            title = "咸鱼临时 Root",
+                            summary = "四系优先 · 自动扫描内核指纹 · 临时 Root",
+                            startAction = { Icon(Icons.Rounded.Terminal, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.XianyuRoot) },
+                        )
+                        ArrowPreference(
                             title = "性能提升",
                             summary = "一键开启性能优化（固定性能模式 / 动画加速 / 显示缩放）",
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
@@ -301,12 +313,6 @@ fun SettingPagerMiuix(
                         modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                         colors = backgroundAwareCardColors(),
                     ) {
-                        ArrowPreference(
-                            title = "咸鱼临时 Root",
-                            summary = "四系优先 · 自动扫描内核指纹 · 临时 Root",
-                            startAction = { Icon(Icons.Rounded.Terminal, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.XianyuRoot) },
-                        )
                         SwitchPreference(
                             title = "降权（SU 仅走 ADB/Shell）",
                             summary = when (uiState.shellSuAdbOnlyStatus) {

@@ -13,6 +13,7 @@ import android.provider.Settings
  */
 object ShellActivation {
     fun backendLabel(context: Context): String {
+        if (AdbSessionManager.isShizukuBackend()) return "UID 2000 · Shizuku 激活"
         val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
         return when (prefs.getString("backend", "adb_shell")) {
             "root" -> "UID 0 · Root 模式"

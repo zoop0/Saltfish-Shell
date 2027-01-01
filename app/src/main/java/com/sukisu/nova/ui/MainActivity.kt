@@ -110,6 +110,7 @@ import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.xianyuroot.XianyuRootSession
 import com.sukisu.nova.ui.screen.xianyuroot.XianyuTempRootScreen
+import com.sukisu.nova.ui.screen.shizuku.ShizukuActivationScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -436,12 +437,10 @@ class MainActivity : ComponentActivity() {
                             entry<Route.XianyuRoot>(swipeDismiss = swipeDismiss) {
                                 XianyuTempRootScreen(
                                     onBack = { navigator.pop() },
-                                    onStartTerminal = { script ->
-                                        XianyuRootSession.pendingScript = script
-                                        navigator.pop()
-                                        navigator.push(Route.Terminal)
-                                    },
                                 )
+                            }
+                            entry<Route.ShizukuActivation>(swipeDismiss = swipeDismiss) {
+                                ShizukuActivationScreen(onBack = { navigator.pop() })
                             }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { key -> ColorPaletteScreen(key.section, key.importUri) }

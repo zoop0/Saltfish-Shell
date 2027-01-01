@@ -20,6 +20,7 @@ object AdbSessionManager {
     private var rootActive = false
     private var rootPermanent = false
     private var pluginActive = false
+    private var shizukuActive = false
     private var pluginPingFailures = 0
     @Volatile
     private var activeRootProcess: Process? = null
@@ -31,6 +32,7 @@ object AdbSessionManager {
             synchronized(stateLock) {
                 rootActive = false
                 rootPermanent = false
+                shizukuActive = false
                 pluginActive = true
             }
         }
@@ -43,19 +45,39 @@ object AdbSessionManager {
             if (wasPlugin) AdbPluginManager.disconnectAsync()
             synchronized(stateLock) {
                 pluginActive = false
+                shizukuActive = false
                 rootActive = true
                 rootPermanent = permanent
             }
         }
     }
 
-    fun isConnected(): Boolean = synchronized(stateLock) { rootActive || pluginActive }
+    /** 通过已安装并授权的 Shizuku 服务获取 shell 通道。 */
+    fun installShizukuSession() {
+        synchronized(commandLock) {
+            destroyRootProcess()
+            synchronized(stateLock) {
+                rootActive = false
+                rootPermanent = false
+                pluginActive = false
+                shizukuActive = true
+            }
+        }
+    }
+
+    fun isConnected(): Boolean = synchronized(stateLock) { rootActive || pluginActive || shizukuActive }
     fun isRootBackend(): Boolean = synchronized(stateLock) { rootActive }
+    fun isShizukuBackend(): Boolean = synchronized(stateLock) { shizukuActive }
     fun isPermanentRootBackend(): Boolean = synchronized(stateLock) { rootActive && rootPermanent }
     fun markAlive() { synchronized(stateLock) { pluginPingFailures = 0 } }
 
     fun ping(): Boolean = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) return@synchronized true
+        if (synchronized(stateLock) { shizukuActive }) {
+            val alive = runCatching { ShizukuShell.checkPermission() && ShizukuShell.pingBinder() }.getOrDefault(false)
+            if (!alive) synchronized(stateLock) { shizukuActive = false }
+            return@synchronized alive
+        }
         if (synchronized(stateLock) { pluginActive }) {
             val probe = AdbPluginManager.executeBlocking("id", 12_000L)
             val realUid = Regex("uid=(\\d+)")
@@ -77,6 +99,7 @@ object AdbSessionManager {
 
     fun execute(command: String): String = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) return@synchronized runRootCommand(command)
+        if (synchronized(stateLock) { shizukuActive }) return@synchronized ShizukuShell.exec(command)
         if (synchronized(stateLock) { pluginActive }) {
             val output = runPluginCommand(command)
             markAlive()
@@ -88,6 +111,10 @@ object AdbSessionManager {
     fun executeStreaming(command: String, onOutput: (String) -> Unit): String = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) {
             val result = runRootStreamingWithExit(command, onStdout = onOutput, onStderr = onOutput)
+            return@synchronized result.stdout + result.stderr
+        }
+        if (synchronized(stateLock) { shizukuActive }) {
+            val result = ShizukuShell.execStreaming(command, onStdout = onOutput, onStderr = onOutput)
             return@synchronized result.stdout + result.stderr
         }
         if (synchronized(stateLock) { pluginActive }) {
@@ -108,6 +135,9 @@ object AdbSessionManager {
     ): AdbShellExecutionResult = synchronized(commandLock) {
         if (synchronized(stateLock) { rootActive }) {
             return@synchronized runRootStreamingWithExit(command, onStdout = { onOutput(false, it) }, onStderr = { onOutput(true, it) })
+        }
+        if (synchronized(stateLock) { shizukuActive }) {
+            return@synchronized ShizukuShell.execStreaming(command, onStdout = { onOutput(false, it) }, onStderr = { onOutput(true, it) })
         }
         if (synchronized(stateLock) { pluginActive }) {
             val result = AdbPluginManager.executeBlocking(command, 200_000L)
@@ -139,6 +169,7 @@ object AdbSessionManager {
         val wasPlugin = synchronized(stateLock) {
             rootActive = false
             rootPermanent = false
+            shizukuActive = false
             pluginPingFailures = 0
             val was = pluginActive
             pluginActive = false

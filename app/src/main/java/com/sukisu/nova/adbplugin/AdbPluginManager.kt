@@ -66,8 +66,8 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE = "com.sukisu.nova.adbplugin.AdbPluginService"
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
-    const val MIN_PLUGIN_VERSION_CODE = 10109L
-    const val PLUGIN_VERSION_NAME = "1.1.9"
+    const val MIN_PLUGIN_VERSION_CODE = 10110L
+    const val PLUGIN_VERSION_NAME = "1.1.10"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
     const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/u3SJxeDugb"

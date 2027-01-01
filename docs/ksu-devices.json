@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updatedAt": "2027-01-01T06:00:00Z",
+  "updatedAt": "2027-01-01T09:40:00Z",
   "stats": {
     "total": 51,
     "four": 18,
@@ -9,7 +9,7 @@
     "shell": 16,
     "profiles": 35
   },
-  "note": "Saltfish Shell 临时 Root 机型库。四系(4.x)优先、五系(5.x)兼容、六系(6.x)沿用现有工具；自动扫描 uname -r 内核指纹 + SoC/机型别名 + 文件 SHA-256；五系/六系 profile 需配合 Oplus Root 3.04 加载器。",
+  "note": "Saltfish Shell 临时 Root 机型库。四系(4.x)优先、五系(5.x)兼容、六系(6.x)沿用现有工具；自动扫描 uname -r 内核指纹 + 机型别名 + 文件 SHA-256；前端只显示当前机型匹配出的一个 KSU 配置，KSU 文件在终端内下载并校验；安装按钮仅下载 KernelSU 面具，五系/六系 profile 下载 Oplus Root 3.04 加载器。",
   "entries": [
     {
       "id": "ksu-661c106eff",
@@ -2009,5 +2009,15 @@
     "sha256": "63705d4a64482bbaa8e5ca6fdaca607dfb2a8e7c5045895448c42f4cfd2df301",
     "sizeBytes": 24508705,
     "note": "五系/六系 profile 配置需先安装此加载器，重启后临时 Root 失效。"
+  },
+  "manager": {
+    "name": "KernelSU 面具",
+    "version": "v3.3.2",
+    "versionCode": 32767,
+    "packageName": "me.weishu.kernelsu",
+    "downloadUrl": "https://aka.doubaocdn.com/s/dU2ZRgyHdF",
+    "sha256": "6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790",
+    "sizeBytes": 14877611,
+    "note": "KernelSU 管理器（面具），用于授权与模块管理；点击安装只会下载此管理器 APK，不会下载 KSU 文件。"
   }
 }

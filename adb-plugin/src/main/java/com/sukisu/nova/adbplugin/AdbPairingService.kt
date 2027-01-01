@@ -1,3 +1,13 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ *
+ * Source: https://github.com/roro2239/Stellar (MPL-2.0)
+ * Modified for Saltfish Shell: package renamed to
+ * com.sukisu.nova.stellaradb / com.sukisu.nova.adbplugin, Android/Compose
+ * integration and Saltfish's UI/theme flow.
+ */
 package com.sukisu.nova.adbplugin
 
 import android.app.Notification
@@ -148,9 +158,17 @@ class AdbPairingService : Service() {
                 val code = RemoteInput.getResultsFromIntent(intent)
                     ?.getCharSequence(INPUT_RESULT_KEY)?.toString().orEmpty()
                 val port = intent.getIntExtra(EXTRA_PORT, -1).takeIf { it > 0 } ?: discoveredPort
-                if (port > 0) onInput(code, port) else {
+                if (port > 0) {
+                    onInput(code, port)
+                } else {
                     statePrefs.edit().putString(KEY_PENDING_CODE, code.filter(Char::isDigit).take(6)).apply()
-                    searchingNotification
+                    // Port was not discovered yet. Restart Stellar mDNS instead of
+                    // dropping the code; takePendingCode() pairs as soon as the
+                    // pairing service port appears.
+                    stopSearch()
+                    adbMdns?.destroy()
+                    adbMdns = null
+                    onStartSearch()
                 }
             }
             ACTION_STOP -> onStopSearchNotification()
@@ -182,7 +200,9 @@ class AdbPairingService : Service() {
             serviceType = AdbMdns.TLS_PAIRING,
             observer = pairingObserver,
             onMaxRefresh = { onSearchMaxRefresh() },
-            maxRefreshCount = 20,
+            // Keep Stellar's default budget (100 refreshes, ~50 s): users often
+            // need more than 10 s to open the system pairing dialog. Stopping
+            // early was why entering the code could never complete pairing.
         ).apply { start() }
         takePendingCode()
     }
@@ -269,10 +289,18 @@ class AdbPairingService : Service() {
                 .setOngoing(true)
                 .build()
             runCatching { promote(failure) }
-            if (autoCapture) PairingCodeAccessibilityService.setCaptureActive(this, true)
-            handler.postDelayed({
-                runCatching { promote(createManualInputNotification(discoveredPort)) }
-            }, 2000L)
+            // The old pairing port belongs to the closed dialog and cannot be
+            // reused. Ask for a fresh pairing dialog and discovery cycle.
+            discoveredPort = -1
+            statePrefs.edit().remove("found_port").apply()
+            if (autoCapture) {
+                PairingCodeAccessibilityService.setCaptureActive(this, true)
+            } else {
+                stopSearch()
+                adbMdns?.destroy()
+                adbMdns = null
+                handler.postDelayed({ runCatching { promote(onStartSearch()) } }, 1500L)
+            }
         }
     }
 
@@ -296,7 +324,8 @@ class AdbPairingService : Service() {
                     if (systemPort in 1..65535) onConnectServiceFound(systemPort) else onConnectNotFound()
                 }
             },
-            maxRefreshCount = 20,
+            // Stellar default budget (~50 s); short 10 s windows made slow
+            // devices miss the connect port right after pairing.
         ).apply { start() }
     }
 

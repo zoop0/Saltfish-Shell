@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -102,6 +103,10 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Terminal) })
+                SettingsAction("使用 Shizuku 激活", "已安装 Shizuku 时直接复用其 Shell，无需重复无线配对", Icons.Rounded.Security,
+                    onClick = { navigator.push(Route.ShizukuActivation) })
+                SettingsAction("咸鱼临时 Root", "四系优先 · 自动扫描内核指纹 · 临时 Root", Icons.Rounded.Terminal,
+                    onClick = { navigator.push(Route.XianyuRoot) })
                 SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 显示缩放）", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
@@ -113,8 +118,6 @@ fun SettingPager(
             }
 
             SettingsSection("Root 功能") {
-                SettingsAction("咸鱼临时 Root", "四系优先 · 自动扫描内核指纹 · 临时 Root", Icons.Rounded.Terminal,
-                    onClick = { navigator.push(Route.XianyuRoot) })
                 SettingsSwitch(
                     title = "降权（SU 仅走 ADB/Shell）",
                     description = when (settingsUiState.shellSuAdbOnlyStatus) {

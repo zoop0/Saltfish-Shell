@@ -163,9 +163,19 @@ object ShellModeDetector {
     fun detect(context: Context, force: Boolean = false): ShellMode {
         val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
         val backend = prefs.getString("backend", "adb_shell")
-        if (backend != "root" && backend != "jailbreak") return ShellMode.ADB
+        // Probe real root capability first. Previously the stored backend was
+        // checked first, so after obtaining temporary root through the KSU
+        // flow (while the transport was still marked adb_shell) the home card
+        // kept claiming ADB mode even though `su -c id` returned uid=0.
         val probe = RootAccess.probe(force)
-        if (probe.available) return probe.mode
+        if (probe.available) {
+            val detected = if (probe.permanent) "root" else "jailbreak"
+            if (backend in setOf("root", "jailbreak") && backend != detected) {
+                prefs.edit().putString("backend", detected).apply()
+            }
+            return probe.mode
+        }
+        if (backend != "root" && backend != "jailbreak") return ShellMode.ADB
         // The temporary/permanent root transport really disappeared (su no
         // longer works). Drop the dead session honestly and fall back to ADB.
         if (AdbSessionManager.isRootBackend()) {
@@ -206,5 +216,23 @@ object RootActivation {
             ShellUptime.start(prefs, bootCount)
             probe.mode
         }
+    }
+}
+
+/** Marks a temporary-root shell session as active so the UI reports 越狱模式. */
+object RootSessionMarker {
+    fun markJailbreakActive(context: Context) {
+        AdbSessionManager.installRoot(permanent = false)
+        val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
+        val bootCount = runCatching {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        }.getOrDefault(-1)
+        prefs.edit()
+            .putBoolean("activated", true)
+            .putString("backend", "jailbreak")
+            .putString("transport", "root")
+            .putInt("shell_uid", 0)
+            .apply()
+        ShellUptime.start(prefs, bootCount)
     }
 }

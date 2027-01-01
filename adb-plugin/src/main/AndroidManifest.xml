@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="false"
@@ -34,7 +36,8 @@
             android:exported="true"
             android:foregroundServiceType="specialUse"
             android:permission="com.sukisu.nova.permission.BIND_ADB_PLUGIN"
-            android:process=":adbplugin">
+            android:process=":adbplugin"
+            android:stopWithTask="false">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the verified wireless ADB shell session alive until the user disconnects" />
@@ -53,6 +56,29 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the verified wireless ADB shell session alive until the user disconnects" />
         </service>
+
+        <!-- 前台保活服务：与 ADB 服务同进程，持续校验会话并自动重连 / mDNS 恢复。 -->
+        <service
+            android:name=".AdbKeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":adbplugin"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the verified Stellar wireless ADB shell session alive until the user disconnects" />
+        </service>
+
+        <receiver
+            android:name=".AdbBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 激活方式选择页（无线调试 / 免调试 / TCP / Root / PC 指引）完全位于插件 APK 内。
              主应用主页卡片检测插件后通过显式 ComponentName 启动。 -->

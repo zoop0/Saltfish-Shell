@@ -117,6 +117,7 @@ open class AdbPluginService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        AdbKeepAliveService.start(applicationContext)
         ensureForegroundChannel()
         runCatching { startAsForeground() }.onFailure { Log.w(TAG, "startForeground failed", it) }
         return START_STICKY
@@ -151,6 +152,7 @@ open class AdbPluginService : Service() {
     }
 
     private fun promoteToForeground() {
+        AdbKeepAliveService.start(applicationContext)
         ensureForegroundChannel()
         runCatching {
             val intent = Intent(this, AdbPluginService::class.java)
@@ -377,7 +379,7 @@ open class AdbPluginService : Service() {
         if (connectPort in 1..65535 && connectPort != HOST_ADB_PORT) candidates.add(connectPort)
         // 端口缺失/失效时由 Stellar mDNS 自动发现 _adb-tls-connect._tcp。
         if (candidates.isEmpty()) {
-            val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 8000) } }.getOrDefault(-1)
+            val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) } }.getOrDefault(-1)
             if (mdnsPort > 0) candidates.add(mdnsPort)
             StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { candidates.add(it) }
             lastPort().takeIf { it > 0 }?.let { candidates.add(it) }
@@ -604,6 +606,6 @@ open class AdbPluginService : Service() {
         private const val HOST_ADB_PORT = 5037
 
         const val API_VERSION = 1
-        const val PLUGIN_VERSION_CODE = 10106 // 1.1.6
+        const val PLUGIN_VERSION_CODE = 10110 // 1.1.10
     }
 }

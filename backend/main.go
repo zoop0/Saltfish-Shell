@@ -290,13 +290,27 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleKsuManifest(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeErr(w, http.StatusMethodNotAllowed, "GET only")
-		return
-	}
 	channel := strings.TrimPrefix(r.URL.Path, "/ksu-manifest/")
 	if channel != "stable" && channel != "latest" {
 		writeErr(w, http.StatusNotFound, "unknown channel")
+		return
+	}
+	if r.Method == http.MethodPost || r.Method == http.MethodPut {
+		var payload map[string]any
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&payload); err != nil {
+			writeErr(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		payload["updatedAt"] = time.Now().UTC().Format(time.RFC3339)
+		if err := fsPutJSON(r.Context(), statePrefix+"ksu-devices.json", payload); err != nil {
+			writeErr(w, http.StatusBadGateway, "store ksu manifest failed: "+err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "updatedAt": payload["updatedAt"]})
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, "GET or POST only")
 		return
 	}
 	// Prefer live storage so the admin can publish a new manifest without redeploying.
