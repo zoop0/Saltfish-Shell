@@ -22,9 +22,9 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
+import com.sukisu.nova.data.repository.UpdateServerMonitor
 import com.sukisu.nova.ui.component.splash.SplashScreen
 import com.sukisu.nova.ui.component.AppUpdateGate
-import com.sukisu.nova.ui.component.PluginUpdateGate
 import com.sukisu.nova.ui.component.AppAnnouncementGate
 import com.sukisu.nova.ui.component.AppStartupPrefetch
 import com.sukisu.nova.ui.theme.LocalAppBackgroundBackdrop
@@ -109,6 +109,7 @@ import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
+import com.sukisu.nova.ui.screen.xianyuroot.XianyuRootSession
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -231,6 +232,9 @@ class MainActivity : ComponentActivity() {
             val uiMode = localUiMode ?: uiState.uiMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
             val hostContext = LocalContext.current
+            LaunchedEffect(Unit) {
+                UpdateServerMonitor.start(hostContext.applicationContext)
+            }
             var onboardingCompleted by remember { mutableStateOf(OnboardingStore.isCompleted(hostContext)) }
             var agreementAccepted by remember { mutableStateOf(OnboardingStore.isAgreementAccepted(hostContext)) }
 
@@ -428,6 +432,7 @@ class MainActivity : ComponentActivity() {
                                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003"))) }
                                     },
                                     onOpenAbout = { navigator.push(Route.About) },
+                                    onStartTempRootTerminal = { navigator.push(Route.Terminal) },
                                 )
                             }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
@@ -507,7 +512,14 @@ class MainActivity : ComponentActivity() {
                                 entry<Route.Kpm>(swipeDismiss = swipeDismiss)  { KpmScreen() }
                                 entry<Route.SuSFS>(swipeDismiss = swipeDismiss)  { key -> SuSFSScreen(key.tab) }
                                 entry<Route.Tool>(swipeDismiss = swipeDismiss)  { ToolsScreen() }
-                                entry<Route.Terminal>(swipeDismiss = swipeDismiss) { TerminalScreen(onBack = { navigator.pop() }, onOpenCommandStore = { navigator.push(CommandStoreRoute()) }) }
+                                entry<Route.Terminal>(swipeDismiss = swipeDismiss) {
+                                    val startupScript = remember { XianyuRootSession.consumePendingScript() }
+                                    TerminalScreen(
+                                        onBack = { navigator.pop() },
+                                        onOpenCommandStore = { navigator.push(CommandStoreRoute()) },
+                                        startupScript = startupScript,
+                                    )
+                                }
                                 entry<Route.WhaleAi>(swipeDismiss = swipeDismiss) { WhaleAiScreen(onBack = { navigator.pop() }) }
                                 entry<Route.UmountManager>(swipeDismiss = swipeDismiss)  { UmountManagerScreen() }
                                 entry<Route.KernelModules>(swipeDismiss = swipeDismiss)  { KernelModulesScreen() }
@@ -647,7 +659,6 @@ class MainActivity : ComponentActivity() {
                             )
                             if (announcementGateFinished) {
                                 AppUpdateGate(enabled = true)
-                                PluginUpdateGate(enabled = true)
                             }
                         }
                         if (splashDismissed && !agreementAccepted) {

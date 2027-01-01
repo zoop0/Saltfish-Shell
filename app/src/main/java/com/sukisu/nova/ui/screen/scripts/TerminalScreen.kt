@@ -72,7 +72,12 @@ import java.io.InputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TerminalScreen(onBack: () -> Unit, onOpenCommandStore: () -> Unit = {}, runStartupCheck: Boolean = false) {
+fun TerminalScreen(
+    onBack: () -> Unit,
+    onOpenCommandStore: () -> Unit = {},
+    runStartupCheck: Boolean = false,
+    startupScript: String? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var command by rememberSaveable { mutableStateOf("") }
@@ -82,6 +87,7 @@ fun TerminalScreen(onBack: () -> Unit, onOpenCommandStore: () -> Unit = {}, runS
     var confirmVisible by remember { mutableStateOf(false) }
     var pendingCommand by rememberSaveable { mutableStateOf("") }
     var startupDone by rememberSaveable { mutableStateOf(!runStartupCheck) }
+    var autoScriptDone by rememberSaveable { mutableStateOf(false) }
     var shellConnected by remember { mutableStateOf(AdbSessionManager.isConnected()) }
     var localProcess by remember { mutableStateOf<Process?>(null) }
     var writeSettingsGranted by remember { mutableStateOf(Settings.System.canWrite(context)) }
@@ -144,6 +150,60 @@ fun TerminalScreen(onBack: () -> Unit, onOpenCommandStore: () -> Unit = {}, runS
             onDone = { startupDone = true }, onActiveChange = { shellConnected = it },
             writeSettingsGranted = writeSettingsGranted,
         )
+    }
+
+    // 咸鱼临时 Root：从插件页跳转过来后自动运行完整检测、文件校验与提权脚本。
+    LaunchedEffect(startupScript, writeSettingsGranted, shellConnected) {
+        if (startupScript.isNullOrBlank() || autoScriptDone || running) return@LaunchedEffect
+        if (!writeSettingsGranted) {
+            requestWriteSettings()
+            return@LaunchedEffect
+        }
+        autoScriptDone = true
+        running = true
+        command = ""
+        val header = "$ " + startupScript + "\n"
+        output = header
+        val updates = Channel<String>(Channel.UNLIMITED)
+        val liveOutput = StringBuilder()
+        val collector = launch {
+            for (chunk in updates) {
+                liveOutput.append(chunk)
+                output = header + liveOutput.toString()
+            }
+        }
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                if (AdbSessionManager.isConnected()) {
+                    val execution = AdbSessionManager.executeStreamingWithExit(startupScript) { isStderr, chunk ->
+                        updates.trySend(if (isStderr) context.getString(R.string.terminal_stderr_prefix) + chunk else chunk)
+                    }
+                    execution.exitCode ?: 0
+                } else {
+                    val process = ProcessBuilder("/system/bin/sh", "-c", startupScript).redirectErrorStream(true).start()
+                    process.inputStream.bufferedReader().use { reader ->
+                        val buffer = CharArray(1024)
+                        while (true) {
+                            val count = reader.read(buffer)
+                            if (count < 0) break
+                            if (count > 0) updates.trySend(String(buffer, 0, count))
+                        }
+                    }
+                    process.waitFor()
+                }
+            }
+        }
+        updates.close()
+        collector.join()
+        output = buildString {
+            append(header)
+            append(liveOutput)
+            if (liveOutput.isNotEmpty()) append("\n")
+            result.onSuccess { append(context.getString(R.string.terminal_exit_code, it)) }
+                .onFailure { append(context.getString(R.string.terminal_failed, it.message.orEmpty())) }
+        }
+        shellConnected = AdbSessionManager.isConnected()
+        running = false
     }
 
     fun executeConfirmed() {

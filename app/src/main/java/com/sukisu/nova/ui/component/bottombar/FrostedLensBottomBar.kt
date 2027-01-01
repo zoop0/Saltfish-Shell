@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -47,6 +49,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
@@ -105,9 +108,8 @@ fun FrostedLensBottomBar(
     if (tabs.isEmpty()) return
     val festival = bottomBarStyle.isActive
     val showTabs = !festival || bottomBarStyle.showTabs
-    val showGreeting = festival && bottomBarStyle.showText && bottomBarStyle.text.isNotBlank()
     val context = LocalContext.current
-    val imagePainter = if (festival && bottomBarStyle.hasImage) {
+    val imagePainter = if (bottomBarStyle.hasImage) {
         rememberAsyncImagePainter(
             ImageRequest.Builder(context)
                 .data(bottomBarStyle.imageUrl)
@@ -135,21 +137,6 @@ fun FrostedLensBottomBar(
             Color.White.copy(alpha = if (isDark) 0.10f else 0.24f),
         ),
     )
-    val festiveBrush = Brush.verticalGradient(
-        listOf(
-            Color(0xFF3478F6),
-            Color(0xFF1F55C9),
-            Color(0xFF143A9A),
-        ),
-    )
-    val festiveBorderBrush = Brush.linearGradient(
-        listOf(
-            Color(0xFFFFE680).copy(alpha = 0.92f),
-            Color.White.copy(alpha = 0.46f),
-            Color(0xFFFFD60A).copy(alpha = 0.64f),
-        ),
-    )
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -168,11 +155,10 @@ fun FrostedLensBottomBar(
         ) {
             val density = LocalDensity.current
             val cellWidth: Dp = maxWidth / tabs.size
-            val stackedGreeting = showGreeting && showTabs
-            val dockHeight = if (stackedGreeting) 90.dp else 68.dp
-            val tabsHeight = if (stackedGreeting) 58.dp else dockHeight
+            val dockHeight = 68.dp
+            val tabsHeight = dockHeight
             val pillWidth = minOf(64.dp, cellWidth * 0.84f)
-            val pillHeight = if (stackedGreeting) 46.dp else 54.dp
+            val pillHeight = 54.dp
             val cellWidthPx = with(density) { cellWidth.toPx() }
             val pillWidthPx = with(density) { pillWidth.toPx() }
             val pillHeightPx = with(density) { pillHeight.toPx() }
@@ -236,7 +222,7 @@ fun FrostedLensBottomBar(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(if (festival) festiveBrush else dockBrush, dockShape)
+                        .background(dockBrush, dockShape)
                 )
                 imagePainter?.let { painter ->
                     Image(
@@ -246,57 +232,15 @@ fun FrostedLensBottomBar(
                         modifier = Modifier.matchParentSize(),
                     )
                 }
-                if (festival) {
-                    // Keep a gentle blue glass tint over uploaded artwork so the white tab icons stay legible.
-                    if (imagePainter != null) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color(0xFF1F55C9).copy(alpha = 0.22f),
-                                            Color(0xFF143A9A).copy(alpha = 0.36f),
-                                        )
-                                    )
-                                )
-                        )
-                    }
-                }
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .border(1.15.dp, if (festival) festiveBorderBrush else dockBorderBrush, dockShape)
-                )
-            }
-
-            if (showGreeting) {
-                Text(
-                    text = bottomBarStyle.text,
-                    color = bottomBarStyle.textColor,
-                    fontSize = if (stackedGreeting) 15.sp else 16.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = 0.55f),
-                            offset = Offset(0f, 1.5f),
-                            blurRadius = 3f,
-                        )
-                    ),
-                    modifier = Modifier
-                        .align(if (stackedGreeting) Alignment.TopCenter else Alignment.Center)
-                        .padding(horizontal = 14.dp)
-                        .padding(top = if (stackedGreeting) 5.dp else 0.dp),
+                        .border(1.15.dp, dockBorderBrush, dockShape)
                 )
             }
 
             if (showTabs) Canvas(modifier = Modifier.fillMaxWidth().height(dockHeight)) {
-                val cy = if (stackedGreeting) dockHeightPx - tabsHeightPx / 2f else dockHeightPx / 2f
+                val cy = dockHeightPx / 2f
                 val mainCx = mainX.value
                 val p = merge.value
                 val pillHalfW = pillWidthPx / 2f
@@ -452,17 +396,22 @@ fun FrostedLensBottomBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        BottomBarIconContent(
-                            icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            iconPath = tab.iconPath,
-                            contentDescription = tab.label,
-                            tint = if (festival) {
-                                if (selected) Color.White else Color.White.copy(alpha = 0.72f)
-                            } else {
-                                if (selected) contentColor else contentColor.copy(alpha = 0.66f)
-                            },
-                            size = if (selected) 25.dp else 23.dp,
-                        )
+                        val newYearChars = "新年快乐"
+                        if (festival && index < newYearChars.length) {
+                            NewYear3DTabIcon(
+                                char = newYearChars[index].toString(),
+                                selected = selected,
+                                color = bottomBarStyle.textColor,
+                            )
+                        } else {
+                            BottomBarIconContent(
+                                icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                iconPath = tab.iconPath,
+                                contentDescription = tab.label,
+                                tint = if (selected) contentColor else contentColor.copy(alpha = 0.66f),
+                                size = if (selected) 25.dp else 23.dp,
+                            )
+                        }
                         if (selected) {
                             Text(
                                 text = tab.label,
@@ -480,5 +429,68 @@ fun FrostedLensBottomBar(
                 }
             }
         }
+    }
+}
+
+
+/** 立体新春字图标：底层错位阴影模拟厚度，表层高光渐变；后台切换 enabled=false 可恢复原版图标。 */
+@Composable
+private fun NewYear3DTabIcon(
+    char: String,
+    selected: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val fontSize = if (selected) 27.sp else 24.sp
+    val alpha = if (selected) 1f else 0.82f
+    val sideTop = lerp(color, Color.White, 0.22f).copy(alpha = alpha)
+    val sideBottom = lerp(color, Color.Black, 0.58f).copy(alpha = alpha)
+    val deepShadow = lerp(color, Color.Black, 0.78f).copy(alpha = alpha)
+    val frontBrush = Brush.verticalGradient(
+        listOf(
+            lerp(color, Color.White, 0.72f).copy(alpha = alpha),
+            color.copy(alpha = alpha),
+            lerp(color, Color(0xFFB45309), 0.35f).copy(alpha = alpha),
+        )
+    )
+    Box(
+        modifier = modifier.size(width = 36.dp, height = 34.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Extruded 3D layers (bottom to top)
+        for (layer in 4 downTo 1) {
+            Text(
+                text = char,
+                maxLines = 1,
+                style = TextStyle(
+                    fontSize = fontSize,
+                    lineHeight = fontSize,
+                    fontWeight = FontWeight.Black,
+                    color = if (layer <= 2) sideBottom else deepShadow,
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.45f),
+                        offset = Offset(layer * 1.2f, layer * 1.8f),
+                        blurRadius = 3f,
+                    ),
+                ),
+                modifier = Modifier.offset(x = (layer * 0.55f).dp, y = (layer * 0.9f).dp),
+            )
+        }
+        // Front face
+        Text(
+            text = char,
+            maxLines = 1,
+            style = TextStyle(
+                fontSize = fontSize,
+                lineHeight = fontSize,
+                fontWeight = FontWeight.Black,
+                brush = frontBrush,
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.4f),
+                    offset = Offset(0f, 2f),
+                    blurRadius = 4f,
+                ),
+            ),
+        )
     }
 }

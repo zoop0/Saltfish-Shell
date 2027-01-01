@@ -1743,16 +1743,17 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
                 showHomeCardImageWithoutBackground = false,
             )
         }
-        if (options.appIcon && updated.appIconId != BuiltinAppIcons.LOGO_ID) {
-            // Theme-store auto icon switching always uses the Saltfish Shell text logo,
-            // never an upstream SukiSU / 杂鱼 icon.
-            repo.appIconId = BuiltinAppIcons.LOGO_ID
+        if (options.appIcon) {
+            // 主题商店每次导入图标都在“原版图标”和“Saltfish Shell 文字 Logo”之间来回切换，
+            // 保证连续应用两个主题时图标真的会变化。
+            val appliedIconId = BuiltinAppIcons.nextThemeStoreIconId(updated.appIconId)
+            repo.appIconId = appliedIconId
             BuiltinAppIcons.apply(
                 context = context,
-                icon = BuiltinAppIcons.find(BuiltinAppIcons.LOGO_ID),
+                icon = BuiltinAppIcons.find(appliedIconId),
                 dynamicColor = repo.appIconDynamicColor,
             )
-            updated = updated.copy(appIconId = BuiltinAppIcons.LOGO_ID)
+            updated = updated.copy(appIconId = appliedIconId)
         }
         if (options.interfaceSwitches) {
             // The import replaces the interface-switch group as a whole: switches the package
@@ -2116,8 +2117,8 @@ homePillScale = if (options.homeCardDisplay) source.homePillScale else null,
             )
             val targetIconId = data.appIconId?.takeIf { it in builtinIconIds }
             if (targetIconId != null) {
-                // Always land on Saltfish Shell text logo instead of an upstream icon.
-                val appliedIconId = BuiltinAppIcons.LOGO_ID
+                // 两个内置图标来回切换：这次用原版，下次用文字 Logo，再下次回到原版。
+                val appliedIconId = BuiltinAppIcons.nextThemeStoreIconId(effectiveIconId)
                 repo.appIconId = appliedIconId
                 val icon = BuiltinAppIcons.find(appliedIconId)
                 BuiltinAppIcons.apply(

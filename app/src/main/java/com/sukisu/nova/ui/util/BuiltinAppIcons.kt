@@ -27,6 +27,10 @@ object BuiltinAppIcons {
     const val LOGO_ID = "sukisu_logo"
     const val ZAKO_ID = "zako"
 
+    /** 主题商店每次应用图标时在两个内置图标之间交替，避免连续切换看起来“没变化”。 */
+    fun nextThemeStoreIconId(current: String): String =
+        if (current == LOGO_ID) DEFAULT_ID else LOGO_ID
+
     private const val TAG = "BuiltinAppIcons"
     private val mainActivityName = MainActivity::class.java.name
 

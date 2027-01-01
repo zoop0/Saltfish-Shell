@@ -66,13 +66,13 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE = "com.sukisu.nova.adbplugin.AdbPluginService"
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
-    const val MIN_PLUGIN_VERSION_CODE = 10107L
-    const val PLUGIN_VERSION_NAME = "1.1.7"
+    const val MIN_PLUGIN_VERSION_CODE = 10108L
+    const val PLUGIN_VERSION_NAME = "1.1.8"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
-    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/0uEX2i8dpq"
-    const val PLUGIN_SHA256 = "ead9a2b0c560222b41ac8b52d3ecd517d87d5331305f33b8652c88c6080fe09c"
-    const val PLUGIN_SIZE_BYTES = 41296532L
+    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/gjReAA8eMj"
+    const val PLUGIN_SHA256 = "64bf8baa3fdf2980bb6be6d10aa538c939d60cc2fca8790dc78d6768099b5e3c"
+    const val PLUGIN_SIZE_BYTES = 42541985L
 
     private const val TAG = "AdbPluginManager"
     private val mainHandler = Handler(Looper.getMainLooper())

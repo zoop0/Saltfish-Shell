@@ -308,6 +308,7 @@ private fun PluginActivationScreen(
         )
     }
     var status by remember { mutableStateOf("未连接") }
+    var serviceStatus by remember { mutableStateOf("正在启动 Adb 插件服务…") }
     var resumedConnected by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -323,6 +324,8 @@ private fun PluginActivationScreen(
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
     }
     LaunchedEffect(Unit) {
+        val bound = client.bind()
+        serviceStatus = if (bound != null) "Adb插件服务启动正常" else "Adb插件服务启动失败"
         val connected = client.isReallyConnected()
         resumedConnected = connected
         status = if (connected) "已连接 · Shell 工作中" else "未激活"
@@ -608,6 +611,14 @@ private fun PluginActivationScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("连接状态", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(if (busy) "处理中…" else status, fontWeight = FontWeight.SemiBold, color = if (resumedConnected || status.startsWith("已")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("插件服务", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            serviceStatus,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (serviceStatus == "Adb插件服务启动正常") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

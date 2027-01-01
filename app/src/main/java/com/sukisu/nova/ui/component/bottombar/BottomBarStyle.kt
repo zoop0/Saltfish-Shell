@@ -24,10 +24,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.TimeUnit
 
 /**
- * Server-driven bottom dock style. The New Year release ships with the
- * festive blue dock + yellow greeting enabled by default, while the admin
- * backend can switch back to the stock dock, edit the greeting or replace the
- * whole dock artwork with an uploaded image at runtime.
+ * Server-driven bottom dock style. The Spring Festival release replaces the
+ * four dock icons with 3D “新 年 快 乐” glyphs (home / permission / terminal /
+ * settings) while keeping the original frosted-glass dock untouched. The admin
+ * backend can switch back to the stock icons or upload an optional dock
+ * background at runtime. `text` / `showText` are kept only for manifest
+ * backwards compatibility.
  */
 data class BottomBarStyle(
     val enabled: Boolean = true,

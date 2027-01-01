@@ -9,7 +9,7 @@
     "enabled": true,
     "text": "新年快乐！",
     "textColor": "#FFD60A",
-    "showText": true,
+    "showText": false,
     "showTabs": true,
     "imageUrl": ""
   }

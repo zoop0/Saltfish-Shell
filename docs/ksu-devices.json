@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "updatedAt": "2027-01-01T00:00:00Z",
+  "entries": [],
+  "note": "KernelSU 临时 Root 机型适配清单。每个条目字段：id、model、name、version、androidVersion、downloadUrl、sha256、sizeBytes、filename。列出匹配机型的可用 KSU 文件后，App 会自动检测并开放安装与临时 Root 流程。"
+}

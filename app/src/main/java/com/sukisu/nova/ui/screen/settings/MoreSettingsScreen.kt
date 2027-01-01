@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sukisu.nova.adbplugin.AdbPluginManager
@@ -71,11 +74,14 @@ import com.sukisu.nova.adbplugin.RemotePluginInfo
 import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.AppUpdateChannelPreference
+import com.sukisu.nova.data.repository.UpdateServerMonitor
 import com.sukisu.nova.ui.component.AppUpdateBottomSheet
 import com.sukisu.nova.ui.component.LanguagePickerDialog
 import com.sukisu.nova.ui.component.AppUpdateChecker
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.screen.about.AuthorProfileSheet
+import com.sukisu.nova.ui.screen.xianyuroot.XianyuRootSession
+import com.sukisu.nova.ui.screen.xianyuroot.XianyuTempRootScreen
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
@@ -89,6 +95,7 @@ fun MoreSettingsScreen(
     onOpenRepository: () -> Unit,
     onJoinGroup: () -> Unit,
     onOpenAbout: () -> Unit = {},
+    onStartTempRootTerminal: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var languageDialogVisible by remember { mutableStateOf(false) }
@@ -100,6 +107,7 @@ fun MoreSettingsScreen(
     var captchaDialogVisible by remember { mutableStateOf(false) }
     var emailDialogVisible by remember { mutableStateOf(false) }
     var authorProfileVisible by remember { mutableStateOf(false) }
+    var xianyuRootVisible by remember { mutableStateOf(false) }
     var captchaFirst by remember { mutableStateOf(0) }
     var captchaSecond by remember { mutableStateOf(0) }
     var captchaInput by remember { mutableStateOf("") }
@@ -113,6 +121,7 @@ fun MoreSettingsScreen(
     var pluginError by remember { mutableStateOf<String?>(null) }
     var pluginChecking by remember { mutableStateOf(false) }
     var pluginRemote by remember { mutableStateOf<RemotePluginInfo?>(null) }
+    val serverState by UpdateServerMonitor.state.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         pluginVersion = AdbPluginManager.installedVersionName()
     }
@@ -215,9 +224,10 @@ fun MoreSettingsScreen(
                     title = stringResource(R.string.update_main_app_title),
                     summary = if (updateChecking) {
                         stringResource(R.string.app_update_checking_summary)
-                    } else {
-                        stringResource(R.string.app_update_check_summary, currentVersion) +
-                            " · " + if (betaChannel) "测试版通道" else "正式版通道"
+                    } else when (serverState.connected) {
+                        true -> "服务器已连接 · 最新版本v${serverState.latestVersion}\n点击检测更新"
+                        false -> "服务器未连接\n点击检测更新"
+                        null -> "正在连接服务器…\n点击检测更新"
                     },
                     icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                     trailing = {
@@ -227,7 +237,10 @@ fun MoreSettingsScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    onClick = { checkForUpdates() },
+                    onClick = {
+                        UpdateServerMonitor.refresh(context)
+                        checkForUpdates()
+                    },
                 )
                 MoreSettingsRow(
                     title = stringResource(R.string.update_plugin_title),
@@ -295,6 +308,22 @@ fun MoreSettingsScreen(
                         }
                         }
                     },
+                )
+            }
+
+            MoreSettingsSection("Shell 工具") {
+                MoreSettingsRow(
+                    title = "咸鱼临时 Root",
+                    summary = "KSU 适配 · 临时 Root · 终端自动执行",
+                    icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = { xianyuRootVisible = true },
                 )
             }
 
@@ -493,6 +522,22 @@ fun MoreSettingsScreen(
             onDismiss = { availableUpdate = null },
             onSkip = { availableUpdate = null },
         )
+    }
+
+    if (xianyuRootVisible) {
+        Dialog(
+            onDismissRequest = { xianyuRootVisible = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            XianyuTempRootScreen(
+                onBack = { xianyuRootVisible = false },
+                onStartTerminal = { script ->
+                    xianyuRootVisible = false
+                    XianyuRootSession.pendingScript = script
+                    onStartTempRootTerminal()
+                },
+            )
+        }
     }
 
     if (authorProfileVisible) {

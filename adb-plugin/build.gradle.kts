@@ -67,14 +67,15 @@ android {
         applicationId = "com.sukisu.nova.adbplugin"
         minSdk = androidMinSdkVersion
         targetSdk = androidTargetSdkVersion
-        versionCode = 10107
-        versionName = "1.1.7"
+        versionCode = 10108
+        versionName = "1.1.8"
     }
 
     buildFeatures {
         aidl = true
         buildConfig = true
         compose = true
+        prefab = true
     }
 
     buildTypes {
@@ -91,6 +92,15 @@ android {
         targetCompatibility = androidTargetCompatibility
     }
 
+    ndkVersion = (rootProject.extra["androidCompileNdkVersion"] as String)
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.0"
+        }
+    }
+
     lint {
         abortOnError = true
         checkReleaseBuilds = false
@@ -98,7 +108,7 @@ android {
 }
 
 base {
-    archivesName.set("Saltfish_ADB_Plugin_1.1.7")
+    archivesName.set("Saltfish_ADB_Plugin_1.1.8")
 }
 
 androidComponents {
@@ -109,6 +119,7 @@ androidComponents {
 
 dependencies {
     implementation(project(":stellar-adb"))
+    implementation("io.github.vvb2060.ndk:boringssl:20250114")
     implementation("org.conscrypt:conscrypt-android:2.5.2")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
     implementation(libs.androidx.core.ktx)

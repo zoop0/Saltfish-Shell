@@ -219,36 +219,32 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
 
   <div class="card hidden" id="panel-bottombar">
     <h2>底部栏（实时生效）</h2>
-    <p class="lead">控制 App 最底部导航栏的外观。保存后 App 约 10 秒内自动刷新，无需更新版本。新春特别版默认使用蓝色底栏 + 黄色“新年快乐！”。</p>
-    <label>底栏模式</label>
+    <p class="lead">控制 App 最底部导航栏。原版磨砂玻璃底栏保持不变，新春模式只把上方四个图标换成 3D 立体字“新 年 快 乐”：新=主页、年=权限、快=终端、乐=设置。保存后 App 约 10 秒内自动刷新，无需更新版本。</p>
+    <label>底栏图标模式</label>
     <select id="bbEnabled">
-      <option value="true">新春 / 自定义底栏</option>
-      <option value="false">恢复默认底栏</option>
+      <option value="true">新春 3D 立体字图标（新 年 快 乐）</option>
+      <option value="false">原版图标</option>
     </select>
-    <label>文字内容</label>
-    <input id="bbText" maxlength="40" value="新年快乐！" placeholder="新年快乐！">
-    <div class="row">
-      <div><label>文字颜色（#RRGGBB）</label><input id="bbColor" maxlength="9" value="#FFD60A" placeholder="#FFD60A"></div>
-      <div><label>显示文字</label><select id="bbShowText"><option value="true">显示</option><option value="false">隐藏文字</option></select></div>
-    </div>
+    <label>3D 立体字主色（#RRGGBB）</label>
+    <input id="bbColor" maxlength="9" value="#FFD60A" placeholder="#FFD60A">
     <label>显示底部导航按钮</label>
     <select id="bbShowTabs">
       <option value="true">保留底部导航按钮（推荐）</option>
-      <option value="false">只显示自定义 UI（隐藏导航按钮）</option>
+      <option value="false">隐藏导航按钮（仅显示背景 UI）</option>
     </select>
     <label>底栏背景图 URL（可选，上传后自动填充）</label>
     <input id="bbImage" placeholder="https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/...">
-    <label>上传底栏 UI 图片（可选）</label>
+    <label>上传底栏 UI 图片（可选，后续自定义底栏）</label>
     <input id="bbImageFile" type="file" accept="image/*">
     <label>GitHub Token（仅上传图片时需要，不保存）</label>
     <input id="bbToken" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 GitHub Token；只保存在当前页面内存">
     <div class="btns">
       <button class="primary" id="bbSaveBtn" type="button">保存底栏设置</button>
-      <button class="secondary" id="bbResetBtn" type="button">恢复默认底栏</button>
+      <button class="secondary" id="bbResetBtn" type="button">恢复原版图标</button>
       <button class="secondary" id="bbUploadBtn" type="button">上传图片到仓库</button>
     </div>
     <div class="status-box" id="bbState">正在读取底栏配置…</div>
-    <p class="muted small">说明：背景图会适配圆角底栏并保留一层淡蓝玻璃；若关闭“显示底部导航按钮”，自定义图片需要自行包含可理解的界面提示。保存设置不需要 GitHub Token，Token 只用于把图片上传到仓库。</p>
+    <p class="muted small">说明：保存设置不需要 GitHub Token；Token 只用于把底栏 UI 图片上传到仓库。上传后会立即预览并保存。</p>
   </div>
 
   <div class="card hidden" id="panel-stable">
@@ -877,7 +873,7 @@ async function loadState() {
     " ｜ 正式版：" + (stable && stable.status === "published" ? (stable.versionName || "已发布") : "已关闭") +
     " ｜ 测试版：" + (beta && beta.status === "published" ? (beta.versionName || "已发布") : "已关闭") +
     " ｜ 指令商店：" + instructions.length + " 条" +
-    " ｜ 底部栏：" + (ann && ann.bottomBar && ann.bottomBar.enabled === false ? "默认底栏" : (ann && ann.bottomBar && ann.bottomBar.imageUrl ? "自定义图片" : "新春文字"));
+    " ｜ 底部栏：" + (ann && ann.bottomBar && ann.bottomBar.enabled === false ? "原版图标" : (ann && ann.bottomBar && ann.bottomBar.imageUrl ? "自定义背景 + 3D 字图标" : "3D 立体字 新 年 快 乐"));
   switchTab(currentTab);
 }
 
@@ -896,20 +892,17 @@ document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click"
 function fillBottomBar(bb) {
   const b = bb && typeof bb === "object" ? bb : null;
   $("bbEnabled").value = b ? (b.enabled === false ? "false" : "true") : "true";
-  $("bbText").value = (b && b.text) || "新年快乐！";
   $("bbColor").value = (b && b.textColor) || "#FFD60A";
-  $("bbShowText").value = b && b.showText === false ? "false" : "true";
   $("bbShowTabs").value = b && b.showTabs === false ? "false" : "true";
   $("bbImage").value = (b && b.imageUrl) || "";
   $("bbState").className = "status-box";
-  $("bbState").textContent = b ? "已读取当前底栏配置。" : "当前使用默认新春底栏（蓝色底栏 + 黄色“新年快乐！”）。";
+  $("bbState").textContent = b ? "已读取当前底栏配置。" : "当前使用默认新春 3D 立体字图标（新 年 快 乐）。";
 }
 async function saveBottomBar(forceEnabled) {
   try {
     const enabled = forceEnabled === undefined ? $("bbEnabled").value === "true" : forceEnabled;
-    const text = ($("bbText").value || "").trim() || "新年快乐！";
     let color = ($("bbColor").value || "#FFD60A").trim();
-    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("文字颜色必须是 #RRGGBB 格式，例如 #FFD60A");
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("3D 立体字主色必须是 #RRGGBB 格式，例如 #FFD60A");
     color = color.toUpperCase();
     const imageUrl = ($("bbImage").value || "").trim();
     if (imageUrl && !/^https:\/\//i.test(imageUrl)) throw new Error("背景图 URL 必须以 https:// 开头");
@@ -921,9 +914,9 @@ async function saveBottomBar(forceEnabled) {
       schema: 1,
       bottomBar: {
         enabled: enabled,
-        text: text,
+        text: "新年快乐！",
         textColor: color,
-        showText: $("bbShowText").value === "true",
+        showText: false,
         showTabs: $("bbShowTabs").value === "true",
         imageUrl: imageUrl,
         updatedAt: new Date().toISOString()
@@ -931,11 +924,11 @@ async function saveBottomBar(forceEnabled) {
     };
     $("bbSaveBtn").disabled = true;
     $("bbState").className = "status-box";
-    $("bbState").textContent = enabled ? "正在保存底栏配置…" : "正在恢复默认底栏…";
+    $("bbState").textContent = enabled ? "正在保存新春 3D 立体字图标配置…" : "正在恢复原版图标…";
     await tianaFetch("/announcement", {method: "POST", body: payload});
     $("bbState").className = "status-box good";
-    $("bbState").textContent = enabled ? "✅ 底栏已保存，App 约 10 秒内自动刷新。" : "✅ 已恢复默认底栏，App 约 10 秒内自动刷新。";
-    showResult(enabled ? "底部栏已更新" : "已恢复默认底栏", "配置已写入永久后台，已打开的 App 会自动轮询并实时刷新底部栏。", true);
+    $("bbState").textContent = enabled ? "✅ 新春 3D 立体字图标已保存，App 约 10 秒内自动刷新。" : "✅ 已恢复原版图标，App 约 10 秒内自动刷新。";
+    showResult(enabled ? "底部栏已切换为新春 3D 立体字" : "已恢复原版底部图标", "配置已写入永久后台，已打开的 App 会自动轮询并实时刷新底部栏。", true);
     await loadState();
   } catch (e) {
     $("bbState").className = "status-box bad";
@@ -977,7 +970,8 @@ async function uploadBottomBarImage() {
     const url = (res && res.content && res.content.download_url) || ("https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/" + path);
     $("bbImage").value = url;
     $("bbState").className = "status-box good";
-    $("bbState").textContent = "✅ 图片已上传，URL 已填入。点击「保存底栏设置」后 App 约 10 秒内切换。";
+    $("bbState").textContent = "✅ 图片已上传，正在更新底栏配置…";
+    await saveBottomBar();
   } catch (e) {
     $("bbState").className = "status-box bad";
     $("bbState").textContent = "上传失败：" + (e.message || String(e));

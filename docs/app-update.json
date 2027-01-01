@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/dEU8ue6fW4",
-    "fileName": "Saltfish_Shell_1.1_42710-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/yUY7awb9Kr",
+    "fileName": "Saltfish_Shell_1.1_42711-release.apk",
     "parts": 1,
-    "sha256": "adf2a734fee698b47961725ad34e37b0fd18b1f5909e3e7c8e6037d81660d596",
-    "sizeBytes": 10831197
+    "sha256": "49c20752b40933f4bfb8a0d26273b13b85ce723f680489070f3702c2c4f5e6f2",
+    "sizeBytes": 10844513
   },
-  "changelog": "新春特别版 1.1：底部导航栏新增新春样式，蓝色底栏显示黄色「新年快乐！」文字；后台可实时控制底部栏，支持修改文字与颜色、恢复默认底栏、上传并切换自定义底栏 UI 图片，App 约 10 秒内自动刷新；同时优化底栏样式加载与公告去重逻辑。",
+  "changelog": "1.1 增强版：修复插件缺少 libadb 导致无线调试配对码无法完成配对；插件不再主动推送更新，主应用后台实时连接服务器，设置页显示“服务器已连接 · 最新版本v1.1 / 点击检测更新”，离线可正常使用，重连成功底部提示“服务器连接成功”；打开插件绑定成功显示“Adb插件服务启动正常”；修复主题商店图标连续切换不生效（两个图标交替）；底部栏新春模式改为原版玻璃底栏 + 3D 立体字图标“新 年 快 乐”（新=主页、年=权限、快=终端、乐=设置），后台可实时切回原版图标；新增“咸鱼临时 Root”玻璃插件页：KSU 机型适配清单、安装圆环进度、适配上传入口，开始临时 Root 自动跳转终端并执行完整检测与提权指令。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-01T04:37:27Z",
+  "publishedAt": "2027-01-01T05:12:00Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1 新春特别版 (42710)",
-  "versionCode": 42710,
+  "title": "Saltfish Shell 1.1 增强版 (42711)",
+  "versionCode": 42711,
   "versionName": "1.1"
 }
