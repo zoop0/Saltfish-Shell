@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/M6wa4barlA",
-    "fileName": "Saltfish_Shell_1.1_42713-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/qTQugjUYrm",
+    "fileName": "Saltfish_Shell_1.1_42714-release.apk",
     "parts": 1,
-    "sha256": "8360cb61cbdd579b950e44760d019b0ce8a0690416fc0f9d7c9479f448fe49a6",
-    "sizeBytes": 10877997
+    "sha256": "0c5c87cdafa9d37370de65549c959cfae9e9a8f3065c93ac978d9e97cd55f9e5",
+    "sizeBytes": 10856105
   },
-  "changelog": "1.1 春节增强版（42713）：① 无线调试按 Stellar（MPL-2.0，已附来源声明与许可证全文）完整修复——TLS 改用随包 Conscrypt Provider，修复 exportKeyingMaterial 因 socket 类型不一致导致必定配对失败；恢复 Stellar 原版 mDNS 50 秒发现预算；新增激活页可编辑配对端口 + 6 位配对码，点击自动检测 _adb-tls-pairing._tcp 后可直接配对并连接；② 修复临时 Root/越狱模式被显示成 ADB：优先真实探测 su，KSU 流程成功后写回越狱模式，冷启动恢复 Root 会话；③ 新增插件前台保活服务：Wi-Fi/MulticastLock、8 秒真实 id 校验、自动重连、划掉任务与开机恢复；④ 设置「Shell 功能」新增「使用 Shizuku 激活」入口与咸鱼临时 Root，已安装并授权 Shizuku 的设备可直接复用其 Shell，无需重复无线配对；⑤ 保留 KSU 机型库/面具管理器安装、页内全屏终端、服务器连接状态、新春底栏与主题读取等 1.1 功能。",
+  "changelog": "1.1 增强版（42714）：①「Shell 权限」页改为 Stellar 式「授权应用」——自动扫描已安装应用，按「Stellar 应用 / Shizuku 兼容应用」分组，自动识别声明 Shizuku V3 元数据、Shizuku Provider、权限或 Stellar 元数据的应用，无需手动添加；② 每行只显示真实授权状态「询问 / 允许 / 拒绝」，点击展开用三态切换保存授权决定，不再弹出运行时权限详情，也不再要求授予「管理所有文件 / 使用情况访问」等无法直接授予的特殊权限；③ 首次扫描跳过游戏包并限制 DEX 扫描预算，安装/卸载应用后自动刷新；④ 保留此前无线调试配对修复、越狱模式识别、插件保活、Shizuku 激活入口、KSU 机型库与主题读取等功能。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-01T10:22:00Z",
+  "publishedAt": "2027-01-01T11:05:00Z",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1 增强版 (42713)",
-  "versionCode": 42713,
+  "title": "Saltfish Shell 1.1 增强版 (42714)",
+  "versionCode": 42714,
   "versionName": "1.1"
 }

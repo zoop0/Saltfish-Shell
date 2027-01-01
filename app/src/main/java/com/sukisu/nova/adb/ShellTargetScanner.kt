@@ -38,10 +38,12 @@ import org.json.JSONObject
  * Results are cached by package name + versionCode; a package is only rescanned
  * after it is installed, updated or removed. All I/O happens on Dispatchers.IO.
  */
+enum class ShellAppCategory { STELLAR, SHIZUKU }
+
 object ShellTargetScanner {
     private const val TAG = "ShellTargetScanner"
     private const val PREFS = "saltfish_shell_target_scan"
-    private const val KEY_CACHE = "cache_v1"
+    private const val KEY_CACHE = "cache_v2"
     private const val KEY_HISTORY = "ever_authorized"
     private const val KEY_MANUAL = "manual_added"
     private const val KEY_IGNORED = "removed_ignored"
@@ -63,6 +65,9 @@ object ShellTargetScanner {
         var thirdPartySdk = false
     }
 
+    private const val STELLAR_META_KEY = "roro.stellar.permissions"
+    private const val STELLAR_PERMISSION = "stellar"
+    private const val SHIZUKU_V3_META_KEY = "moe.shizuku.client.V3_SUPPORT"
     private val SHIZUKU_PERMISSION_PREFIX = "moe.shizuku."
     private val SHIZUKU_PERMISSIONS = setOf(
         "moe.shizuku.manager.permission.API_V23",
@@ -90,7 +95,7 @@ object ShellTargetScanner {
     // ignored unless they also ship a third-party SDK, and capping keeps the first scan
     // from pinning every core on the phone for minutes.
     private const val SYSTEM_DEX_BUDGET_BYTES = 24L * 1024 * 1024
-    private const val USER_DEX_BUDGET_BYTES = 0L
+    private const val USER_DEX_BUDGET_BYTES = 64L * 1024 * 1024
 
     private val lock = Any()
 
@@ -133,9 +138,14 @@ object ShellTargetScanner {
                         val info = pkg.applicationInfo ?: return@withPermit null
                         val packageName = info.packageName
                         if (packageName == context.packageName) return@withPermit null
+                        if (isManagerPackage(pkg)) return@withPermit null
                         val system = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                         if (system && !includeSystem) return@withPermit null
                         if (packageName in ignored) return@withPermit null
+                        val isManual = packageName in manual
+                        val isHistory = packageName in history
+                        // Skip games before any DEX scanning so the automatic app list opens fast.
+                        if (isGameApp(info) && !isManual && !isHistory) return@withPermit null
 
                         val versionCode = versionCodeOf(pkg)
                         val cached = cache[packageName]?.takeIf { it.versionCode == versionCode }
@@ -147,14 +157,11 @@ object ShellTargetScanner {
                             fresh
                         }
 
-                        val isManual = packageName in manual
-                        val isHistory = packageName in history
                         val reasons = detection.reasons.toMutableList()
                         if (isManual && "手动添加" !in reasons) reasons.add("手动添加")
                         if (isHistory && "历史授权" !in reasons) reasons.add("历史授权")
                         val result = when {
                             isManual || isHistory -> ScanResult(true, reasons, isManual, isHistory)
-                            isGameApp(info) -> null
                             detection.matched -> ScanResult(true, reasons)
                             else -> null
                         } ?: return@withPermit null
@@ -203,6 +210,10 @@ object ShellTargetScanner {
             pkg.receivers?.any { metaContainsShizuku(it.metaData) } == true ||
             pkg.providers?.any { metaContainsShizuku(it.metaData) } == true
         if (metaHit) reasons.add("元数据")
+
+        // Stellar native integration: meta-data roro.stellar.permissions=stellar
+        // or provider authority <package>.stellar.
+        if (isStellarPackage(pkg, info)) reasons.add("Stellar 兼容")
         return reasons.distinct()
     }
 
@@ -241,6 +252,51 @@ object ShellTargetScanner {
             }
         }
         return ScanResult(false, emptyList())
+    }
+
+    private fun isStellarPackage(pkg: PackageInfo, info: ApplicationInfo): Boolean {
+        val meta = info.metaData
+        val declared = meta?.getString(STELLAR_META_KEY, "").orEmpty()
+        if (declared.split(",").map { it.trim() }.any { it == STELLAR_PERMISSION }) return true
+        val authority = pkg.providers?.flatMap { provider ->
+            provider.authority?.split(';').orEmpty()
+        }.orEmpty()
+        return authority.any { it.trim() == "${pkg.packageName}.stellar" }
+    }
+
+    private fun isShizukuPackage(pkg: PackageInfo, info: ApplicationInfo): Boolean {
+        val meta = info.metaData
+        val v3 = meta?.get(SHIZUKU_V3_META_KEY)?.toString()
+        if (v3.equals("true", ignoreCase = true)) return true
+        val authority = pkg.providers?.flatMap { provider ->
+            provider.authority?.split(';').orEmpty()
+        }.orEmpty()
+        if (authority.any { it.trim() == "${pkg.packageName}.shizuku" }) return true
+        return pkg.requestedPermissions.orEmpty().any {
+            it == "moe.shizuku.manager.permission.API_V23" || it == "moe.shizuku.manager.permission.API"
+        }
+    }
+
+    /**
+     * Matches Stellar's Authorized Apps classification:
+     * Stellar-native integrations go to "Stellar 应用"; everything else that
+     * declares Shizuku / Shell dependency goes to "Shizuku 兼容应用".
+     */
+    fun categoryOf(packageName: String, context: Context): ShellAppCategory {
+        val flags = android.content.pm.PackageManager.GET_PERMISSIONS or
+            android.content.pm.PackageManager.GET_PROVIDERS or
+            android.content.pm.PackageManager.GET_META_DATA
+        val pkg = runCatching { context.packageManager.getPackageInfo(packageName, flags) }.getOrNull()
+            ?: return ShellAppCategory.SHIZUKU
+        val info = pkg.applicationInfo ?: return ShellAppCategory.SHIZUKU
+        return if (isStellarPackage(pkg, info)) ShellAppCategory.STELLAR else ShellAppCategory.SHIZUKU
+    }
+
+    /** Excludes the Shizuku manager itself, like Stellar's server does. */
+    fun isManagerPackage(pkg: PackageInfo): Boolean {
+        val permissions = pkg.requestedPermissions.orEmpty()
+        return permissions.any { it == "moe.shizuku.manager.permission.API_V23" } &&
+            pkg.packageName in setOf("moe.shizuku.privileged.api", "moe.shizuku.manager")
     }
 
     private fun metaContainsShizuku(meta: Bundle?): Boolean {
@@ -293,7 +349,7 @@ object ShellTargetScanner {
         val system = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
         var budget = if (system) SYSTEM_DEX_BUDGET_BYTES else USER_DEX_BUDGET_BYTES
         for (path in paths) {
-            if (budget == 0L && system) break
+            if (budget == 0L) break
             if (path.isBlank()) continue
             val file = File(path)
             if (!file.isFile || !file.canRead()) continue

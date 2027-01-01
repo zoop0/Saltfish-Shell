@@ -27,6 +27,8 @@ object ShellPermissionManager {
         val grantedPermissionCount: Int,
         val sortLetter: String,
         val reasons: List<String> = emptyList(),
+        val category: ShellAppCategory = ShellAppCategory.SHIZUKU,
+        val decision: Int = 0,
     )
 
     data class InstalledApp(
@@ -55,6 +57,7 @@ object ShellPermissionManager {
     private const val REQUESTED_PERMISSION_GRANTED_FLAG = 1
     private const val KEY_PACKAGES = "granted_packages"
     private const val KEY_APPROVED = "approved_packages"
+    private const val KEY_DENIED = "denied_packages"
     private val safePackage = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
     private val safePermission = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
     private val dangerousCache = ConcurrentHashMap<String, Boolean>()
@@ -94,6 +97,47 @@ object ShellPermissionManager {
             .getStringSet(KEY_PACKAGES, emptySet()).orEmpty()
 
     fun authorizedPackageCount(context: Context): Int = authorizedPackages(context).size
+
+    fun deniedPackages(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_DENIED, emptySet()).orEmpty()
+
+    /** 0 = 询问，1 = 允许，2 = 拒绝 */
+    fun decisionFor(context: Context, packageName: String): Int {
+        if (packageName in approvedPackages(context) || packageName in authorizedPackages(context)) return 1
+        if (packageName in deniedPackages(context)) return 2
+        return 0
+    }
+
+    fun setDecision(context: Context, packageName: String, decision: Int) {
+        if (!safePackage.matches(packageName)) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val approved = prefs.getStringSet(KEY_APPROVED, emptySet()).orEmpty().toMutableSet()
+        val denied = prefs.getStringSet(KEY_DENIED, emptySet()).orEmpty().toMutableSet()
+        val granted = prefs.getStringSet(KEY_PACKAGES, emptySet()).orEmpty().toMutableSet()
+        when (decision) {
+            1 -> {
+                approved.add(packageName)
+                denied.remove(packageName)
+            }
+            2 -> {
+                approved.remove(packageName)
+                denied.add(packageName)
+                granted.remove(packageName)
+            }
+            else -> {
+                approved.remove(packageName)
+                denied.remove(packageName)
+                granted.remove(packageName)
+            }
+        }
+        prefs.edit()
+            .putStringSet(KEY_APPROVED, approved)
+            .putStringSet(KEY_DENIED, denied)
+            .putStringSet(KEY_PACKAGES, granted)
+            .apply()
+        if (decision != 0) ShellRequestStore.remove(context, packageName)
+    }
 
     private fun recordPackages(context: Context, packageName: String, grantedAny: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -135,38 +179,49 @@ object ShellPermissionManager {
     }
 
     /**
-     * Passive model: Saltfish never enumerates every installed package here.
-     * It only loads packages that already requested Shell permission, were
-     * manually added, or were authorized before. A package is inspected by its
-     * manifest only (no DEX scanning) to verify why it belongs in the list.
+     * Auto-discovery model (same behavior as Stellar's Authorized Apps page):
+     * enumerate installed apps, detect Shizuku/Stellar/Shell declarations, and
+     * list matches without requiring the user to press "添加". Runtime Android
+     * permissions are no longer forced here; authorization is the simple
+     * 询问 / 允许 / 拒绝 decision.
      */
     private suspend fun listAppsInternal(
         context: Context,
         includeSystem: Boolean = false,
     ): List<AppItem> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
+        val installed = runCatching { pm.getInstalledPackages(PACKAGE_FLAGS) }.getOrElse { emptyList() }
+        val scanResults = runCatching {
+            ShellTargetScanner.scan(context, installed, includeSystem)
+        }.getOrDefault(emptyMap())
+        val pkgMap = installed.associateBy { it.packageName }
         val tracked = linkedSetOf<String>()
+        tracked += scanResults.keys
         tracked += ShellTargetScanner.trackedPackages(context)
         tracked += ShellRequestStore.pendingPackages(context)
         tracked += approvedPackages(context)
         tracked += authorizedPackages(context)
+        tracked += deniedPackages(context)
 
         tracked.mapNotNull { packageName ->
             if (packageName == context.packageName) return@mapNotNull null
-            val pkg = runCatching { pm.getPackageInfo(packageName, PACKAGE_FLAGS) }.getOrNull()
+            val pkg = pkgMap[packageName]
+                ?: runCatching { pm.getPackageInfo(packageName, PACKAGE_FLAGS) }.getOrNull()
                 ?: return@mapNotNull null
             val info = pkg.applicationInfo ?: return@mapNotNull null
             val isSystem = isSystemApp(info)
-            if (!includeSystem && isSystem && packageName !in ShellRequestStore.pendingPackages(context)) {
-                return@mapNotNull null
-            }
+            if (!includeSystem && isSystem) return@mapNotNull null
             val manifestReasons = ShellTargetScanner.manifestReasons(context, packageName)
+            val scanReasons = scanResults[packageName]?.reasons.orEmpty()
             val reasons = mutableListOf<String>()
+            if (scanReasons.isNotEmpty()) reasons.add("自动检测")
             if (packageName in ShellRequestStore.pendingPackages(context)) reasons.add("主动申请")
             if (packageName in approvedPackages(context) || packageName in authorizedPackages(context)) {
                 reasons.add("已授权")
             }
+            if (packageName in deniedPackages(context)) reasons.add("已拒绝")
             if (ShellTargetScanner.isManualCandidate(context, packageName)) reasons.add("手动添加")
+            reasons.addAll(scanReasons)
             reasons.addAll(manifestReasons)
             val dangerous = dangerousPermissions(pm, pkg)
             val special = requestedSpecialSpecs(pm, pkg)
@@ -179,6 +234,7 @@ object ShellPermissionManager {
                 index >= 0 && index < flags.size &&
                     (flags[index] and REQUESTED_PERMISSION_GRANTED_FLAG) != 0
             }
+            val decision = decisionFor(context, packageName)
             AppItem(
                 packageName = packageName,
                 label = label,
@@ -187,10 +243,13 @@ object ShellPermissionManager {
                 grantedPermissionCount = granted,
                 sortLetter = sortLetterFor(label),
                 reasons = reasons.distinct().ifEmpty { listOf("Shell 目标") },
+                category = ShellTargetScanner.categoryOf(packageName, context),
+                decision = decision,
             )
         }.sortedWith(
             compareBy(
-                { it.sortLetter },
+                { it.category.ordinal },
+                { when (it.decision) { 1 -> 0; 2 -> 2; else -> 1 } },
                 { it.label.lowercase(Locale.ROOT) },
                 { it.packageName },
             ),
