@@ -43,6 +43,10 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object XianyuRoot : Route
+
+    @Parcelize
+    @Serializable
     data object SuperUser : Route
 
     @Parcelize
@@ -252,10 +256,6 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize
     @Serializable
     data object AnimationSpeed : Route
-
-    @Parcelize
-    @Serializable
-    data object MemoryCleanup : Route
 
     @Parcelize
     @Serializable

@@ -72,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -84,11 +85,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ActivationResult
@@ -297,11 +300,38 @@ fun HomePager(
         shellSessionConnected = AdbSessionManager.isConnected()
         adbServiceVersion = AdbPluginManager.installedVersionName()
     }
+    val hostThemeBackgroundPath = LocalBackgroundImagePath.current
+    val hostThemeColorScheme = MaterialTheme.colorScheme
+    val hostThemeDark = isInDarkTheme()
     fun launchPluginActivation() {
         val intent = Intent().setClassName(
             AdbPluginManager.PLUGIN_PACKAGE,
             "com.sukisu.nova.adbplugin.ActivationActivity",
         )
+        // 把主应用当前主题背景与配色传给独立插件，使插件页面自动沿用宿主主题。
+        val backgroundPath = hostThemeBackgroundPath
+        if (backgroundPath.isNotBlank() && File(backgroundPath).isFile) {
+            runCatching {
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${BuildConfig.APPLICATION_ID}.fileprovider",
+                    File(backgroundPath),
+                )
+                intent.putExtra("saltfish_theme_background_uri", uri.toString())
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.grantUriPermission(
+                    AdbPluginManager.PLUGIN_PACKAGE,
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        val scheme = hostThemeColorScheme
+        intent.putExtra("saltfish_theme_primary", scheme.primary.toArgb())
+        intent.putExtra("saltfish_theme_surface", scheme.surface.toArgb())
+        intent.putExtra("saltfish_theme_on_surface", scheme.onSurface.toArgb())
+        intent.putExtra("saltfish_theme_on_surface_variant", scheme.onSurfaceVariant.toArgb())
+        intent.putExtra("saltfish_theme_dark", hostThemeDark)
         runCatching { pluginActivationLauncher.launch(intent) }.onFailure {
             pluginPromptVisible = true
             pluginPromptText = ""

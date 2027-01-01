@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,11 +69,19 @@ var (
 
 const statePrefix = "state/"
 
+//go:embed ksu-devices.json
+var embeddedKsuManifest []byte
+
+//go:embed plugin-update.json
+var embeddedPluginManifest []byte
+
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", withCORS(handleHealth))
 	mux.HandleFunc("/state", withCORS(handleState))
 	mux.HandleFunc("/manifest/", withCORS(handleManifest))
+	mux.HandleFunc("/ksu-manifest/", withCORS(handleKsuManifest))
+	mux.HandleFunc("/plugin-manifest/", withCORS(handlePluginManifest))
 	mux.HandleFunc("/instructions", withCORS(handleInstructions))
 	mux.HandleFunc("/instructions/delete", withCORS(handleInstructionDelete))
 	mux.HandleFunc("/instructions/reorder", withCORS(handleInstructionReorder))
@@ -278,6 +287,49 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 		"categories":   categories,
 		"updatedAt":    updatedAt,
 	})
+}
+
+func handleKsuManifest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	channel := strings.TrimPrefix(r.URL.Path, "/ksu-manifest/")
+	if channel != "stable" && channel != "latest" {
+		writeErr(w, http.StatusNotFound, "unknown channel")
+		return
+	}
+	// Prefer live storage so the admin can publish a new manifest without redeploying.
+	if raw, ok, err := fsGetRaw(r.Context(), statePrefix+"ksu-devices.json"); err == nil && ok && len(bytes.TrimSpace(raw)) > 0 {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(raw)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(embeddedKsuManifest)
+}
+
+func handlePluginManifest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	channel := strings.TrimPrefix(r.URL.Path, "/plugin-manifest/")
+	if channel != "stable" && channel != "latest" {
+		writeErr(w, http.StatusNotFound, "unknown channel")
+		return
+	}
+	if raw, ok, err := fsGetRaw(r.Context(), statePrefix+"plugin-update.json"); err == nil && ok && len(bytes.TrimSpace(raw)) > 0 {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(raw)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(embeddedPluginManifest)
 }
 
 func handleManifest(w http.ResponseWriter, r *http.Request) {

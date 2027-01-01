@@ -102,10 +102,8 @@ fun SettingPager(
             SettingsSection(stringResource(R.string.settings_shell_features)) {
                 SettingsAction(stringResource(R.string.settings_terminal), stringResource(R.string.settings_terminal_desc), Icons.Rounded.Terminal,
                     onClick = { navigator.push(Route.Terminal) })
-                SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）", Icons.Rounded.Speed,
+                SettingsAction("性能提升", "一键开启性能优化（固定性能模式 / 动画加速 / 显示缩放）", Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.PerformanceBoost) })
-                SettingsAction("内存清理", "清理后台进程与缓存，实时对比可用内存", Icons.Rounded.Memory,
-                    onClick = { navigator.push(Route.MemoryCleanup) })
                 SettingsAction(stringResource(R.string.game_performance_title), stringResource(R.string.game_performance_desc), Icons.Rounded.Speed,
                     onClick = { navigator.push(Route.GameHighPerformance) })
                 SettingsAction(stringResource(R.string.live_fps_title), stringResource(R.string.live_fps_desc_short), Icons.Rounded.Speed,
@@ -115,6 +113,8 @@ fun SettingPager(
             }
 
             SettingsSection("Root 功能") {
+                SettingsAction("咸鱼临时 Root", "四系优先 · 自动扫描内核指纹 · 临时 Root", Icons.Rounded.Terminal,
+                    onClick = { navigator.push(Route.XianyuRoot) })
                 SettingsSwitch(
                     title = "降权（SU 仅走 ADB/Shell）",
                     description = when (settingsUiState.shellSuAdbOnlyStatus) {

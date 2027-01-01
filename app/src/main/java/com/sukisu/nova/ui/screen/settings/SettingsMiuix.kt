@@ -273,15 +273,9 @@ fun SettingPagerMiuix(
                         )
                         ArrowPreference(
                             title = "性能提升",
-                            summary = "一键开启性能优化（固定性能模式 / 动画加速 / 内存清理 / 显示缩放）",
+                            summary = "一键开启性能优化（固定性能模式 / 动画加速 / 显示缩放）",
                             startAction = { Icon(Icons.Rounded.Speed, contentDescription = null, tint = colorScheme.onBackground) },
                             onClick = { navigator.push(Route.PerformanceBoost) },
-                        )
-                        ArrowPreference(
-                            title = "内存清理",
-                            summary = "清理后台进程与缓存，实时对比可用内存",
-                            startAction = { Icon(Icons.Rounded.Memory, contentDescription = null, tint = colorScheme.onBackground) },
-                            onClick = { navigator.push(Route.MemoryCleanup) },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.game_performance_title),
@@ -307,6 +301,12 @@ fun SettingPagerMiuix(
                         modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                         colors = backgroundAwareCardColors(),
                     ) {
+                        ArrowPreference(
+                            title = "咸鱼临时 Root",
+                            summary = "四系优先 · 自动扫描内核指纹 · 临时 Root",
+                            startAction = { Icon(Icons.Rounded.Terminal, contentDescription = null, tint = colorScheme.onBackground) },
+                            onClick = { navigator.push(Route.XianyuRoot) },
+                        )
                         SwitchPreference(
                             title = "降权（SU 仅走 ADB/Shell）",
                             summary = when (uiState.shellSuAdbOnlyStatus) {

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "status": "published",
+  "packageName": "com.sukisu.nova.adbplugin",
+  "versionCode": 10109,
+  "versionName": "1.1.9",
+  "apiVersion": 1,
+  "minAppVersionCode": 42694,
+  "title": "ADB 服务插件 1.1.9",
+  "changelog": "插件激活页自动读取主应用当前主题背景与配色，沿用主应用玻璃视觉；保持 Stellar 无线调试配对、libadb 配对与 AdbClient 连接校验；仅在点击检查时更新，不主动推送。",
+  "url": "https://aka.doubaocdn.com/s/u3SJxeDugb",
+  "sha256": "0def448d077cbb953cc503c804df5f84b418602667035d5fe351454d7eff840e",
+  "sizeBytes": 42541985,
+  "publishedAt": "2027-01-01T06:20:00Z"
+}

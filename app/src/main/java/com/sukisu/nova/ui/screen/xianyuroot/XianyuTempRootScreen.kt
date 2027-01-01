@@ -1,6 +1,7 @@
 package com.sukisu.nova.ui.screen.xianyuroot
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -63,8 +64,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
+import com.sukisu.nova.BuildConfig
 import com.sukisu.nova.R
 import com.sukisu.nova.ksuApp
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
@@ -104,15 +109,29 @@ fun XianyuTempRootScreen(
             ImageRequest.Builder(context).data(File(bgPath)).crossfade(true).build()
         )
     } else null
-    var entries by remember { mutableStateOf<List<KsuDeviceEntry>>(emptyList()) }
+
+    var catalog by remember { mutableStateOf(KsuCatalogResult()) }
+    var scanResult by remember { mutableStateOf<KsuScanResult?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var serverConnected by remember { mutableStateOf(false) }
-    var serverAvailable by remember { mutableStateOf(false) }
     var installStates by remember { mutableStateOf<Map<String, KsuInstallState>>(emptyMap()) }
     var installedPaths by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var message by remember { mutableStateOf("") }
     var shellRunning by remember { mutableStateOf(XianyuRootSession.shellRunning()) }
     var importStatus by remember { mutableStateOf(prefs.getString("full_ota_status", "").orEmpty()) }
+    var loaderState by remember { mutableStateOf<KsuInstallState>(KsuInstallState.Idle) }
+    var loaderInstalled by remember { mutableStateOf(false) }
+    var loaderMessage by remember { mutableStateOf("") }
+
+    val matches = scanResult?.matches.orEmpty()
+    val matchedEntries = matches.map { it.entry }
+    val device = scanResult?.device ?: XianyuRootSession.currentDevice()
+    val hasMatch = matches.isNotEmpty()
+    val needsLoader = matchedEntries.any { it.isProfile }
+    val loader = catalog.loader
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        loaderInstalled = XianyuRootSession.isLoaderInstalled(loader)
+    }
 
     val fullOtaPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -129,33 +148,26 @@ fun XianyuTempRootScreen(
 
     LaunchedEffect(Unit) {
         shellRunning = XianyuRootSession.shellRunning()
-        XianyuRootSession.fetchCatalog().fold(
-            onSuccess = { list ->
-                val all = list.orEmpty()
-                entries = all.filter { XianyuRootSession.matchesDevice(it) }
-                serverConnected = true
-                serverAvailable = entries.isNotEmpty()
-                val restored = mutableMapOf<String, KsuInstallState>()
-                val paths = mutableMapOf<String, String>()
-                entries.forEach { entry ->
-                    val path = prefs.getString("installed_${entry.id}", null)
-                    if (!path.isNullOrBlank() && File(path).isFile) {
-                        restored[entry.id] = KsuInstallState.Installed
-                        paths[entry.id] = path
-                    } else {
-                        restored[entry.id] = KsuInstallState.Idle
-                    }
-                }
-                installStates = restored
-                installedPaths = paths
-                loading = false
-            },
-            onFailure = {
-                serverConnected = false
-                serverAvailable = false
-                loading = false
-            },
-        )
+        val result = XianyuRootSession.fetchCatalog(context)
+        val scan = XianyuRootSession.scanDevice(result.entries)
+        catalog = result
+        scanResult = scan
+        loaderInstalled = XianyuRootSession.isLoaderInstalled(result.loader)
+        val restored = mutableMapOf<String, KsuInstallState>()
+        val paths = mutableMapOf<String, String>()
+        scan.matches.forEach { match ->
+            val entry = match.entry
+            val path = prefs.getString("installed_${entry.id}", null)
+            if (!path.isNullOrBlank() && File(path).isFile) {
+                restored[entry.id] = KsuInstallState.Installed
+                paths[entry.id] = path
+            } else {
+                restored[entry.id] = KsuInstallState.Idle
+            }
+        }
+        installStates = restored
+        installedPaths = paths
+        loading = false
     }
 
     DisposableEffect(Unit) {
@@ -193,12 +205,19 @@ fun XianyuTempRootScreen(
                     Text("←", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    "咸鱼临时 root 插件",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "咸鱼临时 root",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        "四系优先 · 自动扫描内核指纹",
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 12.sp,
+                    )
+                }
             }
 
             GlassCard {
@@ -220,29 +239,123 @@ fun XianyuTempRootScreen(
                     )
                 }
                 InfoRow("型号", "${Build.MANUFACTURER} ${Build.MODEL}")
+                InfoRow("内核版本", "${device.kernelRelease} · ${device.kernelSeries.label}")
+                InfoRow("平台", device.soc.ifBlank { "未知" })
                 InfoRow("系统版本", Build.DISPLAY.ifBlank { "未知" })
                 InfoRow("安卓版本", "${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
                 InfoRow(
                     "服务器状态",
                     when {
                         loading -> "正在连接服务器…"
-                        serverConnected && serverAvailable -> "服务器已连接 · 当前可用"
-                        serverConnected -> "服务器已连接 · 当前不可用"
+                        catalog.serverConnected && hasMatch -> "服务器已连接 · 当前可用"
+                        catalog.serverConnected -> "服务器已连接 · 当前不可用"
+                        hasMatch -> "服务器未连接 · 当前可用（本地清单）"
                         else -> "服务器未连接 · 当前不可用"
                     },
-                    valueColor = if (serverConnected && serverAvailable) Color(0xFF4ADE80) else Color(0xFFFDE68A),
+                    valueColor = if (hasMatch) Color(0xFF4ADE80) else Color(0xFFFDE68A),
                 )
-                if (!loading && !serverAvailable) {
+                if (!loading && !hasMatch) {
+                    val detail = scanResult?.blockedHint
                     Text(
-                        if (serverConnected) "您的机型暂未适配，暂无法使用" else "服务器未连接，暂时无法获取适配信息，App 仍可正常使用",
-                        color = Color.White.copy(alpha = 0.82f),
+                        buildString {
+                            if (catalog.serverConnected) {
+                                append("您的机型暂未适配，暂无法使用。")
+                            } else {
+                                append("服务器未连接，暂时无法获取最新适配信息，App 仍可正常使用。")
+                            }
+                            if (!detail.isNullOrBlank()) {
+                                append("\n")
+                                append(detail)
+                            } else if (scanResult != null) {
+                                append("\n已自动扫描 ${scanResult!!.scannedTotal} 条配置，未找到匹配此内核指纹的方案。")
+                            }
+                        },
+                        color = Color.White.copy(alpha = 0.84f),
                         fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color.White.copy(alpha = 0.12f))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     )
+                }
+            }
+
+            if (needsLoader) {
+                GlassCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Oplus Root 3.04 加载器",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                if (loaderInstalled) "已安装 · 可加载五系/六系 profile" else "未安装 · 加载 profile 前需要安装",
+                                color = if (loaderInstalled) Color(0xFF4ADE80) else Color(0xFFFDE68A),
+                                fontSize = 12.sp,
+                            )
+                        }
+                        when (val state = loaderState) {
+                            is KsuInstallState.Downloading -> DownloadRing(progress = state.progress)
+                            else -> Box(
+                                modifier = Modifier
+                                    .size(width = 76.dp, height = 38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (loaderInstalled) Color(0xFF16A34A) else Color.White.copy(alpha = 0.22f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                    .clickable(enabled = !loaderInstalled && state !is KsuInstallState.Downloading) {
+                                        if (loader == null) {
+                                            loaderMessage = "服务器未提供加载器信息"
+                                        } else {
+                                            loaderState = KsuInstallState.Downloading(0f)
+                                            loaderMessage = "正在下载加载器…"
+                                            scope.launch {
+                                                val dest = File(context.cacheDir, "OplusRoot_${loader.versionCode}.apk")
+                                                val result = runCatching {
+                                                    withContext(Dispatchers.IO) {
+                                                        downloadVerified(
+                                                            url = loader.downloadUrl,
+                                                            sha256 = loader.sha256,
+                                                            sizeBytes = loader.sizeBytes,
+                                                            dest = dest,
+                                                        ) { progress ->
+                                                            handler.post {
+                                                                loaderState = KsuInstallState.Downloading(progress)
+                                                            }
+                                                        }
+                                                        launchApkInstaller(context, dest)
+                                                    }
+                                                }
+                                                result.onSuccess {
+                                                    loaderState = KsuInstallState.Installed
+                                                    loaderMessage = "安装器已打开，安装完成后返回本页会自动刷新加载器状态"
+                                                }.onFailure {
+                                                    loaderState = KsuInstallState.Failed(it.message ?: "失败")
+                                                    loaderMessage = "加载器下载失败：${it.message ?: "网络或校验失败"}"
+                                                }
+                                            }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (loaderInstalled) "已安装" else "安装",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    if (loader?.note?.isNotBlank() == true) {
+                        Text(loader.note, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    if (loaderMessage.isNotBlank()) {
+                        Text(loaderMessage, color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp)
+                    }
                 }
             }
 
@@ -274,26 +387,41 @@ fun XianyuTempRootScreen(
                     )
                 }
                 if (loading) {
-                    Text("正在读取服务器 KSU 适配清单…", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-                } else if (entries.isEmpty()) {
+                    Text("正在读取服务器 KSU 适配清单并扫描内核指纹…", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
+                } else if (matches.isEmpty()) {
                     Text(
-                        if (serverConnected) "未扫描到匹配此机型的 KSU 文件，您的机型暂未适配，暂无法使用。" else "服务器未连接，暂未扫描到匹配的 KSU 文件。",
+                        if (catalog.serverConnected) {
+                            "未扫描到匹配此机型的 KSU 文件，您的机型暂未适配，暂无法使用。"
+                        } else {
+                            "服务器未连接，暂未扫描到匹配的 KSU 文件；已启用本地清单缓存。"
+                        },
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 13.sp,
+                        lineHeight = 18.sp,
                     )
                 } else {
-                    entries.forEach { entry ->
+                    matches.forEach { match ->
+                        val entry = match.entry
                         val state = installStates[entry.id] ?: KsuInstallState.Idle
                         KsuRow(
-                            entry = entry,
+                            match = match,
                             state = state,
                             onInstall = {
-                                val dest = XianyuRootSession.preferredKsuFile(context)
+                                val dest = if (entry.isShell) {
+                                    XianyuRootSession.preferredKsuFile(context)
+                                } else {
+                                    XianyuRootSession.preferredProfileFile(context, entry)
+                                }
                                 installStates = installStates + (entry.id to KsuInstallState.Downloading(0f))
                                 scope.launch {
                                     val result = runCatching {
                                         withContext(Dispatchers.IO) {
-                                            downloadKsu(entry, dest) { progress ->
+                                            downloadVerified(
+                                                url = entry.downloadUrl,
+                                                sha256 = entry.sha256,
+                                                sizeBytes = entry.sizeBytes,
+                                                dest = dest,
+                                            ) { progress ->
                                                 handler.post {
                                                     installStates = installStates +
                                                         (entry.id to KsuInstallState.Downloading(progress))
@@ -304,8 +432,15 @@ fun XianyuTempRootScreen(
                                     result.onSuccess { file ->
                                         installedPaths = installedPaths + (entry.id to file.absolutePath)
                                         installStates = installStates + (entry.id to KsuInstallState.Installed)
-                                        prefs.edit().putString("installed_${entry.id}", file.absolutePath).apply()
-                                        message = "KSU 已下载并校验：${file.absolutePath}"
+                                        prefs.edit()
+                                            .putString("installed_${entry.id}", file.absolutePath)
+                                            .putString("installed_fp_${entry.id}", match.deviceFingerprint)
+                                            .apply()
+                                        message = if (entry.isProfile) {
+                                            "KSU profile 已下载并校验：${file.absolutePath}（需加载器）"
+                                        } else {
+                                            "KSU 已下载并校验：${file.absolutePath}"
+                                        }
                                     }.onFailure { error ->
                                         val fail = "下载失败：${error.message ?: "网络或校验失败"}"
                                         installStates = installStates + (entry.id to KsuInstallState.Failed(fail))
@@ -321,23 +456,32 @@ fun XianyuTempRootScreen(
                 }
             }
 
-            val installedEntry = entries.firstOrNull { installedPaths[it.id]?.let { p -> File(p).isFile } == true }
+            val installedMatch = matches.firstOrNull { match ->
+                installedPaths[match.entry.id]?.let { p -> File(p).isFile } == true
+            }
+            val installedEntry = installedMatch?.entry
             val installedPath = installedEntry?.let { installedPaths[it.id] }.orEmpty()
+            val loaderReady = installedEntry?.isShell == true || loaderInstalled
             Button(
                 onClick = {
                     if (installedEntry != null && installedPath.isNotBlank()) {
+                        if (!loaderReady) {
+                            message = "请先安装 Oplus Root 3.04 加载器，再开始临时 Root"
+                            return@Button
+                        }
                         val script = XianyuRootSession.buildTerminalScript(
                             entry = installedEntry,
                             localPath = installedPath,
-                            serverConnected = serverConnected,
+                            serverConnected = catalog.serverConnected,
                             shellReady = XianyuRootSession.shellRunning(),
+                            loader = loader,
                         )
                         onStartTerminal(script)
                     } else {
                         message = "请先安装匹配机型的 KSU 文件"
                     }
                 },
-                enabled = serverAvailable && installedEntry != null,
+                enabled = hasMatch && installedEntry != null && loaderReady,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -349,10 +493,18 @@ fun XianyuTempRootScreen(
             ) {
                 Text("开始临时root", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            if (serverAvailable && installedEntry == null) {
+            if (hasMatch && installedEntry == null) {
                 Text(
                     "安装 KSU 文件后即可开始临时 Root，点击后会自动跳转终端并执行完整检测与提权指令。",
                     color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (hasMatch && installedEntry != null && !loaderReady) {
+                Text(
+                    "当前为 profile 配置，请先安装 Oplus Root 3.04 加载器。",
+                    color = Color(0xFFFDE68A),
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -395,10 +547,11 @@ private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun KsuRow(
-    entry: KsuDeviceEntry,
+    match: KsuMatch,
     state: KsuInstallState,
     onInstall: () -> Unit,
 ) {
+    val entry = match.entry
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -415,7 +568,12 @@ private fun KsuRow(
         )
         Column(Modifier.weight(1f)) {
             Text(entry.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("版本 ${entry.version}", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+            Text(entry.displaySubtitle, color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("版本 ${entry.version}", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(match.matchHint, color = Color(0xFF93C5FD), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (entry.isProfile) {
+                Text("格式 ${entry.formatLabel} · 需 Oplus Root 加载器", color = Color(0xFFFDE68A), fontSize = 10.sp)
+            }
             if (state is KsuInstallState.Failed) {
                 Text(state.message, color = Color(0xFFFCA5A5), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -482,10 +640,12 @@ private fun DownloadRing(progress: Float) {
     }
 }
 
-private fun downloadKsu(
-    entry: KsuDeviceEntry,
+private fun downloadVerified(
+    url: String,
+    sha256: String,
+    sizeBytes: Long,
     dest: File,
-    onProgress: (Float) -> Unit,
+    onProgress: (Float) -> Unit = {},
 ): File {
     dest.parentFile?.mkdirs()
     val temp = File(dest.parentFile, "${dest.name}.part")
@@ -494,12 +654,12 @@ private fun downloadKsu(
         .connectTimeout(15_000, TimeUnit.MILLISECONDS)
         .readTimeout(30_000, TimeUnit.MILLISECONDS)
         .build()
-    val request = Request.Builder().url(entry.downloadUrl).build()
+    val request = Request.Builder().url(url).build()
     val digest = MessageDigest.getInstance("SHA-256")
     client.newCall(request).execute().use { response ->
         if (!response.isSuccessful) error("HTTP ${response.code}")
         val body = response.body ?: error("下载响应为空")
-        val total = body.contentLength().takeIf { it > 0L } ?: entry.sizeBytes
+        val total = body.contentLength().takeIf { it > 0L } ?: sizeBytes
         var downloaded = 0L
         body.byteStream().use { input ->
             FileOutputStream(temp).use { output ->
@@ -516,7 +676,7 @@ private fun downloadKsu(
         }
     }
     val sha = digest.digest().joinToString("") { "%02x".format(it) }
-    if (entry.sha256.isNotBlank() && !sha.equals(entry.sha256, ignoreCase = true)) {
+    if (sha256.isNotBlank() && !sha.equals(sha256, ignoreCase = true)) {
         temp.delete()
         error("SHA-256 校验失败")
     }
@@ -527,4 +687,13 @@ private fun downloadKsu(
     }
     onProgress(1f)
     return dest
+}
+
+private fun launchApkInstaller(context: Context, apk: File) {
+    val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", apk)
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
 }

@@ -104,12 +104,12 @@ import com.sukisu.nova.ui.screen.commandstore.CommandStoreScreen
 import com.sukisu.nova.ui.screen.donation.DonationScreen
 import com.sukisu.nova.ui.screen.settings.AnimationSpeedScreen
 import com.sukisu.nova.ui.screen.settings.DisplayScaleScreen
-import com.sukisu.nova.ui.screen.settings.MemoryCleanupScreen
 import com.sukisu.nova.ui.screen.settings.PerformanceBoostScreen
 import com.sukisu.nova.ui.screen.settings.LiveFpsScreen
 import com.sukisu.nova.ui.screen.settings.GameHighPerformanceScreen
 import com.sukisu.nova.ui.screen.scripts.TerminalScreen
 import com.sukisu.nova.ui.screen.xianyuroot.XianyuRootSession
+import com.sukisu.nova.ui.screen.xianyuroot.XianyuTempRootScreen
 import com.sukisu.nova.ui.screen.activation.PcDebugGuideScreen
 import com.sukisu.nova.ai.api.AiFeatureBridge
 import com.sukisu.nova.ai.host.ManagerAiTarget
@@ -416,7 +416,6 @@ class MainActivity : ComponentActivity() {
                             entry<CommandStoreRoute>(swipeDismiss = swipeDismiss) { CommandStoreScreen(onBack = { navigator.pop() }) }
                             entry<Route.PerformanceBoost>(swipeDismiss = swipeDismiss) { PerformanceBoostScreen(onBack = { navigator.pop() }) }
                             entry<Route.AnimationSpeed>(swipeDismiss = swipeDismiss) { AnimationSpeedScreen(onBack = { navigator.pop() }) }
-                            entry<Route.MemoryCleanup>(swipeDismiss = swipeDismiss) { MemoryCleanupScreen(onBack = { navigator.pop() }) }
                             entry<Route.DisplayScale>(swipeDismiss = swipeDismiss) { DisplayScaleScreen(onBack = { navigator.pop() }) }
                             entry<Route.LiveFps>(swipeDismiss = swipeDismiss) { LiveFpsScreen(onBack = { navigator.pop() }) }
                             entry<Route.GameHighPerformance>(swipeDismiss = swipeDismiss) { GameHighPerformanceScreen(onBack = { navigator.pop() }) }
@@ -432,7 +431,16 @@ class MainActivity : ComponentActivity() {
                                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://qm.qq.com/cgi-bin/qm/qr?group_code=832577003"))) }
                                     },
                                     onOpenAbout = { navigator.push(Route.About) },
-                                    onStartTempRootTerminal = { navigator.push(Route.Terminal) },
+                                )
+                            }
+                            entry<Route.XianyuRoot>(swipeDismiss = swipeDismiss) {
+                                XianyuTempRootScreen(
+                                    onBack = { navigator.pop() },
+                                    onStartTerminal = { script ->
+                                        XianyuRootSession.pendingScript = script
+                                        navigator.pop()
+                                        navigator.push(Route.Terminal)
+                                    },
                                 )
                             }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }

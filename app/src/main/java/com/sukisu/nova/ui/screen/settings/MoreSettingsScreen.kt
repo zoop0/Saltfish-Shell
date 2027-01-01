@@ -80,8 +80,6 @@ import com.sukisu.nova.ui.component.LanguagePickerDialog
 import com.sukisu.nova.ui.component.AppUpdateChecker
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.screen.about.AuthorProfileSheet
-import com.sukisu.nova.ui.screen.xianyuroot.XianyuRootSession
-import com.sukisu.nova.ui.screen.xianyuroot.XianyuTempRootScreen
 import com.sukisu.nova.ui.util.LocaleHelper
 import com.sukisu.nova.ui.util.findActivity
 import com.sukisu.nova.ui.util.module.LatestVersionInfo
@@ -95,7 +93,6 @@ fun MoreSettingsScreen(
     onOpenRepository: () -> Unit,
     onJoinGroup: () -> Unit,
     onOpenAbout: () -> Unit = {},
-    onStartTempRootTerminal: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var languageDialogVisible by remember { mutableStateOf(false) }
@@ -107,7 +104,6 @@ fun MoreSettingsScreen(
     var captchaDialogVisible by remember { mutableStateOf(false) }
     var emailDialogVisible by remember { mutableStateOf(false) }
     var authorProfileVisible by remember { mutableStateOf(false) }
-    var xianyuRootVisible by remember { mutableStateOf(false) }
     var captchaFirst by remember { mutableStateOf(0) }
     var captchaSecond by remember { mutableStateOf(0) }
     var captchaInput by remember { mutableStateOf("") }
@@ -311,22 +307,6 @@ fun MoreSettingsScreen(
                 )
             }
 
-            MoreSettingsSection("Shell 工具") {
-                MoreSettingsRow(
-                    title = "咸鱼临时 Root",
-                    summary = "KSU 适配 · 临时 Root · 终端自动执行",
-                    icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
-                    trailing = {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    onClick = { xianyuRootVisible = true },
-                )
-            }
-
             MoreSettingsSection(stringResource(R.string.app_settings_section_contact)) {
                 MoreSettingsRow(
                     title = stringResource(R.string.settings_open_source),
@@ -522,22 +502,6 @@ fun MoreSettingsScreen(
             onDismiss = { availableUpdate = null },
             onSkip = { availableUpdate = null },
         )
-    }
-
-    if (xianyuRootVisible) {
-        Dialog(
-            onDismissRequest = { xianyuRootVisible = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            XianyuTempRootScreen(
-                onBack = { xianyuRootVisible = false },
-                onStartTerminal = { script ->
-                    xianyuRootVisible = false
-                    XianyuRootSession.pendingScript = script
-                    onStartTempRootTerminal()
-                },
-            )
-        }
     }
 
     if (authorProfileVisible) {

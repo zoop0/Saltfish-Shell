@@ -2,11 +2,13 @@ package com.sukisu.nova.adbplugin
 
 import android.Manifest
 import android.app.Activity
+import android.graphics.BitmapFactory
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -16,6 +18,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -69,6 +74,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -234,29 +241,37 @@ class ActivationActivity : ComponentActivity() {
     private var intentTick by mutableIntStateOf(0)
     private var autoPort by mutableIntStateOf(-1)
     private var autoMethod by mutableStateOf("")
+    private var themeBackgroundUri by mutableStateOf<String?>(null)
+    private var themePrimary by mutableIntStateOf(-1)
+    private var themeSurface by mutableIntStateOf(-1)
+    private var themeOnSurface by mutableIntStateOf(-1)
+    private var themeOnSurfaceVariant by mutableIntStateOf(-1)
+    private var themeDark by mutableStateOf<Boolean?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readIntent(intent)
         setContent {
-            val dark = isSystemInDarkTheme()
-            val colors = if (dark) {
-                darkColorScheme(
-                    primary = Color(0xFFE8B4AC), onPrimary = Color(0xFF4A1F1B),
-                    primaryContainer = Color(0xFF5A302C), onPrimaryContainer = Color(0xFFFFDAD4),
-                )
-            } else {
-                lightColorScheme(
-                    primary = Color(0xFF8D4A45), onPrimary = Color.White,
-                    primaryContainer = Color(0xFFF3D6D1), onPrimaryContainer = Color(0xFF3B0B08),
-                )
-            }
+            val dark = themeDark ?: isSystemInDarkTheme()
+            val base = if (dark) darkColorScheme() else lightColorScheme()
+            val defaultPrimary = if (dark) Color(0xFFE8B4AC) else Color(0xFF8D4A45)
+            val primary = if (themePrimary != -1) Color(themePrimary) else defaultPrimary
+            val colors = base.copy(
+                primary = primary,
+                onPrimary = if (themePrimary != -1) Color.White else if (dark) Color(0xFF4A1F1B) else Color.White,
+                primaryContainer = if (dark) Color(0xFF5A302C) else Color(0xFFF3D6D1),
+                onPrimaryContainer = if (dark) Color(0xFFFFDAD4) else Color(0xFF3B0B08),
+                surface = if (themeSurface != -1) Color(themeSurface) else base.surface,
+                onSurface = if (themeOnSurface != -1) Color(themeOnSurface) else base.onSurface,
+                onSurfaceVariant = if (themeOnSurfaceVariant != -1) Color(themeOnSurfaceVariant) else base.onSurfaceVariant,
+            )
             MaterialTheme(colorScheme = colors) {
                 PluginActivationScreen(
                     resumeTick = resumeTick,
                     requestTick = intentTick,
                     autoPort = autoPort,
                     autoMethod = autoMethod,
+                    themeBackgroundUri = themeBackgroundUri,
                     onBack = { finish() },
                     onActivated = { data ->
                         setResult(RESULT_OK, data)
@@ -283,6 +298,12 @@ class ActivationActivity : ComponentActivity() {
     private fun readIntent(intent: Intent?) {
         autoPort = intent?.getIntExtra(AdbPairingService.EXTRA_AUTO_PORT, -1) ?: -1
         autoMethod = intent?.getStringExtra(AdbPairingService.EXTRA_AUTO_METHOD).orEmpty()
+        themeBackgroundUri = intent?.getStringExtra("saltfish_theme_background_uri")?.takeIf { it.isNotBlank() }
+        themePrimary = intent?.getIntExtra("saltfish_theme_primary", -1) ?: -1
+        themeSurface = intent?.getIntExtra("saltfish_theme_surface", -1) ?: -1
+        themeOnSurface = intent?.getIntExtra("saltfish_theme_on_surface", -1) ?: -1
+        themeOnSurfaceVariant = intent?.getIntExtra("saltfish_theme_on_surface_variant", -1) ?: -1
+        themeDark = if (intent?.hasExtra("saltfish_theme_dark") == true) intent.getBooleanExtra("saltfish_theme_dark", false) else null
     }
 }
 
@@ -293,6 +314,7 @@ private fun PluginActivationScreen(
     requestTick: Int,
     autoPort: Int,
     autoMethod: String,
+    themeBackgroundUri: String?,
     onBack: () -> Unit,
     onActivated: (Intent) -> Unit,
 ) {
@@ -301,6 +323,13 @@ private fun PluginActivationScreen(
     val client = remember { PluginClient(context) }
     DisposableEffect(Unit) { onDispose { client.unbind() } }
     val prefs = remember { context.getSharedPreferences("saltfish_plugin_activation", Context.MODE_PRIVATE) }
+    val themeBackground = remember(themeBackgroundUri) {
+        themeBackgroundUri?.let { uri ->
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
     var selected by remember {
         mutableStateOf(
             runCatching { ActivationMethod.valueOf(prefs.getString("last_method", "WIRELESS") ?: "WIRELESS") }
@@ -572,18 +601,30 @@ private fun PluginActivationScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("请选择你的激活方式", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
-                    }
-                },
+    Box(modifier = Modifier.fillMaxSize()) {
+        themeBackground?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
             )
-        },
-    ) { insets ->
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.20f)))
+        }
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text("请选择你的激活方式", fontWeight = FontWeight.SemiBold) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        }
+                    },
+                )
+            },
+        ) { insets ->
         Column(
             modifier = Modifier.fillMaxSize().padding(insets)
                 .verticalScroll(rememberScrollState())
@@ -593,7 +634,7 @@ private fun PluginActivationScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f)),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("免 Root · 无需电脑", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -604,7 +645,7 @@ private fun PluginActivationScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)),
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("设备：${Build.MODEL.ifBlank { "Android 设备" }}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -628,7 +669,7 @@ private fun PluginActivationScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("可用方式", modifier = Modifier.padding(6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -671,7 +712,7 @@ private fun PluginActivationScreen(
 
             when (selected) {
                 ActivationMethod.TCP_DIRECT -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("TCP 直连激活", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -683,7 +724,7 @@ private fun PluginActivationScreen(
                     }
                 }
                 ActivationMethod.ROOT_DEBUG -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Root 调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(rootProbeText ?: "点击下方按钮执行真实 su 扫描；未检测到 Root 会如实提示。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -695,7 +736,7 @@ private fun PluginActivationScreen(
                     }
                 }
                 ActivationMethod.NO_DEBUG -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("免调试激活（Stellar 配对服务）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("1. 开启插件的无障碍服务（仅用于读取系统配对弹窗里的 6 位配对码）\n2. 点击开始后打开系统无线调试并点击“使用配对码配对设备”\n3. 无障碍抓码后交给 Stellar AdbPairingService 配对，成功后自动回到本页连接", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -706,7 +747,7 @@ private fun PluginActivationScreen(
                     }
                 }
                 ActivationMethod.WIRELESS -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Stellar 无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("流程：检测无线调试 → mDNS 发现端口 → 已授权直接连接；未授权则启动 Stellar AdbPairingService → 配对 → 自动搜索连接端口 → AdbClient 校验 uid=2000。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -751,6 +792,7 @@ private fun PluginActivationScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
     }
 }
 

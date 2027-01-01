@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 性能提升（聚合页）：一个按钮一次性开启全部性能类优化
- * （固定性能模式 / 动画加速 0.5x / 内存清理 / 显示缩放 85%），
+ * （固定性能模式 / 动画加速 0.5x / 显示缩放 85%），
  * 每一步都真实执行 UID 2000 Shell 命令并读回校验，失败或本机不支持会如实写入结果列表。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,7 +52,6 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var logLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var displayState by remember { mutableStateOf<DisplayState?>(null) }
-    var memText by remember { mutableStateOf<String?>(null) }
     var animScale by remember { mutableStateOf<Float?>(null) }
     var perfModeOn by remember { mutableStateOf(false) }
     var customAnimInput by remember { mutableStateOf("") }
@@ -60,9 +59,6 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
 
     suspend fun refresh() {
         runCatching { DisplayScaleManager.read() }.onSuccess { displayState = it }
-        runCatching { MemoryInfoReader.read() }.onSuccess {
-            memText = "可用 ${it.second / 1024} MB / 共 ${it.first / 1024} MB"
-        }
         runCatching {
             ShellCommandExecutor.execute("settings get global window_animation_scale").trim().toFloatOrNull()
         }.onSuccess { animScale = it }
@@ -100,13 +96,6 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
             animScale = 0.5f
         }.onSuccess { lines.add("✓ 动画加速：已设为 0.5x") }
             .onFailure { lines.add("✗ 动画加速：${it.message ?: "失败"}") }
-        runCatching {
-            val before = MemoryInfoReader.read().second
-            MemoryCleaner.clean()
-            val after = MemoryInfoReader.read().second
-            (after - before).coerceAtLeast(0L) / 1024
-        }.onSuccess { lines.add("✓ 内存清理：已清理，可用内存约 +$it MB") }
-            .onFailure { lines.add("✗ 内存清理：${it.message ?: "失败"}") }
         runCatching {
             val st = DisplayScaleManager.read()
             DisplayScaleManager.apply(st, 85)
@@ -164,7 +153,7 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("一键开启全部性能优化", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "包含：固定性能模式（若设备支持）、动画加速（0.5x）、内存清理、显示缩放（85%）。每一步都通过 Shell（UID 2000）真实执行并读回校验。",
+                        "包含：固定性能模式（若设备支持）、动画加速（0.5x）、显示缩放（85%）。每一步都通过 Shell（UID 2000）真实执行并读回校验。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -264,29 +253,6 @@ fun PerformanceBoostScreen(onBack: () -> Unit) {
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("应用自定义动画速度") }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("内存清理", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(memText ?: "内存信息读取中…", style = MaterialTheme.typography.bodySmall)
-                    Button(
-                        onClick = {
-                            runBlock("内存清理") {
-                                val before = MemoryInfoReader.read().second
-                                MemoryCleaner.clean()
-                                val after = MemoryInfoReader.read().second
-                                val freedMb = (after - before).coerceAtLeast(0L) / 1024
-                                listOf("✓ 已清理后台进程与缓存，可用内存约 +$freedMb MB")
-                            }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("清理内存") }
                 }
             }
 
