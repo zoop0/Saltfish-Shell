@@ -33,6 +33,7 @@ fun BottomBarMaterial(
     backdrop: Backdrop,
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
+    bottomBarStyle: BottomBarStyle = BottomBarStyleRepository.Default,
 ) {
     val mainPagerState = LocalMainPagerState.current
     val bottomBarIcons = rememberBottomBarIconPaths()
@@ -66,6 +67,7 @@ fun BottomBarMaterial(
         contentColor = MaterialTheme.colorScheme.onSurface,
         accentColor = MaterialTheme.colorScheme.primary,
         isDark = isInDarkTheme(),
+        bottomBarStyle = bottomBarStyle,
     )
 }
 

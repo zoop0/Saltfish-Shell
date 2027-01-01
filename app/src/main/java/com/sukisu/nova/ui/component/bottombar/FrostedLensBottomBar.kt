@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
@@ -53,14 +55,19 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -93,8 +100,23 @@ fun FrostedLensBottomBar(
     contentColor: Color,
     accentColor: Color,
     isDark: Boolean = false,
+    bottomBarStyle: BottomBarStyle = BottomBarStyleRepository.Default,
 ) {
     if (tabs.isEmpty()) return
+    val festival = bottomBarStyle.isActive
+    val showTabs = !festival || bottomBarStyle.showTabs
+    val showGreeting = festival && bottomBarStyle.showText && bottomBarStyle.text.isNotBlank()
+    val context = LocalContext.current
+    val imagePainter = if (festival && bottomBarStyle.hasImage) {
+        rememberAsyncImagePainter(
+            ImageRequest.Builder(context)
+                .data(bottomBarStyle.imageUrl)
+                .crossfade(true)
+                .build()
+        )
+    } else {
+        null
+    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (navBottom > 0.dp) navBottom + 8.dp else 22.dp
     val dockShape = RoundedCornerShape(36.dp)
@@ -111,6 +133,20 @@ fun FrostedLensBottomBar(
             containerColor.copy(alpha = if (isDark) 0.34f else 0.22f),
             containerColor.copy(alpha = if (isDark) 0.27f else 0.16f),
             Color.White.copy(alpha = if (isDark) 0.10f else 0.24f),
+        ),
+    )
+    val festiveBrush = Brush.verticalGradient(
+        listOf(
+            Color(0xFF3478F6),
+            Color(0xFF1F55C9),
+            Color(0xFF143A9A),
+        ),
+    )
+    val festiveBorderBrush = Brush.linearGradient(
+        listOf(
+            Color(0xFFFFE680).copy(alpha = 0.92f),
+            Color.White.copy(alpha = 0.46f),
+            Color(0xFFFFD60A).copy(alpha = 0.64f),
         ),
     )
 
@@ -132,13 +168,16 @@ fun FrostedLensBottomBar(
         ) {
             val density = LocalDensity.current
             val cellWidth: Dp = maxWidth / tabs.size
-            val dockHeight = 68.dp
+            val stackedGreeting = showGreeting && showTabs
+            val dockHeight = if (stackedGreeting) 90.dp else 68.dp
+            val tabsHeight = if (stackedGreeting) 58.dp else dockHeight
             val pillWidth = minOf(64.dp, cellWidth * 0.84f)
-            val pillHeight = 54.dp
+            val pillHeight = if (stackedGreeting) 46.dp else 54.dp
             val cellWidthPx = with(density) { cellWidth.toPx() }
             val pillWidthPx = with(density) { pillWidth.toPx() }
             val pillHeightPx = with(density) { pillHeight.toPx() }
             val dockHeightPx = with(density) { dockHeight.toPx() }
+            val tabsHeightPx = with(density) { tabsHeight.toPx() }
 
             fun tabCenter(index: Int): Float = cellWidthPx * (index + 0.5f)
 
@@ -192,13 +231,72 @@ fun FrostedLensBottomBar(
                         ambientColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.16f),
                         spotColor = Color.Black.copy(alpha = if (isDark) 0.36f else 0.16f),
                     )
-                    .clip(dockShape)
-                    .background(dockBrush, dockShape)
-                    .border(1.15.dp, dockBorderBrush, dockShape),
-            )
+                    .clip(dockShape),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(if (festival) festiveBrush else dockBrush, dockShape)
+                )
+                imagePainter?.let { painter ->
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                if (festival) {
+                    // Keep a gentle blue glass tint over uploaded artwork so the white tab icons stay legible.
+                    if (imagePainter != null) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color(0xFF1F55C9).copy(alpha = 0.22f),
+                                            Color(0xFF143A9A).copy(alpha = 0.36f),
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .border(1.15.dp, if (festival) festiveBorderBrush else dockBorderBrush, dockShape)
+                )
+            }
 
-            Canvas(modifier = Modifier.fillMaxWidth().height(dockHeight)) {
-                val cy = dockHeightPx / 2f
+            if (showGreeting) {
+                Text(
+                    text = bottomBarStyle.text,
+                    color = bottomBarStyle.textColor,
+                    fontSize = if (stackedGreeting) 15.sp else 16.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        shadow = Shadow(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            offset = Offset(0f, 1.5f),
+                            blurRadius = 3f,
+                        )
+                    ),
+                    modifier = Modifier
+                        .align(if (stackedGreeting) Alignment.TopCenter else Alignment.Center)
+                        .padding(horizontal = 14.dp)
+                        .padding(top = if (stackedGreeting) 5.dp else 0.dp),
+                )
+            }
+
+            if (showTabs) Canvas(modifier = Modifier.fillMaxWidth().height(dockHeight)) {
+                val cy = if (stackedGreeting) dockHeightPx - tabsHeightPx / 2f else dockHeightPx / 2f
                 val mainCx = mainX.value
                 val p = merge.value
                 val pillHalfW = pillWidthPx / 2f
@@ -330,10 +428,11 @@ fun FrostedLensBottomBar(
                 )
             }
 
-            Row(
+            if (showTabs) Row(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(dockHeight)
+                    .height(tabsHeight)
                     .selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -357,13 +456,17 @@ fun FrostedLensBottomBar(
                             icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             iconPath = tab.iconPath,
                             contentDescription = tab.label,
-                            tint = if (selected) contentColor else contentColor.copy(alpha = 0.66f),
+                            tint = if (festival) {
+                                if (selected) Color.White else Color.White.copy(alpha = 0.72f)
+                            } else {
+                                if (selected) contentColor else contentColor.copy(alpha = 0.66f)
+                            },
                             size = if (selected) 25.dp else 23.dp,
                         )
                         if (selected) {
                             Text(
                                 text = tab.label,
-                                color = accentColor,
+                                color = if (festival) bottomBarStyle.textColor else accentColor,
                                 fontSize = 10.sp,
                                 lineHeight = 12.sp,
                                 fontWeight = FontWeight.Bold,

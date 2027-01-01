@@ -164,6 +164,7 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
   <div class="tabs" id="tabs">
     <button data-tab="upload" class="on">发布更新</button>
     <button data-tab="announcement">公告</button>
+    <button data-tab="bottombar">底部栏</button>
     <button data-tab="stable">正式版（手动）</button>
     <button data-tab="beta">测试版（手动）</button>
     <button data-tab="instructions">指令商店</button>
@@ -214,6 +215,40 @@ footer{max-width:900px;margin:0 auto;padding:0 16px 34px;color:var(--muted);font
     <label>标题</label><input id="annTitle" placeholder="公告标题">
     <label>正文</label><textarea id="annBody" placeholder="公告正文，可换行"></textarea>
     <div class="btns"><button class="primary" data-submit="announcement">提交到后台</button><button class="secondary" data-copy="announcement">复制提交内容</button></div>
+  </div>
+
+  <div class="card hidden" id="panel-bottombar">
+    <h2>底部栏（实时生效）</h2>
+    <p class="lead">控制 App 最底部导航栏的外观。保存后 App 约 10 秒内自动刷新，无需更新版本。新春特别版默认使用蓝色底栏 + 黄色“新年快乐！”。</p>
+    <label>底栏模式</label>
+    <select id="bbEnabled">
+      <option value="true">新春 / 自定义底栏</option>
+      <option value="false">恢复默认底栏</option>
+    </select>
+    <label>文字内容</label>
+    <input id="bbText" maxlength="40" value="新年快乐！" placeholder="新年快乐！">
+    <div class="row">
+      <div><label>文字颜色（#RRGGBB）</label><input id="bbColor" maxlength="9" value="#FFD60A" placeholder="#FFD60A"></div>
+      <div><label>显示文字</label><select id="bbShowText"><option value="true">显示</option><option value="false">隐藏文字</option></select></div>
+    </div>
+    <label>显示底部导航按钮</label>
+    <select id="bbShowTabs">
+      <option value="true">保留底部导航按钮（推荐）</option>
+      <option value="false">只显示自定义 UI（隐藏导航按钮）</option>
+    </select>
+    <label>底栏背景图 URL（可选，上传后自动填充）</label>
+    <input id="bbImage" placeholder="https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/docs/...">
+    <label>上传底栏 UI 图片（可选）</label>
+    <input id="bbImageFile" type="file" accept="image/*">
+    <label>GitHub Token（仅上传图片时需要，不保存）</label>
+    <input id="bbToken" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 GitHub Token；只保存在当前页面内存">
+    <div class="btns">
+      <button class="primary" id="bbSaveBtn" type="button">保存底栏设置</button>
+      <button class="secondary" id="bbResetBtn" type="button">恢复默认底栏</button>
+      <button class="secondary" id="bbUploadBtn" type="button">上传图片到仓库</button>
+    </div>
+    <div class="status-box" id="bbState">正在读取底栏配置…</div>
+    <p class="muted small">说明：背景图会适配圆角底栏并保留一层淡蓝玻璃；若关闭“显示底部导航按钮”，自定义图片需要自行包含可理解的界面提示。保存设置不需要 GitHub Token，Token 只用于把图片上传到仓库。</p>
   </div>
 
   <div class="card hidden" id="panel-stable">
@@ -333,6 +368,7 @@ let currentTab = "upload";
 let submitting = "";
 let instructionItems = [];
 let categoryItems = [];
+let currentAnnouncement = null;
 
 function sleepMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
@@ -780,7 +816,7 @@ function switchTab(tab) {
   currentTab = tab;
   submitting = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ["upload", "announcement", "stable", "beta", "instructions", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
+  ["upload", "announcement", "bottombar", "stable", "beta", "instructions", "reserved"].forEach(t => $("panel-" + t).classList.toggle("hidden", t !== tab));
   try { updatePreview(); } catch (_) {}
 }
 
@@ -803,6 +839,7 @@ async function loadState() {
   try {
     const state = await tianaFetch("/state");
     ann = state.announcement || null;
+    currentAnnouncement = ann;
     stable = state.stable || null;
     beta = state.beta || null;
     instructions = Array.isArray(state.instructions) ? state.instructions : [];
@@ -815,6 +852,7 @@ async function loadState() {
       getJson("app-update-beta.json", null)
     ]);
     ann = fallbackAnn; stable = fallbackStable; beta = fallbackBeta;
+    currentAnnouncement = ann;
   }
   reserved = await getJson("community/admin-config.json", null);
   if (ann) {
@@ -823,6 +861,7 @@ async function loadState() {
     $("annTitle").value = ann.title || "";
     $("annBody").value = ann.body || "";
   }
+  fillBottomBar(ann && ann.bottomBar ? ann.bottomBar : null);
   fillUpdate("stable", stable);
   fillUpdate("beta", beta);
   if (reserved) {
@@ -837,7 +876,8 @@ async function loadState() {
     "公告：" + (ann && ann.status === "published" ? "发布中《" + (ann.title || "") + "》" : "已关闭") +
     " ｜ 正式版：" + (stable && stable.status === "published" ? (stable.versionName || "已发布") : "已关闭") +
     " ｜ 测试版：" + (beta && beta.status === "published" ? (beta.versionName || "已发布") : "已关闭") +
-    " ｜ 指令商店：" + instructions.length + " 条";
+    " ｜ 指令商店：" + instructions.length + " 条" +
+    " ｜ 底部栏：" + (ann && ann.bottomBar && ann.bottomBar.enabled === false ? "默认底栏" : (ann && ann.bottomBar && ann.bottomBar.imageUrl ? "自定义图片" : "新春文字"));
   switchTab(currentTab);
 }
 
@@ -846,11 +886,108 @@ if ($("insCancelEditBtn")) $("insCancelEditBtn").addEventListener("click", () =>
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 document.querySelectorAll("[data-submit]").forEach(b => b.addEventListener("click", () => submit(b.dataset.submit)));
 document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => copyPayload(b.dataset.copy)));
-["upload", "announcement", "stable", "beta", "instructions", "reserved"].forEach(k => {
+["upload", "announcement", "bottombar", "stable", "beta", "instructions", "reserved"].forEach(k => {
   const panel = $("panel-" + k);
   if (!panel) return;
   panel.addEventListener("input", () => { submitting = currentTab; try { updatePreview(); } catch (_) {} });
 });
+
+/* ---------- 底部栏实时配置 ---------- */
+function fillBottomBar(bb) {
+  const b = bb && typeof bb === "object" ? bb : null;
+  $("bbEnabled").value = b ? (b.enabled === false ? "false" : "true") : "true";
+  $("bbText").value = (b && b.text) || "新年快乐！";
+  $("bbColor").value = (b && b.textColor) || "#FFD60A";
+  $("bbShowText").value = b && b.showText === false ? "false" : "true";
+  $("bbShowTabs").value = b && b.showTabs === false ? "false" : "true";
+  $("bbImage").value = (b && b.imageUrl) || "";
+  $("bbState").className = "status-box";
+  $("bbState").textContent = b ? "已读取当前底栏配置。" : "当前使用默认新春底栏（蓝色底栏 + 黄色“新年快乐！”）。";
+}
+async function saveBottomBar(forceEnabled) {
+  try {
+    const enabled = forceEnabled === undefined ? $("bbEnabled").value === "true" : forceEnabled;
+    const text = ($("bbText").value || "").trim() || "新年快乐！";
+    let color = ($("bbColor").value || "#FFD60A").trim();
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error("文字颜色必须是 #RRGGBB 格式，例如 #FFD60A");
+    color = color.toUpperCase();
+    const imageUrl = ($("bbImage").value || "").trim();
+    if (imageUrl && !/^https:\/\//i.test(imageUrl)) throw new Error("背景图 URL 必须以 https:// 开头");
+    const base = currentAnnouncement && typeof currentAnnouncement === "object" ? currentAnnouncement : {
+      schema: 1, status: "disabled", id: "", title: "", body: "", publishedAt: null
+    };
+    const payload = {
+      ...base,
+      schema: 1,
+      bottomBar: {
+        enabled: enabled,
+        text: text,
+        textColor: color,
+        showText: $("bbShowText").value === "true",
+        showTabs: $("bbShowTabs").value === "true",
+        imageUrl: imageUrl,
+        updatedAt: new Date().toISOString()
+      }
+    };
+    $("bbSaveBtn").disabled = true;
+    $("bbState").className = "status-box";
+    $("bbState").textContent = enabled ? "正在保存底栏配置…" : "正在恢复默认底栏…";
+    await tianaFetch("/announcement", {method: "POST", body: payload});
+    $("bbState").className = "status-box good";
+    $("bbState").textContent = enabled ? "✅ 底栏已保存，App 约 10 秒内自动刷新。" : "✅ 已恢复默认底栏，App 约 10 秒内自动刷新。";
+    showResult(enabled ? "底部栏已更新" : "已恢复默认底栏", "配置已写入永久后台，已打开的 App 会自动轮询并实时刷新底部栏。", true);
+    await loadState();
+  } catch (e) {
+    $("bbState").className = "status-box bad";
+    $("bbState").textContent = "保存失败：" + (e.message || String(e));
+    showResult("底部栏保存失败", e.message || String(e), false);
+  } finally {
+    $("bbSaveBtn").disabled = false;
+  }
+}
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || "");
+      const idx = text.indexOf(",");
+      resolve(idx >= 0 ? text.slice(idx + 1) : text);
+    };
+    reader.onerror = () => reject(reader.error || new Error("读取图片失败"));
+    reader.readAsDataURL(file);
+  });
+}
+async function uploadBottomBarImage() {
+  const file = $("bbImageFile").files && $("bbImageFile").files[0];
+  const token = ($("bbToken").value || "").trim();
+  if (!file) { $("bbState").className = "status-box bad"; $("bbState").textContent = "请先选择要上传的底栏 UI 图片。"; return; }
+  if (!token) { $("bbState").className = "status-box bad"; $("bbState").textContent = "上传图片需要填写 GitHub Token（仅保存在当前页面内存，不会上传到后台）。"; return; }
+  if (file.size > 8 * 1024 * 1024) { $("bbState").className = "status-box bad"; $("bbState").textContent = "图片不能超过 8 MB，请压缩后再上传。"; return; }
+  try {
+    $("bbUploadBtn").disabled = true;
+    $("bbState").className = "status-box";
+    $("bbState").textContent = "正在上传图片到开源仓库…";
+    const mimeExt = (file.type || "").includes("png") ? "png" : (file.type || "").includes("webp") ? "webp" : (file.type || "").includes("gif") ? "gif" : "jpg";
+    const path = "docs/bottom-bar/bottom-bar-" + Date.now() + "." + mimeExt;
+    const content = await fileToBase64(file);
+    const res = await githubApi("/contents/" + path, token, {
+      method: "PUT",
+      body: {message: "chore: upload bottom bar UI artwork", content: content}
+    });
+    const url = (res && res.content && res.content.download_url) || ("https://raw.githubusercontent.com/zoop0/Saltfish-Shell/master/" + path);
+    $("bbImage").value = url;
+    $("bbState").className = "status-box good";
+    $("bbState").textContent = "✅ 图片已上传，URL 已填入。点击「保存底栏设置」后 App 约 10 秒内切换。";
+  } catch (e) {
+    $("bbState").className = "status-box bad";
+    $("bbState").textContent = "上传失败：" + (e.message || String(e));
+  } finally {
+    $("bbUploadBtn").disabled = false;
+  }
+}
+if ($("bbSaveBtn")) $("bbSaveBtn").addEventListener("click", () => saveBottomBar());
+if ($("bbResetBtn")) $("bbResetBtn").addEventListener("click", () => saveBottomBar(false));
+if ($("bbUploadBtn")) $("bbUploadBtn").addEventListener("click", uploadBottomBarImage);
 
 /* ---------- 主后台 APK 文件上传 ---------- */
 function formatBytes(bytes) {

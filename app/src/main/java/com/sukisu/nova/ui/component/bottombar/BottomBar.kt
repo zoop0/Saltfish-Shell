@@ -128,9 +128,10 @@ fun BottomBar(
     navigationBadge: NavigationBadgeState,
     modifier: Modifier = Modifier,
 ) {
+    val style = rememberBottomBarStyle()
     when (LocalUiMode.current) {
-        UiMode.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
-        UiMode.Material -> BottomBarMaterial(backdrop, navigationBadge, modifier)
+        UiMode.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier, style)
+        UiMode.Material -> BottomBarMaterial(backdrop, navigationBadge, modifier, style)
     }
 }
 

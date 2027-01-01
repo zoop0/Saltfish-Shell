@@ -26,6 +26,7 @@ fun BottomBarMiuix(
     backdrop: Backdrop,
     navigationBadge: NavigationBadgeState,
     modifier: Modifier,
+    bottomBarStyle: BottomBarStyle = BottomBarStyleRepository.Default,
 ) {
     val mainState = LocalMainPagerState.current
     val bottomBarIcons = rememberBottomBarIconPaths()
@@ -54,6 +55,7 @@ fun BottomBarMiuix(
         contentColor = MiuixTheme.colorScheme.onSurface,
         accentColor = MiuixTheme.colorScheme.primary,
         isDark = isInDarkTheme(),
+        bottomBarStyle = bottomBarStyle,
     )
 }
 

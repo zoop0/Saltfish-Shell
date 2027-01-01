@@ -22,7 +22,7 @@ data class RemoteAnnouncement(
 ) {
     /** Changes whenever the backend edits the announcement, even if the id stays the same. */
     fun signature(): String {
-        val raw = "$id\u001f$title\u001f$body\u001f$publishedAt\u001f$updatedAt"
+        val raw = "$id\u001f$title\u001f$body\u001f$publishedAt"
         return MessageDigest.getInstance("SHA-256")
             .digest(raw.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
