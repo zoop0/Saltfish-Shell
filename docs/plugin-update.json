@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10110,
-  "versionName": "1.1.10",
+  "versionCode": 10111,
+  "versionName": "1.1.11",
   "apiVersion": 1,
   "minAppVersionCode": 42694,
-  "title": "ADB 服务插件 1.1.10",
-  "changelog": "修复无线调试配对：TLS 改用随包 Conscrypt Provider，解决 exportKeyingMaterial 因系统/内置 Conscrypt socket 类型不一致而必定配对失败的问题；mDNS/配对发现等待恢复 Stellar 原版 50 秒预算，失败后自动重新发现新端口；激活页新增可编辑配对端口 + 6 位配对码，自动检测 _adb-tls-pairing._tcp 后可直接配对并连接；新增插件前台保活服务（Wi-Fi/MulticastLock + 8 秒真实 id 校验 + 自动重连 + 划掉任务/开机恢复）；激活成功后即时停止配对通知服务；保留主题读取与点击才检查更新。",
-  "url": "https://aka.doubaocdn.com/s/ULJmQMogX5",
-  "sha256": "1cdb05749cccb7eb51dce62dabe990ecc99da01df126a48fb0f865a0aaa8fe1f",
-  "sizeBytes": 42542245,
-  "publishedAt": "2027-01-01T10:10:00Z"
+  "title": "ADB 服务插件 1.1.11",
+  "changelog": "① 无线调试页改用 Stellar v1.1 原版 StarterScreen/StarterViewModel 四步 Root 或八步无线流程：自动检测端口、mDNS 发现配对服务、通知栏输入配对码、TLS 配对、自动连接校验 uid=2000、自动检测/启动主应用内嵌 Stellar 服务并等待 stellar_server 进程；② 修复 JNI_OnLoad 未注册插件包名 PairingContext 导致配对必然失败的致命问题；③ 激活成功后广播真实激活结果（Root/越狱或 ADB Shell、uid、host、port、型号、方式、是否永久）并自动关闭激活页；④ 新增“使用 Shizuku 激活”Shell 功能入口；⑤ 授权应用页自动识别 Stellar 应用与 Shizuku 兼容应用，按需展示允许/询问，不额外索取特殊权限。",
+  "url": "https://aka.doubaocdn.com/s/Q3AbumBVVK",
+  "sha256": "5339a26ae68f2315653986b3cc4a426a3f8dc3e0bef861c71d6034fd85f54579",
+  "sizeBytes": 42819514,
+  "publishedAt": "2027-01-02T02:35:00+08:00"
 }

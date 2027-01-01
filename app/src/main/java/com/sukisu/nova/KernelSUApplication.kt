@@ -17,6 +17,7 @@ import com.sukisu.nova.ai.host.ManagerAiHost
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.RootAccess
 import com.sukisu.nova.adb.ShizukuShell
+import com.sukisu.nova.adb.StellarCompatService
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
@@ -149,6 +150,7 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
                     .putString("transport", "root")
                     .putInt("shell_uid", 0)
                     .apply()
+                StellarCompatService.ensureRunningAsync(this@KernelSUApplication)
             } else {
                 AdbSessionManager.close()
                 prefs.edit()
@@ -165,6 +167,7 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
                 if (uid == 2000 || uid == 0) {
                     AdbSessionManager.installShizukuSession()
                     prefs.edit().putInt("shell_uid", uid).apply()
+                    StellarCompatService.ensureRunningAsync(this@KernelSUApplication)
                     return@withContext
                 }
             }
@@ -200,5 +203,6 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
             return
         }
         AdbSessionManager.installPluginSession()
+        StellarCompatService.ensureRunningAsync(this@KernelSUApplication)
     }
 }

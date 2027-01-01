@@ -74,6 +74,11 @@
         android:theme="@style/Theme.KernelSU"
         tools:targetApi="R">
         <provider
+            android:name=".adb.RootActivationProvider"
+            android:authorities="com.sukisu.nova.rootact"
+            android:exported="true"
+            android:permission="com.sukisu.nova.permission.BIND_ADB_PLUGIN" />
+        <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:multiprocess="false"
@@ -90,6 +95,18 @@
         <meta-data
             android:name="roro.stellar.permissions"
             android:value="stellar" />
+        <activity
+            android:name=".adb.StellarPermissionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:theme="@style/Theme.KernelSU">
+            <intent-filter>
+                <action android:name="com.sukisu.nova.intent.action.REQUEST_PERMISSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

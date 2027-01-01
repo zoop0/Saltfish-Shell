@@ -125,11 +125,16 @@ class StellarCompatProvider : ContentProvider() {
         val ctx = context ?: return null
         return when (method) {
             "loadConfig" -> Bundle().apply {
-                putString("configJson", StellarCompatConfig.buildConfigJson(ctx))
+                val json = runCatching { StellarCompatConfig.buildConfigJson(ctx) }
+                    .getOrElse { runCatching { StellarCompatConfig.loadConfigJson(ctx) }.getOrDefault("{}") }
+                putString("configJson", json)
             }
             // Manager decisions are the source of truth; accept and ignore server write-backs.
             "saveConfig" -> Bundle()
-            "sendBinder" -> Bundle()
+            "sendBinder" -> {
+                StellarManagerBridge.onBinderReceived(extras)
+                Bundle().apply { putBoolean("ok", true) }
+            }
             "clearLogs" -> Bundle()
             "saveLog" -> Bundle()
             else -> Bundle()

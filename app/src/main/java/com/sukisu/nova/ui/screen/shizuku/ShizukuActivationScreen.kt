@@ -57,6 +57,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.sukisu.nova.adb.AdbSessionManager
 import com.sukisu.nova.adb.ShizukuShell
+import com.sukisu.nova.adb.StellarCompatService
 import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.ui.theme.LocalBackgroundImagePath
 import java.io.File
@@ -121,6 +122,7 @@ fun ShizukuActivationScreen(onBack: () -> Unit) {
                     .putString("last_method", "SHIZUKU")
                     .apply()
                 ShellUptime.start(prefs, bootCount)
+                StellarCompatService.ensureRunningAsync(context.applicationContext)
                 activeUid = uid
                 status = "Shizuku 激活成功 · uid=$uid · 终端、授权应用与 Shell 功能已可用"
                 Toast.makeText(context, "Shizuku 激活成功", Toast.LENGTH_SHORT).show()

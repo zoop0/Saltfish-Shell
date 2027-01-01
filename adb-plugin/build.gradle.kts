@@ -67,8 +67,8 @@ android {
         applicationId = "com.sukisu.nova.adbplugin"
         minSdk = androidMinSdkVersion
         targetSdk = androidTargetSdkVersion
-        versionCode = 10110
-        versionName = "1.1.10"
+        versionCode = 10111
+        versionName = "1.1.11"
     }
 
     buildFeatures {
@@ -108,7 +108,7 @@ android {
 }
 
 base {
-    archivesName.set("Saltfish_ADB_Plugin_1.1.10")
+    archivesName.set("Saltfish_ADB_Plugin_1.1.11")
 }
 
 androidComponents {
@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material.icons.core)
+    implementation(files("libs/material-icons-stellar.jar"))
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.navigationevent.compose)

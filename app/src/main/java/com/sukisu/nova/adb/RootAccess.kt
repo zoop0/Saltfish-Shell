@@ -214,6 +214,7 @@ object RootActivation {
                 .putInt("shell_uid", 0)
                 .apply()
             ShellUptime.start(prefs, bootCount)
+            StellarCompatService.ensureRunningAsync(context)
             probe.mode
         }
     }
@@ -234,5 +235,6 @@ object RootSessionMarker {
             .putInt("shell_uid", 0)
             .apply()
         ShellUptime.start(prefs, bootCount)
+        StellarCompatService.ensureRunningAsync(context)
     }
 }

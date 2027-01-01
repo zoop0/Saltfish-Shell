@@ -1,5 +1,7 @@
 package com.sukisu.nova.adbplugin
 
+import com.sukisu.nova.adbplugin.stellar.StarterActivation
+import com.sukisu.nova.adbplugin.stellar.StarterScreen
 import android.Manifest
 import android.app.Activity
 import android.graphics.BitmapFactory
@@ -413,6 +415,19 @@ private fun PluginActivationScreen(
     var pairingCode by remember { mutableStateOf("") }
     var pairingBusy by remember { mutableStateOf(false) }
     var pairingMessage by remember { mutableStateOf("点击“自动检测配对端口”，或填写系统配对弹窗中的端口与 6 位配对码") }
+    var starterRequest by remember { mutableStateOf<StarterRequest?>(null) }
+    var pendingActivation by remember { mutableStateOf<StarterActivation?>(null) }
+
+    LaunchedEffect(autoPort, autoMethod) {
+        if (autoPort > 0) {
+            starterRequest = StarterRequest(
+                isRoot = false,
+                host = "127.0.0.1",
+                port = autoPort,
+                method = autoMethod.ifBlank { "WIRELESS" },
+            )
+        }
+    }
 
     LaunchedEffect(resumeTick) {
         accessibilityEnabled = PairingCodeAccessibilityService.isEnabled(context)
@@ -729,21 +744,50 @@ private fun PluginActivationScreen(
     fun startSelected() {
         prefs.edit().putString("last_method", selected.key).apply()
         when (selected) {
-            ActivationMethod.WIRELESS -> startWirelessFlow(ActivationMethod.WIRELESS)
+            ActivationMethod.WIRELESS -> {
+                starterRequest = StarterRequest(false, null, 0, "WIRELESS")
+            }
             ActivationMethod.NO_DEBUG -> {
-                if (!PairingCodeAccessibilityService.isEnabled(context)) {
-                    status = "请先开启插件的无障碍服务（自动读取配对码）"
-                    openAccessibilitySettings()
-                } else {
-                    // 直接按 Stellar 配对服务启动；先尝试连接已授权端口，没有则自动进入配对。
-                    startWirelessFlow(ActivationMethod.NO_DEBUG)
-                }
+                starterRequest = StarterRequest(false, null, 0, "NO_DEBUG")
             }
             ActivationMethod.TCP_DIRECT -> startTcpConnect()
-            ActivationMethod.ROOT_DEBUG -> probeRootAndActivate(activate = true)
+            ActivationMethod.ROOT_DEBUG -> {
+                starterRequest = StarterRequest(true, null, 0, "ROOT_DEBUG")
+            }
             ActivationMethod.PC_CODE -> openMainGuide(context, "pc_code")
             ActivationMethod.PC_TOOL -> openMainGuide(context, "pc_tool")
         }
+    }
+
+    val activeStarter = starterRequest
+    if (activeStarter != null) {
+        StarterScreen(
+            isRoot = activeStarter.isRoot,
+            host = activeStarter.host,
+            port = activeStarter.port,
+            hasSecureSettings = false,
+            onClose = {
+                val activation = pendingActivation
+                if (activation != null) {
+                    finishActivated(
+                        backend = if (activeStarter.isRoot) {
+                            if (activation.permanent) "root" else "jailbreak"
+                        } else "adb_shell",
+                        uid = activation.uid,
+                        host = activation.host,
+                        port = activation.port,
+                        model = activation.model,
+                        method = activeStarter.method,
+                        permanent = activation.permanent,
+                    )
+                } else {
+                    starterRequest = null
+                    onBack()
+                }
+            },
+            onActivated = { pendingActivation = it },
+        )
+        return
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1004,3 +1048,10 @@ private fun openMainGuide(context: Context, route: String) {
     runCatching { context.startActivity(intent) }
     (context as? Activity)?.finish()
 }
+
+private data class StarterRequest(
+    val isRoot: Boolean,
+    val host: String?,
+    val port: Int,
+    val method: String,
+)

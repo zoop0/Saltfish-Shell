@@ -47,5 +47,6 @@ object ActivationResult {
             .putString("last_device_model", model)
             .apply()
         ShellUptime.start(prefs, bootCount)
+        StellarCompatService.ensureRunningAsync(context)
     }
 }

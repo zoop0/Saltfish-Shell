@@ -234,8 +234,22 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
             {"nativeDestroy",     "(J)V",    (void *) PairingContext_Destroy},
     };
 
-    env->RegisterNatives(env->FindClass("com/sukisu/nova/adb/PairingContext"), methods_PairingContext,
-                         sizeof(methods_PairingContext) / sizeof(JNINativeMethod));
+    const char *pairingClasses[] = {
+            "com/sukisu/nova/adb/PairingContext",
+            "com/sukisu/nova/stellaradb/PairingContext",
+            "com/sukisu/nova/adbplugin/PairingContext",
+    };
+    for (const char *className : pairingClasses) {
+        jclass clazz = env->FindClass(className);
+        if (clazz == nullptr) {
+            if (env->ExceptionCheck()) env->ExceptionClear();
+            continue;
+        }
+        jint rc = env->RegisterNatives(clazz, methods_PairingContext,
+                                       sizeof(methods_PairingContext) / sizeof(JNINativeMethod));
+        if (rc != 0 && env->ExceptionCheck()) env->ExceptionClear();
+        env->DeleteLocalRef(clazz);
+    }
 
     return JNI_VERSION_1_6;
 }

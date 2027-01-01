@@ -1,0 +1,60 @@
+name: Sync Saltfish 42665
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-42665.yml
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BASE: https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com
+      TOKEN: tia_1iK1p4kInNCGctjcY1sOwN4XUs8ydUxSvwoOoFB9jItU
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Download changed source bundle and apply
+        run: |
+          curl -fsSL --max-time 90 --retry 4 -H "Authorization: Bearer $TOKEN" "$BASE/apk/saltfish_src_42665.apk?part=0" -o /tmp/bundle.tar.gz
+          echo "f16f765a5ef0dae2bd38ebd37df85069889a95f150313eba92484ce4e4b1a2f5  /tmp/bundle.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/bundle.tar.gz -C .
+      - name: Download 42665 APK parts and verify
+        run: |
+          mkdir -p /tmp/apk docs/admin/apk
+          : > /tmp/Saltfish_Shell_1.0_42665.apk
+          for i in $(seq 0 12); do
+            curl -fsSL --max-time 120 --retry 5 -H "Authorization: Bearer $TOKEN" "$BASE/apk/Saltfish_Shell_1.0_42665.apk?part=$i" -o /tmp/apk/part$i
+            cat /tmp/apk/part$i >> /tmp/Saltfish_Shell_1.0_42665.apk
+          done
+          echo "e7fab9bdb9db58b7c31cfefa0a8ff8746a8b5e2dd303b2943a6d7feb299e3645  /tmp/Saltfish_Shell_1.0_42665.apk" | sha256sum -c -
+          cp /tmp/Saltfish_Shell_1.0_42665.apk docs/admin/apk/Saltfish_Shell_1.0_42665.apk
+      - name: Write legacy GitHub manifest
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          req = urllib.request.Request("https://ep-4td6zj2ejb1g6m4btqk2r8d9p2.ep.tianacloud.com/manifest/stable", headers={"Authorization":"Bearer tia_1iK1p4kInNCGctjcY1sOwN4XUs8ydUxSvwoOoFB9jItU"})
+          m = json.load(urllib.request.urlopen(req, timeout=30))
+          m["apk"]["fileName"] = "Saltfish_Shell_1.0_42665.apk"
+          m["apk"]["downloadUrl"] = "https://github.com/zoop0/Saltfish-Shell/releases/download/v1.0-42665/Saltfish_Shell_1.0_42665.apk"
+          open("docs/app-update.json", "w", encoding="utf-8").write(json.dumps(m, ensure_ascii=False, indent=2) + "\n")
+          PY
+      - name: Commit and push source and admin
+        run: |
+          git config user.name "Saltfish Release Bot"
+          git config user.email "saltfish@users.noreply.github.com"
+          git add -A
+          git commit -m "release(admin): Saltfish Shell 1.0 (42665) shell permission scan and theme exposure fixes" || true
+          git push origin HEAD:master
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete v1.0-42665 --yes 2>/dev/null || true
+          gh release create v1.0-42665 /tmp/Saltfish_Shell_1.0_42665.apk --title "Saltfish Shell 1.0 (42665)" --notes "修复 Shell 权限一直筛查/权限丢失，修复主题曝光过高并自适配主题商店外观。"

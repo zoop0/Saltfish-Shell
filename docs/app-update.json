@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/GVXCZmgyAp",
-    "fileName": "Saltfish_Shell_1.1_42715-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/UFCQKb3qXu",
+    "fileName": "Saltfish_Shell_1.1_42716-release.apk",
     "parts": 1,
-    "sha256": "3efd7e4b7aed66ab24d184eb36879ba0e792f5947a7a092ca1167b8fca018fc8",
-    "sizeBytes": 11002917
+    "sha256": "34346283b0019d66e7bfb25bb6aab81c143c839aa867246431405e840952f50e",
+    "sizeBytes": 11004137
   },
-  "changelog": "1.1 增强版（42715）：①「授权应用」页真正内嵌 Stellar 特权服务端（MPL-2.0，声明已补充）——从 Stellar v1.1 提取原版 libstellar.so / libchid.so / librish.so 并内嵌 Stellar server、AIDL、Shizuku 兼容拦截层与 rish 运行时，Shell 激活后自动以无线调试/Root/Shizuku 身份启动内嵌服务；② 页面按 Stellar 授权管理逻辑工作：在「授权应用」里对某应用选择「允许」会写入 Saltfish 配置 Provider，内嵌服务按原版 Stellar/Shizuku 协议把真实 Binder 推送给该应用自己的兼容 Provider，NP管理器、aShell You、游龙工具/护盾、Saltfish Shell 等可直接获得授权，不再需要「管理所有文件 / 使用情况访问」等额外权限；③ 修复扫描为空：改为 Stellar ApplicationQueryHelper 同款快速清单元数据/Provider 检测，自动识别 Stellar 应用与 Shizuku 兼容应用，不再做慢速全量 DEX 扫描；④ 每行保持「询问 / 允许 / 拒绝」三态，修改后自动重建配置并重启内嵌服务，已运行客户端会收到新 Binder。",
+  "changelog": "1.1 增强版（42716）：① 无线调试页按 Stellar v1.1 原版界面代码重写（8 步时间线、自动检测无线调试端口、开启无线调试引导、自动发现配对端口并通知栏输入配对码、配对后自动连接并校验 uid=2000）；② 修复配对 JNI 只注册旧包名 PairingContext 导致插件内无线配对必然失败的问题，现已同时注册 com.sukisu.nova.adb / com.sukisu.nova.stellaradb / com.sukisu.nova.adbplugin 三套 PairingContext；③ 内嵌 Stellar 服务改为优先使用原版 libstellar.so --apk 启动器启动并轮询 pidof stellar_server，失败再回退 app_process，激活成功/应用启动恢复/Root 激活/Shizuku 激活都会自动拉起并保持运行；④「授权应用」页保留 Stellar 式自动清单，不再要求管理所有文件/使用情况访问等额外权限；⑤ Root 激活新增主应用 Provider 通道，插件内选择 Root 激活会真正调用主应用 Root 检测与内嵌服务启动并返回真实结果；⑥ 新增 Stellar 服务 Binder 接收桥与 Shell 权限确认弹窗，其他应用请求权限时可直接允许/仅本次/拒绝并回传结果。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-01T15:04:32Z",
+  "publishedAt": "2027-01-02T02:35:00+08:00",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1 增强版 (42715)",
-  "versionCode": 42715,
+  "title": "Saltfish Shell 1.1（42716）",
+  "versionCode": 42716,
   "versionName": "1.1"
 }
