@@ -1,0 +1,52 @@
+name: Sync source 42711
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/sync-42711.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download source archive
+        run: |
+          set -euo pipefail
+          curl -fL --retry 6 --retry-delay 3 -o /tmp/source.tar.gz 'https://aka.doubaocdn.com/s/jiq5BGyTBc'
+          echo 'ffbfa436151d4edee6bc33b8196e404bec729b81f647eb235b56c04373050ddc  /tmp/source.tar.gz' | sha256sum -c -
+          mkdir -p /tmp/source
+          tar -xzf /tmp/source.tar.gz -C /tmp/source
+      - name: Sync tracked files while preserving docs/admin/apk
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, subprocess
+          out = subprocess.check_output(['git', 'ls-files', '-z']).decode('utf-8', 'surrogateescape')
+          for f in out.split('\0'):
+              if not f:
+                  continue
+              if f.startswith('docs/admin/apk/') or f.startswith('.github/workflows/sync-'):
+                  continue
+              if not os.path.exists(os.path.join('/tmp/source', f)):
+                  subprocess.run(['git', 'rm', '-f', '--', f], check=True)
+          PY
+          cp -a /tmp/source/. .
+          for f in .github/workflows/sync-*.yml; do
+            [ "$f" = '.github/workflows/sync-42711.yml' ] || rm -f "$f"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+          else
+            git commit -m 'release: Saltfish Shell 1.1 42711 source, plugin 1.1.8 and admin updates'
+            git push origin HEAD:master
+          fi
