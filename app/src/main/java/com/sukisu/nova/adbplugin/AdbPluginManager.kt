@@ -66,13 +66,13 @@ object AdbPluginManager {
     const val PLUGIN_SERVICE = "com.sukisu.nova.adbplugin.AdbPluginService"
     const val PLUGIN_SERVICE_COMPAT = "com.sukisu.nova.adbplugin.AdbPluginCompatService"
     const val API_VERSION = 1
-    const val MIN_PLUGIN_VERSION_CODE = 10110L
-    const val PLUGIN_VERSION_NAME = "1.1.10"
+    const val MIN_PLUGIN_VERSION_CODE = 10113L
+    const val PLUGIN_VERSION_NAME = "1.1.13"
 
     // 发布时由脚本填充为实际 APK 的 SHA-256、大小和下载地址。
-    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/u3SJxeDugb"
-    const val PLUGIN_SHA256 = "0def448d077cbb953cc503c804df5f84b418602667035d5fe351454d7eff840e"
-    const val PLUGIN_SIZE_BYTES = 42541985L
+    const val PLUGIN_DOWNLOAD_URL = "https://aka.doubaocdn.com/s/vHHvasSTZs"
+    const val PLUGIN_SHA256 = "4bd2705abddf697b666c1bd9f1fced18ba0197bb098e0ca01968e54f522b552e"
+    const val PLUGIN_SIZE_BYTES = 42819546L
 
     private const val TAG = "AdbPluginManager"
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -268,10 +268,10 @@ object AdbPluginManager {
         callPlugin(9000L, onEvent) { plugin, callback -> plugin.checkEnvironment(callback) }
 
     suspend fun detectSystemPort(onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
-        callPlugin(8000L, onEvent) { plugin, callback -> plugin.detectSystemPort(callback) }
+        callPlugin(45_000L, onEvent) { plugin, callback -> plugin.detectSystemPort(callback) }
 
     suspend fun discoverPairingPort(onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
-        callPlugin(14_000L, onEvent) { plugin, callback -> plugin.discoverPairingPort(callback) }
+        callPlugin(25_000L, onEvent) { plugin, callback -> plugin.discoverPairingPort(callback) }
 
     suspend fun scanFixedPorts(ports: IntArray, concurrency: Int = 56, timeoutMs: Int = 380, onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
         callPlugin(16_000L, onEvent) { plugin, callback ->
@@ -284,10 +284,10 @@ object AdbPluginManager {
         }
 
     suspend fun pairDevice(host: String, pairPort: Int, pairCode: String, onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
-        callPlugin(12_000L, onEvent) { plugin, callback -> plugin.pairDevice(host, pairPort, pairCode, callback) }
+        callPlugin(20_000L, onEvent) { plugin, callback -> plugin.pairDevice(host, pairPort, pairCode, callback) }
 
     suspend fun connectDevice(host: String, connectPort: Int, onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
-        callPlugin(12_000L, onEvent) { plugin, callback -> plugin.connectDevice(host, connectPort, callback) }
+        callPlugin(40_000L, onEvent) { plugin, callback -> plugin.connectDevice(host, connectPort, callback) }
 
     suspend fun executeCommand(command: String, onEvent: (PluginEvent) -> Unit = {}): PluginCallResult =
         callPlugin(120_000L, onEvent) { plugin, callback -> plugin.executeCommand(command, callback) }
@@ -368,7 +368,28 @@ object AdbPluginManager {
     }
 
     /** 供 AdbSessionManager 同步调用插件 Shell。 */
-    fun executeBlocking(command: String, timeoutMs: Long = 120_000L): PluginCallResult {
+    fun executeBlocking(
+        command: String,
+        timeoutMs: Long = 120_000L,
+        onOutput: ((String) -> Unit)? = null,
+    ): PluginCallResult = executeBlockingInternal(timeoutMs, onOutput) { plugin, callback ->
+        plugin.executeCommand(command, callback)
+    }
+
+    /** Root commands always run through `su` inside the plugin package (plugin-only Root grant). */
+    fun executeRootBlocking(
+        command: String,
+        timeoutMs: Long = 120_000L,
+        onOutput: ((String) -> Unit)? = null,
+    ): PluginCallResult = executeBlockingInternal(timeoutMs, onOutput) { plugin, callback ->
+        plugin.executeRootCommand(command, callback)
+    }
+
+    private fun executeBlockingInternal(
+        timeoutMs: Long,
+        onOutput: ((String) -> Unit)?,
+        invoke: (IAdbPlugin, IAdbCallback) -> Unit,
+    ): PluginCallResult {
         if (!ensureBoundSync(6000L)) {
             return PluginCallResult(false, code = 1004, message = "插件 Service 绑定失败" + lastBindError.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty())
         }
@@ -389,12 +410,43 @@ object AdbPluginManager {
                 latch.countDown()
             }
 
-            override fun onOutput(line: String?) = Unit
+            override fun onOutput(line: String?) {
+                if (onOutput != null && line != null) runCatching { onOutput(line) }
+            }
         }
-        runCatching { plugin.executeCommand(command, callback) }.onFailure {
+        runCatching { invoke(plugin, callback) }.onFailure {
             return PluginCallResult(false, code = 1004, message = "调用插件失败：${it.message ?: "未知错误"}")
         }
+        val finished = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        return if (finished) result.get() else PluginCallResult(false, code = 3001, message = "命令执行超时")
+    }
+
+    fun shutdownBlocking(timeoutMs: Long = 4000L): PluginCallResult {
+        if (!ensureBoundSync(3000L)) return PluginCallResult(false, code = 1004, message = "插件未连接")
+        val plugin = service ?: return PluginCallResult(false, code = 1004, message = "插件未连接")
+        val latch = CountDownLatch(1)
+        val result = AtomicReference(PluginCallResult(false, code = 3001, message = "停止插件超时"))
+        val callback = object : IAdbCallback.Stub() {
+            override fun onProgress(stage: String?, message: String?, current: Int, total: Int) = Unit
+            override fun onPortFound(port: Int, source: String?) = Unit
+            override fun onSuccess(resultJson: String?) {
+                val parsed = runCatching { JSONObject(resultJson.orEmpty()) }.getOrNull()
+                result.set(PluginCallResult(true, parsed, 0, ""))
+                latch.countDown()
+            }
+
+            override fun onError(code: Int, message: String?) {
+                result.set(PluginCallResult(false, null, code, message.orEmpty()))
+                latch.countDown()
+            }
+
+            override fun onOutput(line: String?) = Unit
+        }
+        runCatching { plugin.shutdown(callback) }.onFailure {
+            return PluginCallResult(false, code = 1004, message = "调用插件停止失败：${it.message ?: "未知错误"}")
+        }
         latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        runCatching { unbind() }
         return result.get()
     }
 

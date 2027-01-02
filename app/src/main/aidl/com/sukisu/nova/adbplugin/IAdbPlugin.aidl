@@ -45,8 +45,14 @@ interface IAdbPlugin {
         IAdbCallback callback
     );
 
+    void executeRootCommand(
+        String command,
+        IAdbCallback callback
+    );
+
     void cancelScan();
     void disconnect(IAdbCallback callback);
     void resetKey(IAdbCallback callback);
     boolean checkPaired();
+    void shutdown(IAdbCallback callback);
 }

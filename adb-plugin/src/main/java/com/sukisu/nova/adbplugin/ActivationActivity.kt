@@ -524,6 +524,10 @@ private fun PluginActivationScreen(
             return
         }
         withNotificationPermission {
+            PairingCodeAccessibilityService.setCaptureActive(
+                context,
+                method == ActivationMethod.NO_DEBUG,
+            )
             val intent = AdbPairingService.startIntent(context, autoCapture = method == ActivationMethod.NO_DEBUG)
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent)

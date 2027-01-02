@@ -12,7 +12,10 @@ package com.sukisu.nova.stellaradb
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -24,35 +27,86 @@ object StellarWireless {
     fun createKey(prefs: SharedPreferences, name: String = "stellar"): AdbKey =
         AdbKey(PreferenceAdbKeyStore(prefs), name)
 
-    fun systemAdbPort(): Int {
-        val value = runCatching {
+    /**
+     * Same source as Stellar's EnvironmentUtils (hidden SystemProperties), with
+     * shell `getprop` / Settings.Global fallbacks because hidden-API reflection
+     * is blocked on newer Android releases.
+     */
+    fun systemAdbPort(context: Context? = null): Int {
+        val keys = listOf("service.adb.tcp.port", "service.adb.tls.port", "persist.adb.tcp.port")
+        val reflected = runCatching {
             val clazz = Class.forName("android.os.SystemProperties")
             val getInt = clazz.getMethod("getInt", String::class.java, Int::class.javaPrimitiveType)
-            listOf("service.adb.tcp.port", "persist.adb.tcp.port")
-                .map { getInt.invoke(null, it, -1) as Int }
-                .firstOrNull { it > 0 }
+            keys.map { key ->
+                runCatching { getInt.invoke(null, key, -1) as Int }.getOrDefault(-1)
+            }.firstOrNull { it > 0 }
         }.getOrNull()
-        return value ?: -1
+        if (reflected != null && reflected in 1..65535) return reflected
+
+        for (key in keys) {
+            val prop = runCatching {
+                val process = ProcessBuilder("getprop", key).redirectErrorStream(true).start()
+                val text = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
+                runCatching { process.waitFor() }
+                text.toIntOrNull()
+            }.getOrNull()
+            if (prop != null && prop in 1..65535) return prop
+        }
+
+        if (context != null) {
+            val resolver = context.applicationContext.contentResolver
+            for (key in listOf("adb_wifi_port", "adb_port", "adb_tls_port")) {
+                val value = runCatching { Settings.Global.getInt(resolver, key, -1) }.getOrDefault(-1)
+                if (value in 1..65535) return value
+            }
+        }
+        return -1
     }
 
-    /** mDNS 只发现本机无线调试端口（Stellar AdbMdns 已过滤非本机地址与端口占用校验）。 */
+    /**
+     * Starts Stellar's AdbMdns on the main looper exactly like the original
+     * StarterScreen does, then awaits the first local ADB service port.
+     */
     suspend fun discoverPort(
         context: Context,
         serviceType: String,
-        timeoutMs: Long = 12_000L,
-    ): Int = withTimeoutOrNull(timeoutMs) {
+        timeoutMs: Long = 15_000L,
+    ): Int {
+        val appContext = context.applicationContext
         val result = CompletableDeferred<Int>()
         val mdns = AdbMdns(
-            context = context,
+            context = appContext,
             serviceType = serviceType,
             observer = { port -> if (port > 0) result.complete(port) },
-            maxRefreshCount = 20,
+            maxRefreshCount = 100,
         )
-        mdns.start()
-        val port = runCatching { result.await() }.getOrDefault(-1)
-        runCatching { mdns.destroy() }
-        port
-    } ?: -1
+        val main = Handler(Looper.getMainLooper())
+        main.post { runCatching { mdns.start() }.onFailure { result.complete(-1) } }
+        return try {
+            withTimeoutOrNull(timeoutMs) { result.await() } ?: -1
+        } finally {
+            main.post { runCatching { mdns.destroy() } }
+        }
+    }
+
+    /** Best-effort local listening ports; only used for explicit diagnostics. */
+    fun procNetListeningPorts(): List<Int> {
+        val result = LinkedHashSet<Int>()
+        for (path in listOf("/proc/net/tcp", "/proc/net/tcp6")) {
+            runCatching {
+                val lines = java.io.File(path).readLines()
+                for (line in lines.drop(1)) {
+                    val cols = line.trim().split(Regex("\\s+"))
+                    if (cols.size < 4 || cols[3].uppercase() != "0A") continue
+                    val local = cols[1]
+                    val portHex = local.substringAfterLast(':', "")
+                    val port = portHex.toIntOrNull(16) ?: continue
+                    if (port in 1024..65535) result.add(port)
+                }
+            }
+        }
+        return result.toList()
+    }
 
     /**
      * Stellar 风格校验：真实 ADB 连接 + `id` 必须为 uid=2000(shell) 或 uid=0(root)。

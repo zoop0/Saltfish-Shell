@@ -207,6 +207,11 @@ object StellarCompatService {
         return false
     }
 
+    /** Stops the embedded service using the current verified session transport. */
+    fun stop(context: Context) {
+        stopInternal()
+    }
+
     private fun stopInternal() {
         if (!AdbSessionManager.isConnected()) return
         runCatching {

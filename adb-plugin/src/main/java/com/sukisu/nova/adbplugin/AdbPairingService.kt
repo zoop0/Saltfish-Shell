@@ -46,6 +46,7 @@ class AdbPairingService : Service() {
         const val KEY_PENDING_PORT = "pending_port"
         const val KEY_AUTO_CAPTURE = "auto_capture"
         const val EXTRA_AUTO_CAPTURE = "auto_capture"
+        private const val EXTRA_CAPTURED_CODE = "captured_pairing_code"
         const val EXTRA_AUTO_PORT = "auto_connect_port"
         const val EXTRA_AUTO_METHOD = "auto_method"
 
@@ -73,10 +74,26 @@ class AdbPairingService : Service() {
                 .putString(KEY_PENDING_CODE, clean)
                 .putInt(KEY_PENDING_PORT, port)
                 .apply()
+            // Forward the captured code straight into the running Stellar
+            // pairing flow; previously it was only written to prefs and
+            // nothing ever read it, so 免调试/无障碍 auto-pairing never ran.
+            val intent = Intent(context, AdbPairingService::class.java)
+                .setAction(replyAction)
+                .putExtra(portKey, port)
+                .putExtra(EXTRA_CAPTURED_CODE, clean)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                } else {
+                    context.startService(intent)
+                }
+            }
         }
 
         fun startIntent(context: Context, autoCapture: Boolean = false): Intent =
-            Intent(context, AdbPairingService::class.java).setAction(startAction)
+            Intent(context, AdbPairingService::class.java)
+                .setAction(startAction)
+                .putExtra(EXTRA_AUTO_CAPTURE, autoCapture)
 
         private fun stopIntent(context: Context): Intent =
             Intent(context, AdbPairingService::class.java).setAction(stopAction)
@@ -150,11 +167,22 @@ class AdbPairingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = when (intent?.action) {
-            startAction -> onStart()
+            startAction -> {
+                getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_AUTO_CAPTURE, intent.getBooleanExtra(EXTRA_AUTO_CAPTURE, false))
+                    .apply()
+                onStart()
+            }
             replyAction -> {
-                val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(remoteInputResultKey) ?: ""
-                val port = intent.getIntExtra(portKey, -1)
-                if (port != -1) onInput(code.toString(), port) else onStart()
+                val remote = RemoteInput.getResultsFromIntent(intent)
+                    ?.getCharSequence(remoteInputResultKey)?.toString().orEmpty()
+                val code = remote.takeIf { it.isNotBlank() }
+                    ?: intent.getStringExtra(EXTRA_CAPTURED_CODE).orEmpty()
+                val prefs = getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+                val port = intent.getIntExtra(portKey, -1).takeIf { it > 0 }
+                    ?: prefs.getInt(KEY_PENDING_PORT, -1).takeIf { it > 0 }
+                    ?: discoveredPort
+                if (port != -1 && port > 0 && code.isNotBlank()) onInput(code, port) else onStart()
             }
             stopAction -> onStopSearch()
             stopAndRetryAction -> onStopAndRetry()

@@ -142,6 +142,29 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         if (savedBoot >= 0 && currentBoot >= 0 && savedBoot != currentBoot) return@withContext
         val backend = prefs.getString("backend", "adb_shell")
         if (backend == "root" || backend == "jailbreak") {
+            val viaPlugin = prefs.getBoolean("root_via_plugin", false)
+            if (viaPlugin) {
+                val probe = runCatching { AdbPluginManager.executeRootBlocking("id -u", 8000L) }.getOrNull()
+                val uid = probe?.json?.optString("stdout").orEmpty().trim()
+                if (probe?.ok == true && uid == "0") {
+                    AdbSessionManager.installRoot(backend == "root", viaPlugin = true)
+                    prefs.edit()
+                        .putString("transport", "root")
+                        .putInt("shell_uid", 0)
+                        .apply()
+                    StellarCompatService.ensureRunningAsync(this@KernelSUApplication)
+                    return@withContext
+                }
+                Log.w(TAG, "Plugin root session restore rejected: code=${probe?.code} out=$uid")
+                AdbSessionManager.close()
+                prefs.edit()
+                    .putBoolean("activated", false)
+                    .putBoolean("root_via_plugin", false)
+                    .putString("backend", "adb_shell")
+                    .putInt("shell_uid", -1)
+                    .apply()
+                return@withContext
+            }
             val probe = runCatching { RootAccess.probe(force = true) }.getOrNull()
             if (probe?.available == true) {
                 AdbSessionManager.installRoot(probe.permanent)

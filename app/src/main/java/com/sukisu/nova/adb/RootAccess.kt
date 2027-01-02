@@ -163,6 +163,12 @@ object ShellModeDetector {
     fun detect(context: Context, force: Boolean = false): ShellMode {
         val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
         val backend = prefs.getString("backend", "adb_shell")
+        // Root activated through the ADB plugin belongs to the plugin only.
+        // Never probe `su` from the main app process here: that would pop a
+        // second Root prompt for Saltfish Shell and misreport the mode as ADB.
+        if (prefs.getBoolean("root_via_plugin", false) && (backend == "root" || backend == "jailbreak")) {
+            return if (backend == "root") ShellMode.ROOT else ShellMode.JAILBREAK
+        }
         // Probe real root capability first. Previously the stored backend was
         // checked first, so after obtaining temporary root through the KSU
         // flow (while the transport was still marked adb_shell) the home card
@@ -182,6 +188,7 @@ object ShellModeDetector {
             AdbSessionManager.close()
             prefs.edit()
                 .putBoolean("activated", false)
+                .putBoolean("root_via_plugin", false)
                 .putString("backend", "adb_shell")
                 .putInt("shell_uid", -1)
                 .putLong("activated_elapsed_realtime", 0L)

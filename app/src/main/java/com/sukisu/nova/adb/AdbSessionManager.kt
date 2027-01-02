@@ -19,6 +19,7 @@ object AdbSessionManager {
     private val commandLock = Any()
     private var rootActive = false
     private var rootPermanent = false
+    private var rootViaPlugin = false
     private var pluginActive = false
     private var shizukuActive = false
     private var pluginPingFailures = 0
@@ -32,13 +33,14 @@ object AdbSessionManager {
             synchronized(stateLock) {
                 rootActive = false
                 rootPermanent = false
+                rootViaPlugin = false
                 shizukuActive = false
                 pluginActive = true
             }
         }
     }
 
-    fun installRoot(permanent: Boolean) {
+    fun installRoot(permanent: Boolean, viaPlugin: Boolean = false) {
         synchronized(commandLock) {
             destroyRootProcess()
             val wasPlugin = synchronized(stateLock) { pluginActive }
@@ -48,6 +50,7 @@ object AdbSessionManager {
                 shizukuActive = false
                 rootActive = true
                 rootPermanent = permanent
+                rootViaPlugin = viaPlugin
             }
         }
     }
@@ -59,6 +62,7 @@ object AdbSessionManager {
             synchronized(stateLock) {
                 rootActive = false
                 rootPermanent = false
+                rootViaPlugin = false
                 pluginActive = false
                 shizukuActive = true
             }
@@ -67,6 +71,7 @@ object AdbSessionManager {
 
     fun isConnected(): Boolean = synchronized(stateLock) { rootActive || pluginActive || shizukuActive }
     fun isRootBackend(): Boolean = synchronized(stateLock) { rootActive }
+    fun isRootViaPlugin(): Boolean = synchronized(stateLock) { rootActive && rootViaPlugin }
     fun isShizukuBackend(): Boolean = synchronized(stateLock) { shizukuActive }
     fun isPermanentRootBackend(): Boolean = synchronized(stateLock) { rootActive && rootPermanent }
     fun markAlive() { synchronized(stateLock) { pluginPingFailures = 0 } }
@@ -169,6 +174,7 @@ object AdbSessionManager {
         val wasPlugin = synchronized(stateLock) {
             rootActive = false
             rootPermanent = false
+            rootViaPlugin = false
             shizukuActive = false
             pluginPingFailures = 0
             val was = pluginActive
@@ -193,6 +199,12 @@ object AdbSessionManager {
     }
 
     private fun runRootCommand(command: String): String {
+        if (synchronized(stateLock) { rootViaPlugin }) {
+            val result = AdbPluginManager.executeRootBlocking(command, 200_000L)
+            if (!result.ok) error(result.message.ifBlank { "插件 Root 执行失败" })
+            val json = result.json
+            return json?.optString("stdout").orEmpty() + json?.optString("stderr").orEmpty()
+        }
         val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
         activeRootProcess = process
         return try {
@@ -210,6 +222,23 @@ object AdbSessionManager {
         onStdout: (String) -> Unit,
         onStderr: (String) -> Unit,
     ): AdbShellExecutionResult {
+        if (synchronized(stateLock) { rootViaPlugin }) {
+            val result = AdbPluginManager.executeRootBlocking(
+                command,
+                200_000L,
+                onOutput = { line -> onStdout("$line\n") },
+            )
+            if (!result.ok) error(result.message.ifBlank { "插件 Root 执行失败" })
+            val json = result.json
+            val pluginStdout = json?.optString("stdout").orEmpty()
+            val pluginStderr = json?.optString("stderr").orEmpty()
+            if (pluginStderr.isNotEmpty()) onStderr(pluginStderr)
+            return AdbShellExecutionResult(
+                stdout = pluginStdout,
+                stderr = pluginStderr,
+                exitCode = json?.optInt("exitCode", EXIT_STATUS_UNKNOWN),
+            )
+        }
         val process = ProcessBuilder("su", "-c", command).redirectErrorStream(false).start()
         activeRootProcess = process
         val stdout = StringBuilder()

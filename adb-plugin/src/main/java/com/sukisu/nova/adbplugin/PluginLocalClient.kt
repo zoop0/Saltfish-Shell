@@ -119,10 +119,10 @@ class PluginLocalClient(context: Context) {
         call(10000L, onEvent) { plugin, cb -> plugin.checkEnvironment(cb) }
 
     suspend fun detectSystemPort(onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
-        call(9000L, onEvent) { plugin, cb -> plugin.detectSystemPort(cb) }
+        call(45_000L, onEvent) { plugin, cb -> plugin.detectSystemPort(cb) }
 
     suspend fun discoverPairingPort(onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
-        call(14000L, onEvent) { plugin, cb -> plugin.discoverPairingPort(cb) }
+        call(25_000L, onEvent) { plugin, cb -> plugin.discoverPairingPort(cb) }
 
     suspend fun scanFixedPorts(ports: IntArray, concurrency: Int = 56, timeoutMs: Int = 380, onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
         call(18000L, onEvent) { plugin, cb -> plugin.scanFixedPorts(ports, concurrency, timeoutMs, cb) }
@@ -131,10 +131,10 @@ class PluginLocalClient(context: Context) {
         call(60000L, onEvent) { plugin, cb -> plugin.scanDynamicPorts(startPort, endPort, concurrency, timeoutMs, cb) }
 
     suspend fun pairDevice(pairPort: Int, pairCode: String, onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
-        call(14000L, onEvent) { plugin, cb -> plugin.pairDevice("127.0.0.1", pairPort, pairCode, cb) }
+        call(20_000L, onEvent) { plugin, cb -> plugin.pairDevice("127.0.0.1", pairPort, pairCode, cb) }
 
     suspend fun connectDevice(host: String, port: Int, onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
-        call(14000L, onEvent) { plugin, cb -> plugin.connectDevice(host, port, cb) }
+        call(40_000L, onEvent) { plugin, cb -> plugin.connectDevice(host, port, cb) }
 
     suspend fun executeCommand(command: String, onEvent: (LocalEvent) -> Unit = {}): LocalCallResult =
         call(15000L, onEvent) { plugin, cb -> plugin.executeCommand(command, cb) }

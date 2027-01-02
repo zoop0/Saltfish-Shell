@@ -1,13 +1,20 @@
 package com.sukisu.nova.adb
 
+import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.util.Log
 import com.stellar.api.BinderContainer
 import com.stellar.server.IStellarService
 import roro.stellar.StellarApiConstants
 
 /** 接收内嵌 Stellar 服务回传的 IStellarService Binder，并回传权限确认结果。 */
 object StellarManagerBridge {
+    private const val TAG = "StellarManagerBridge"
+    private const val KEY_BINDER = "roro.stellar.manager.intent.extra.BINDER"
+
+    private val waitLock = Object()
+
     @Volatile
     private var service: IStellarService? = null
 
@@ -15,16 +22,74 @@ object StellarManagerBridge {
     var binderReceivedAt: Long = 0L
         private set
 
+    @Volatile
+    var lastError: String = ""
+        private set
+
     fun onBinderReceived(extras: Bundle?): Boolean {
+        if (extras == null) {
+            lastError = "sendBinder extras=null"
+            return false
+        }
         val container = runCatching {
-            @Suppress("DEPRECATION")
-            extras?.getParcelable<BinderContainer>("roro.stellar.manager.intent.extra.BINDER")
-        }.getOrNull() ?: return false
-        val binder: IBinder = container.binder ?: return false
-        service = IStellarService.Stub.asInterface(binder)
+            // The bundle crosses a process boundary: without setting the app
+            // class loader, unmarshalling com.stellar.api.BinderContainer fails
+            // with ClassNotFoundException and the real service Binder is lost.
+            extras.classLoader = BinderContainer::class.java.classLoader
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                extras.getParcelable(KEY_BINDER, BinderContainer::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                extras.getParcelable(KEY_BINDER)
+            }
+        }.onFailure {
+            lastError = "read BinderContainer failed: ${it.javaClass.simpleName}: ${it.message}"
+            Log.w(TAG, lastError, it)
+        }.getOrNull()
+        if (container == null) {
+            if (lastError.isBlank()) lastError = "BinderContainer missing"
+            Log.w(TAG, lastError)
+            return false
+        }
+        val binder: IBinder = container.binder ?: run {
+            lastError = "BinderContainer.binder=null"
+            return false
+        }
+        val parsed = IStellarService.Stub.asInterface(binder)
+        if (parsed == null || !binder.isBinderAlive) {
+            lastError = "IStellarService binder not alive"
+            return false
+        }
+        service = parsed
         binderReceivedAt = System.currentTimeMillis()
-        return service != null
+        lastError = ""
+        synchronized(waitLock) { (waitLock as java.lang.Object).notifyAll() }
+        Log.i(TAG, "embedded Stellar service binder received")
+        return true
     }
+
+    /** Waits until StellarService has pushed its real binder to the manager provider. */
+    fun awaitService(timeoutMs: Long = 6000L): IStellarService? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        synchronized(waitLock) {
+            while (true) {
+                val current = service
+                if (current != null) {
+                    val binder = current.asBinder()
+                    if (binder == null || !binder.isBinderAlive) {
+                        service = null
+                    } else {
+                        return current
+                    }
+                }
+                val remaining = deadline - System.currentTimeMillis()
+                if (remaining <= 0L) return null
+                runCatching { (waitLock as java.lang.Object).wait(remaining.coerceAtMost(250L)) }
+            }
+        }
+    }
+
+    fun hasService(): Boolean = awaitService(50L) != null
 
     fun dispatchPermissionResult(
         uid: Int,
@@ -34,7 +99,11 @@ object StellarManagerBridge {
         onetime: Boolean,
         permission: String,
     ): Boolean {
-        val svc = service ?: return false
+        val svc = awaitService(6000L) ?: run {
+            lastError = "dispatchPermissionResult: Stellar service binder unavailable"
+            Log.w(TAG, lastError)
+            return false
+        }
         val data = Bundle().apply {
             putBoolean(StellarApiConstants.REQUEST_PERMISSION_REPLY_ALLOWED, allowed)
             putBoolean(StellarApiConstants.REQUEST_PERMISSION_REPLY_IS_ONETIME, onetime)
@@ -43,6 +112,9 @@ object StellarManagerBridge {
         return runCatching {
             svc.dispatchPermissionConfirmationResult(uid, pid, requestCode, data)
             true
+        }.onFailure {
+            lastError = "dispatch failed: ${it.javaClass.simpleName}: ${it.message}"
+            Log.w(TAG, lastError, it)
         }.getOrDefault(false)
     }
 }

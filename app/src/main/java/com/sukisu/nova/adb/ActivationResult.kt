@@ -30,7 +30,9 @@ object ActivationResult {
             runCatching { AdbPluginManager.ensureBoundSync(9000L) }
             AdbSessionManager.installPluginSession()
         } else {
-            AdbSessionManager.installRoot(permanent)
+            // Root was granted to the ADB plugin itself; the main app must
+            // never call `su` again and all root commands route through plugin.
+            AdbSessionManager.installRoot(permanent, viaPlugin = true)
         }
 
         val prefs = context.getSharedPreferences(ShellUptime.PREFS, Context.MODE_PRIVATE)
@@ -40,6 +42,8 @@ object ActivationResult {
         prefs.edit()
             .putBoolean("activated", true)
             .putString("backend", backend)
+            .putBoolean("root_via_plugin", backend != "adb_shell")
+            .putString("transport", if (backend == "adb_shell") "plugin" else "root")
             .putInt("shell_uid", uid)
             .putString("last_method", method)
             .putString("last_plugin_host", host)

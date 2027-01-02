@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/8VwMCvzQNN",
-    "fileName": "Saltfish_Shell_1.1_42717-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/KgfxsCDSfp",
+    "fileName": "Saltfish_Shell_1.1_42719-release.apk",
     "parts": 1,
-    "sha256": "00a11cb7effad3143e65cd00747b7956859b894992eef09d111573a151c1c4d8",
-    "sizeBytes": 11007405
+    "sha256": "ad11c08afa5360eb98cec5de579e5e933527741516798efb27c39605aa950543",
+    "sizeBytes": 11011241
   },
-  "changelog": "1.1 增强版（42717）：① Root 激活改为真正的 Stellar 直启方式：优先复用最近一次 Root 探测缓存，否则单次 su 探测；检测成功后直接通过 root 执行 libstellar.so --apk 启动内嵌 Stellar 服务，并实时校验 stellar_server 进程，服务未起来就如实报错，不再出现「一个检测不到、另一个秒成功」的假激活；② 插件激活页删除重复的 Root 扫描/扫描并使用 Root 按钮，统一为底部单一「开始 Root 激活」入口；③ 重新整理「请选择你的激活方式」布局：紧凑设备/状态卡、单卡片方式列表、仅保留当前方式必要配置，去掉重复大卡片和手动配对输入框；④ 激活成功结果在完成瞬间就广播给主应用并更快返回，不再等完成页关闭后才生效。",
+  "changelog": "1.1 增强版（42719）：① 授权应用页对齐 Stellar：自动扫描 Stellar/Shizuku 兼容应用并按两组显示，支持搜索、排序、系统应用开关，去掉多余的特殊权限卡片；点击询问/允许/拒绝后重启内嵌 Stellar 服务并重新加载配置，修复跨进程 BinderContainer 解析失败导致的「有界面没真正给权限」；② 权限请求弹窗改为「应用图标 + 应用名 + 该应用正在获取 shell 权限，是否放行？」搭配「拒绝 / 放行」，放行后在底部提示「已授予权限」，并通过真实 IStellarService Binder 回传确认；③ Root 只授予「咸鱼 ADB 服务插件」：插件在自身进程执行 su 并启动内嵌 Stellar 服务，再把 Root/越狱模式结果回传主应用；主应用不再向 Root 管理器申请权限，也不会再把越狱/Root 误判成 ADB，主应用全部 Root 命令经插件 Root 通道执行；④ 首页激活态大卡片「Shell / Root / 越狱模式」标签行右侧新增关机图标，点击弹出「是否停止服务」，确定后停止内嵌 Stellar 服务、ADB/插件会话、插件保活服务并清空激活状态；激活成功后禁止再次打开 ADB 插件，只有停止服务后才能重新打开插件激活；⑤ 无线调试端口检测与配对修复：插件补全 USE_LOOPBACK_INTERFACE 权限，AdbMdns 严格按 Stellar 原版在主线程启动 NsdManager，系统端口/mDNS/配对/连接各层超时放宽，保留 Stellar AdbMdns + AdbPairingClient + AdbClient + 前台保活与自动重连；免调试无障碍读取的配对码会真正送入配对流程，通知输入同时兼容传入配对码与端口。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-02T13:15:00+08:00",
+  "publishedAt": "2027-01-02T18:10:00+08:00",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1（42717）",
-  "versionCode": 42717,
+  "title": "Saltfish Shell 1.1（42719）",
+  "versionCode": 42719,
   "versionName": "1.1"
 }

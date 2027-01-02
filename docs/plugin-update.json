@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10112,
-  "versionName": "1.1.12",
+  "versionCode": 10113,
+  "versionName": "1.1.13",
   "apiVersion": 1,
-  "minAppVersionCode": 42694,
-  "title": "ADB 服务插件 1.1.12",
-  "changelog": "① Root 激活：移除插件内重复的 Root 扫描/扫描并使用 Root 假成功入口，统一走 Stellar StarterScreen；Root Provider 优先复用缓存、检测到后直接执行 libstellar.so --apk 并轮询 pidof，steps 即时完成并实时广播主应用，不再夹杂固定延时；② 无线端口检测改为 Stellar 顺序：先校验已连接会话，再秒验系统端口与上次端口，验证通过立即成功，只有无可用端口时才回退 6 秒 mDNS，不再一开始就等 mDNS 超时；③ 重排「请选择你的激活方式」页面：顶部紧凑设备/状态/插件服务卡片，激活方式改为单卡片分组列表，去除重复说明卡片、Root 双按钮和手动配对端口/配对码输入区，底部只保留一个主按钮；④ 完成页关闭延时缩短为 900ms，并在激活完成的瞬间先把结果广播给主应用。",
-  "url": "https://aka.doubaocdn.com/s/qaTU9SZh0q",
-  "sha256": "5d29e8ec13fa86fa9bf370ffd82d37d37fbdbdff2d7d1c1f8f31f4e1033f03f5",
-  "sizeBytes": 42786742,
-  "publishedAt": "2027-01-02T13:15:00+08:00"
+  "minAppVersionCode": 42719,
+  "title": "ADB 服务插件 1.1.13",
+  "changelog": "① Root 只向「咸鱼 ADB 服务插件」申请：插件在自身进程执行 su，直接通过主应用 libstellar.so --apk 启动内嵌 Stellar 服务并校验 stellar_server 进程，成功后把 Root/越狱模式结果回传主应用，主应用不再申请 Root、不再被误标 ADB；② 插件 AIDL 新增插件 Root 通道 executeRootCommand 与停止服务 shutdown，主应用所有 Root 命令都经由插件执行；③ 补全 USE_LOOPBACK_INTERFACE 权限，无线端口发现严格按 Stellar 原版 AdbMdns 在主线程启动 NsdManager，配对/连接/系统端口各层超时放宽（mDNS 15 秒、连接 40 秒、配对 20 秒），修复发现过程被旧超时提前切断的问题；④ 免调试/无障碍自动读取到的配对码现在会真正送入 Stellar AdbPairingClient 配对流程（旧代码只写入偏好从未读取），通知输入同时兼容直接传入配对码与端口；⑤ Root 授权等待时间延长到 20 秒，避免用户还没点允许就超时。",
+  "url": "https://aka.doubaocdn.com/s/vHHvasSTZs",
+  "sha256": "4bd2705abddf697b666c1bd9f1fced18ba0197bb098e0ca01968e54f522b552e",
+  "sizeBytes": 42819546,
+  "publishedAt": "2027-01-02T17:50:00+08:00"
 }

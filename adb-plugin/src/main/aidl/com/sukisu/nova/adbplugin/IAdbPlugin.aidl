@@ -45,8 +45,19 @@ interface IAdbPlugin {
         IAdbCallback callback
     );
 
+    // Runs a shell command through `su` inside the plugin process so Root is
+    // granted to the plugin only, then results are returned to the main app.
+    void executeRootCommand(
+        String command,
+        IAdbCallback callback
+    );
+
     void cancelScan();
     void disconnect(IAdbCallback callback);
     void resetKey(IAdbCallback callback);
     boolean checkPaired();
+
+    // Stops the ADB session, keep-alive service and foreground service so the
+    // plugin can only be opened again after the user has explicitly stopped it.
+    void shutdown(IAdbCallback callback);
 }

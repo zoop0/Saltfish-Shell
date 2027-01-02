@@ -79,6 +79,9 @@ open class AdbPluginService : Service() {
         override fun executeCommand(command: String?, callback: IAdbCallback?) =
             runAsync { doExecuteCommand(command, callback) }
 
+        override fun executeRootCommand(command: String?, callback: IAdbCallback?) =
+            runAsync { doExecuteRootCommand(command, callback) }
+
         override fun cancelScan() { /* 无扫描任务 */ }
 
         override fun disconnect(callback: IAdbCallback?) {
@@ -93,6 +96,33 @@ open class AdbPluginService : Service() {
         }
 
         override fun checkPaired(): Boolean = PluginRuntime.hasStoredKey()
+
+        override fun shutdown(callback: IAdbCallback?) {
+            runAsync {
+                synchronized(PluginRuntime.stateLock) {
+                    runCatching { PluginRuntime.activeClient?.close() }
+                    PluginRuntime.activeClient = null
+                    PluginRuntime.activeHost = "127.0.0.1"
+                    PluginRuntime.activePort = -1
+                }
+                runCatching {
+                    PluginRuntime.prefs.edit()
+                        .putBoolean("paired", false)
+                        .remove("last_connect_port")
+                        .remove("last_connect_host")
+                        .apply()
+                }
+                safeSuccess(callback, JSONObject().apply {
+                    put("stopped", true)
+                    put("framework", "stellar")
+                }.toString())
+                runCatching {
+                    val keepAlive = Intent(applicationContext, AdbKeepAliveService::class.java)
+                    applicationContext.stopService(keepAlive)
+                }
+                stopSelf()
+            }
+        }
 
         override fun resetKey(callback: IAdbCallback?) {
             runAsync {
@@ -186,7 +216,7 @@ open class AdbPluginService : Service() {
 
     private fun doCheckEnvironment(callback: IAdbCallback?) {
         val wireless = wirelessSetting()
-        val systemPort = StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT } ?: -1
+        val systemPort = StellarWireless.systemAdbPort(applicationContext).takeIf { it in 1..65535 && it != HOST_ADB_PORT } ?: -1
         val last = lastPort()
         if (wireless == 0 && systemPort <= 0 && last <= 0) {
             safeError(callback, 2001, "请在开发者选项中开启无线调试后重试；开启时如弹出网络信任提示请勾选「始终允许在此网络上调试」")
@@ -242,7 +272,7 @@ open class AdbPluginService : Service() {
         // reported port first, then the last working port. Never wait for the
         // 6s mDNS timeout before trying a port we already know.
         val quick = LinkedHashMap<Int, String>()
-        StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT }
+        StellarWireless.systemAdbPort(applicationContext).takeIf { it in 1..65535 && it != HOST_ADB_PORT }
             ?.let { quick.putIfAbsent(it, "SYSTEM") }
         lastPort().takeIf { it > 0 }?.let { quick.putIfAbsent(it, "CACHE") }
         var unpairedPort = -1
@@ -266,10 +296,12 @@ open class AdbPluginService : Service() {
         }
 
         // 3) Fallback: Stellar mDNS _adb-tls-connect._tcp only when no quick
-        // system/cached port could be validated.
+        // system/cached port could be validated. AdbMdns is started on the main
+        // looper exactly like Stellar's StarterScreen, with a 15s discovery
+        // window so NsdManager callbacks are never cut off by the old 6s cap.
         safeProgress(callback, "DISCOVER", "Stellar mDNS 正在发现连接服务…", 1, 2)
         val mdnsPort = runCatching {
-            kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 6000) }
+            kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) }
         }.getOrDefault(-1)
         if (mdnsPort in 1..65535 && mdnsPort != HOST_ADB_PORT) {
             when (val check = validateAdbEndpoint(mdnsPort, keepAuthorized = true)) {
@@ -293,7 +325,7 @@ open class AdbPluginService : Service() {
     }
 
     private fun doDiscoverPairingPort(callback: IAdbCallback?) {
-        val port = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_PAIRING, 12_000) } }.getOrDefault(-1)
+        val port = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_PAIRING, 15_000) } }.getOrDefault(-1)
         if (port <= 0 || port == HOST_ADB_PORT) {
             safeError(callback, 2008, "未发现无线调试配对服务：请保持系统「使用配对码配对设备」弹窗打开，并确认已连接同一 Wi-Fi")
             return
@@ -396,7 +428,7 @@ open class AdbPluginService : Service() {
         if (candidates.isEmpty()) {
             val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) } }.getOrDefault(-1)
             if (mdnsPort > 0) candidates.add(mdnsPort)
-            StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { candidates.add(it) }
+            StellarWireless.systemAdbPort(applicationContext).takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { candidates.add(it) }
             lastPort().takeIf { it > 0 }?.let { candidates.add(it) }
         }
         if (candidates.isEmpty()) {
@@ -517,9 +549,9 @@ open class AdbPluginService : Service() {
         }
         val ports = LinkedHashSet<Int>()
         lastPort().takeIf { it > 0 }?.let { ports.add(it) }
-        StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { ports.add(it) }
+        StellarWireless.systemAdbPort(applicationContext).takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { ports.add(it) }
         if (ports.isEmpty()) {
-            val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 5000) } }.getOrDefault(-1)
+            val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 12_000) } }.getOrDefault(-1)
             if (mdnsPort in 1..65535) ports.add(mdnsPort)
         }
         for (port in ports) {
@@ -582,6 +614,73 @@ open class AdbPluginService : Service() {
             } else {
                 safeError(callback, 2011, "命令执行失败：${retry.exceptionOrNull()?.message ?: "未知错误"}")
             }
+        }
+    }
+
+    private fun doExecuteRootCommand(command: String?, callback: IAdbCallback?) {
+        val cmd = command?.trim().orEmpty()
+        if (cmd.isEmpty()) {
+            safeError(callback, 2011, "Root 命令不能为空")
+            return
+        }
+        synchronized(PluginRuntime.commandLock) {
+            val started = SystemClock.elapsedRealtime()
+            val stdout = StringBuilder()
+            val stderr = StringBuilder()
+            val emitter = LineEmitter { line -> safeOutput(callback, line) }
+            val process = try {
+                ProcessBuilder("su", "-c", cmd).start()
+            } catch (e: Throwable) {
+                safeError(callback, 2021, "无法调用插件 Root：${e.message ?: "su 不可用"}")
+                return
+            }
+            val outThread = Thread {
+                runCatching {
+                    process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val buffer = CharArray(1024)
+                        while (true) {
+                            val count = reader.read(buffer)
+                            if (count <= 0) break
+                            val text = String(buffer, 0, count)
+                            stdout.append(text)
+                            emitter.feed(text)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            val errThread = Thread {
+                runCatching {
+                    process.errorStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                        val buffer = CharArray(1024)
+                        while (true) {
+                            val count = reader.read(buffer)
+                            if (count <= 0) break
+                            val text = String(buffer, 0, count)
+                            stderr.append(text)
+                            emitter.feed(text)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            val exit = try {
+                process.waitFor()
+            } catch (e: InterruptedException) {
+                runCatching { process.destroy() }
+                Thread.currentThread().interrupt()
+                safeError(callback, 2021, "Root 命令已取消")
+                return
+            }
+            outThread.join(500)
+            errThread.join(500)
+            emitter.flush()
+            safeSuccess(callback, JSONObject().apply {
+                put("exitCode", exit)
+                put("stdout", stdout.toString())
+                put("stderr", stderr.toString())
+                put("durationMs", SystemClock.elapsedRealtime() - started)
+                put("viaRoot", true)
+                put("executor", "plugin")
+            }.toString())
         }
     }
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -99,8 +100,10 @@ import com.sukisu.nova.adbplugin.AdbPluginManager
 import com.sukisu.nova.adbplugin.PluginUpdateChecker
 import com.sukisu.nova.adb.ShellMode
 import com.sukisu.nova.adb.ShellModeDetector
+import com.sukisu.nova.adb.ShellUptime
 import com.sukisu.nova.adb.ShellUptimeMath
 import com.sukisu.nova.adb.ShellPermissionManager
+import com.sukisu.nova.adb.StellarCompatService
 import com.sukisu.nova.data.repository.AccountRepository
 import com.sukisu.nova.ui.LocalMainPagerState
 import com.sukisu.nova.ui.component.HomeCardStickerOverlays
@@ -291,6 +294,8 @@ fun HomePager(
     var pluginInstalling by remember { mutableStateOf(false) }
     var pluginPromptText by remember { mutableStateOf("") }
     var pluginPromptError by remember { mutableStateOf<String?>(null) }
+    var stopServiceDialogVisible by remember { mutableStateOf(false) }
+    var stoppingService by remember { mutableStateOf(false) }
     val pluginActivationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -339,6 +344,12 @@ fun HomePager(
         }
     }
     fun openActivationEntry() {
+        // 成功激活后不允许再次打开 ADB 插件激活页；必须先通过首页关机按钮停止服务。
+        val activationPrefs = context.getSharedPreferences(ShellUptime.PREFS, 0)
+        if (activationValid || activationPrefs.getBoolean("activated", false)) {
+            Toast.makeText(context, "服务运行中，请先点击停止服务按钮停止服务", Toast.LENGTH_SHORT).show()
+            return
+        }
         val compatError = AdbPluginManager.quickCompatibilityError()
         if (compatError == 0) {
             launchPluginActivation()
@@ -346,6 +357,32 @@ fun HomePager(
             pluginPromptVisible = true
             pluginPromptText = ""
             pluginPromptError = null
+        }
+    }
+    fun stopShellService() {
+        if (stoppingService) return
+        stoppingService = true
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { StellarCompatService.stop(context) }
+                runCatching { AdbSessionManager.close() }
+                runCatching { AdbPluginManager.shutdownBlocking(4000L) }
+                val prefs = context.getSharedPreferences(ShellUptime.PREFS, 0)
+                runCatching { ShellUptime.reset(prefs) }
+                prefs.edit()
+                    .putBoolean("activated", false)
+                    .putBoolean("root_via_plugin", false)
+                    .putString("backend", "adb_shell")
+                    .putInt("shell_uid", -1)
+                    .remove("transport")
+                    .remove("last_method")
+                    .apply()
+            }
+            stoppingService = false
+            stopServiceDialogVisible = false
+            shellSessionConnected = AdbSessionManager.isConnected()
+            adbServiceVersion = AdbPluginManager.installedVersionName()
+            Toast.makeText(context, "服务已停止", Toast.LENGTH_SHORT).show()
         }
     }
     val themeState = homeLoadState.content
@@ -447,7 +484,8 @@ fun HomePager(
             hideDecoration = themeHideDecoration,
             hideStatusText = themeHideStatusText,
             stickers = themeStickers,
-            onClick = { openActivationEntry() },
+            onClick = { if (!activationValid) openActivationEntry() },
+            onStopClick = { stopServiceDialogVisible = true },
         )
 
         if (!activationValid) {
@@ -573,6 +611,27 @@ fun HomePager(
             },
         )
     }
+    if (stopServiceDialogVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!stoppingService) stopServiceDialogVisible = false },
+            title = { Text("是否停止服务") },
+            text = {
+                Text("确定后将断开 Shell 权限并停止 ADB 插件后台服务。停止服务后才能再次打开 ADB 插件重新激活。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { stopShellService() },
+                    enabled = !stoppingService,
+                ) { Text(if (stoppingService) "正在停止…" else "确定") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { stopServiceDialogVisible = false },
+                    enabled = !stoppingService,
+                ) { Text("取消") }
+            },
+        )
+    }
 
 }
 
@@ -586,13 +645,14 @@ private fun ShellHeroCard(
     hideStatusText: Boolean,
     stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
+    onStopClick: () -> Unit,
 ) {
     when (LocalUiMode.current) {
         UiMode.Miuix -> MiuixShellHeroCard(
-            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick, onStopClick,
         )
         UiMode.Material -> MaterialShellHeroCard(
-            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick,
+            activated, mode, versionName, imagePath, hideDecoration, hideStatusText, stickers, onClick, onStopClick,
         )
     }
 }
@@ -620,6 +680,7 @@ private fun MaterialShellHeroCard(
     hideStatusText: Boolean,
     stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
+    onStopClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val heroShape = RoundedCornerShape(26.dp)
@@ -660,9 +721,15 @@ private fun MaterialShellHeroCard(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (activated) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         HeroTag("Shell", colors.onPrimary, colors.primary)
                         HeroTag(mode.label, Color(0xFFE5484D), Color.White)
+                        Spacer(Modifier.weight(1f))
+                        HeroStopButton(onStopClick)
                     }
                 }
                 Column {
@@ -702,6 +769,7 @@ private fun MiuixShellHeroCard(
     hideStatusText: Boolean,
     stickers: List<HomeCardSticker>,
     onClick: () -> Unit,
+    onStopClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = isInDarkTheme()
@@ -764,9 +832,15 @@ private fun MiuixShellHeroCard(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (activated) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         HeroTag("Shell", accentColor, accentContent)
                         HeroTag(mode.label, Color(0xFFE5484D), Color.White)
+                        Spacer(Modifier.weight(1f))
+                        HeroStopButton(onStopClick)
                     }
                 }
                 Column {
@@ -870,6 +944,26 @@ internal fun ThemeCard(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroStopButton(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.size(34.dp),
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.28f),
+        contentColor = Color.White,
+        onClick = onClick,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.PowerSettingsNew,
+                contentDescription = "停止服务",
+                modifier = Modifier.size(20.dp),
+                tint = Color.White,
             )
         }
     }

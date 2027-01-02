@@ -517,35 +517,23 @@ internal class StarterViewModel(
         }
     }
 
-    // ---- Root flow: execute inside Saltfish main process via protected provider ----
+    // ---- Root flow: su is requested by the plugin process itself, then the
+    // plugin starts the embedded Stellar server and reports back to main app ----
 
     private fun startRoot() {
         viewModelScope.launch(Dispatchers.IO) {
             setStepImmediate(0, StepStatus.RUNNING, context.getString(R.string.checking_root_permission))
-            val result = runCatching { callRootProvider() }
-            val bundle = result.getOrNull()
-            val ok = bundle?.getBoolean("ok", false) == true
-            if (!ok) {
-                val msg = bundle?.getString("message")?.takeIf { it.isNotBlank() }
-                    ?: result.exceptionOrNull()?.message
-                    ?: "未检测到可用 Root"
-                addOutputLine("错误：$msg")
-                withContext(Dispatchers.Main) { setError(Exception(msg), 0) }
-                return@launch
-            }
-            val permanent = bundle?.getBoolean("permanent", false) == true
-            val serviceRunning = bundle?.getBoolean("serviceRunning", false) == true
-            if (!serviceRunning) {
-                val msg = bundle?.getString("message")?.takeIf { it.isNotBlank() }
-                    ?: "内嵌 Stellar 服务启动失败"
-                addOutputLine("错误：$msg")
-                withContext(Dispatchers.Main) { setError(Exception(msg), 2) }
+            addOutputLine("Root 权限仅向插件「咸鱼 ADB 服务插件」申请，主应用无需 Root")
+            val result = PluginRootActivation.activate(context)
+            if (!result.ok) {
+                addOutputLine("错误：${result.summary}")
+                withContext(Dispatchers.Main) { setError(Exception(result.summary), 0) }
                 return@launch
             }
             connectedUid = 0
             connectedHost = "127.0.0.1"
             connectedModel = Build.MODEL
-            bundle?.getString("summary")?.takeIf { it.isNotBlank() }?.let { addOutputLine(it) }
+            addOutputLine(result.summary)
             addOutputLine("$ ${context.getString(R.string.start_service_process)} ✓")
             withContext(Dispatchers.Main) {
                 val completed = _steps.value.mapIndexed { index, step ->
@@ -561,15 +549,10 @@ internal class StarterViewModel(
                 _currentStepIndex.value = completed.lastIndex
                 _isCompleted.value = true
                 if (activationSent.compareAndSet(false, true)) {
-                    onActivated(StarterActivation(0, connectedHost, -1, connectedModel, permanent))
+                    onActivated(StarterActivation(0, connectedHost, -1, connectedModel, result.permanent))
                 }
             }
         }
-    }
-
-    private fun callRootProvider(): android.os.Bundle? {
-        val uri = Uri.parse("content://$MAIN_PACKAGE.rootact")
-        return context.contentResolver.call(uri, "activateRoot", null, android.os.Bundle())
     }
 }
 
