@@ -277,6 +277,8 @@ open class AdbPluginService : Service() {
         lastPort().takeIf { it > 0 }?.let { quick.putIfAbsent(it, "CACHE") }
         var unpairedPort = -1
         var unpairedSource = "SYSTEM"
+        var fallbackPort = -1
+        var fallbackSource = "SYSTEM"
         for ((port, source) in quick) {
             when (val check = validateAdbEndpoint(port, keepAuthorized = true)) {
                 is EndpointCheck.Authorized -> {
@@ -287,7 +289,10 @@ open class AdbPluginService : Service() {
                     unpairedPort = port
                     unpairedSource = source
                 }
-                null -> {}
+                null -> if (fallbackPort <= 0) {
+                    fallbackPort = port
+                    fallbackSource = source
+                }
             }
         }
         if (unpairedPort > 0) {
@@ -296,7 +301,7 @@ open class AdbPluginService : Service() {
         }
 
         // 3) Fallback: Stellar mDNS _adb-tls-connect._tcp only when no quick
-        // system/cached port could be validated. AdbMdns is started on the main
+        // system/cached port was authorized. AdMdns is started on the main
         // looper exactly like Stellar's StarterScreen, with a 15s discovery
         // window so NsdManager callbacks are never cut off by the old 6s cap.
         safeProgress(callback, "DISCOVER", "Stellar mDNS 正在发现连接服务…", 1, 2)
@@ -304,24 +309,28 @@ open class AdbPluginService : Service() {
             kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) }
         }.getOrDefault(-1)
         if (mdnsPort in 1..65535 && mdnsPort != HOST_ADB_PORT) {
-            when (val check = validateAdbEndpoint(mdnsPort, keepAuthorized = true)) {
-                is EndpointCheck.Authorized -> {
-                    reportAuthorized(mdnsPort, check.host, "MDNS", true)
-                    return
-                }
-                is EndpointCheck.Unpaired -> {
-                    reportAuthorized(mdnsPort, "127.0.0.1", "MDNS", false)
-                    return
-                }
-                null -> {}
+            // 与 Stellar 原版 StarterScreen 一致：mDNS 发现端口就采用；
+            // 只能确认已授权时直接连接，否则（未配对/握手异常）进入配对步骤，
+            // 由 AdbPairingService 配对后带着新的连接端口回来。
+            val check = validateAdbEndpoint(mdnsPort, keepAuthorized = true)
+            if (check is EndpointCheck.Authorized) {
+                reportAuthorized(mdnsPort, check.host, "MDNS", true)
+            } else {
+                reportAuthorized(mdnsPort, "127.0.0.1", "MDNS", false)
             }
+            return
+        }
+        if (fallbackPort > 0) {
+            // 系统/缓存端口存在但握手没通过：像 Stellar 一样交给配对步骤，
+            // 不再直接报“端口失效”把流程卡死在第一步。
+            reportAuthorized(fallbackPort, "127.0.0.1", fallbackSource, false)
+            return
         }
         val msg = when {
             wireless == 0 -> "无线调试未开启，请在开发者选项中开启后重试"
-            quick.isNotEmpty() || mdnsPort > 0 -> "连接端口已失效或密钥未授权：请在系统无线调试页查看当前连接端口后重新配对或手动输入"
             else -> "未检测到可用 ADB 端口：Stellar mDNS 未发现服务，请确认无线调试已开启并连接同一 Wi-Fi"
         }
-        safeError(callback, if (wireless == 0) 2001 else if (quick.isNotEmpty() || mdnsPort > 0) 2013 else 2002, msg)
+        safeError(callback, if (wireless == 0) 2001 else 2002, msg)
     }
 
     private fun doDiscoverPairingPort(callback: IAdbCallback?) {

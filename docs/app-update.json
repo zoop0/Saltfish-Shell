@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/KgfxsCDSfp",
-    "fileName": "Saltfish_Shell_1.1_42719-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/eg1CjmGeBg",
+    "fileName": "Saltfish_Shell_1.1_42720-release.apk",
     "parts": 1,
-    "sha256": "ad11c08afa5360eb98cec5de579e5e933527741516798efb27c39605aa950543",
-    "sizeBytes": 11011241
+    "sha256": "d543b73f0e0197daa80989d8e270f7319f3593ac6184f74f9392b1028f48f7d4",
+    "sizeBytes": 11011413
   },
-  "changelog": "1.1 增强版（42719）：① 授权应用页对齐 Stellar：自动扫描 Stellar/Shizuku 兼容应用并按两组显示，支持搜索、排序、系统应用开关，去掉多余的特殊权限卡片；点击询问/允许/拒绝后重启内嵌 Stellar 服务并重新加载配置，修复跨进程 BinderContainer 解析失败导致的「有界面没真正给权限」；② 权限请求弹窗改为「应用图标 + 应用名 + 该应用正在获取 shell 权限，是否放行？」搭配「拒绝 / 放行」，放行后在底部提示「已授予权限」，并通过真实 IStellarService Binder 回传确认；③ Root 只授予「咸鱼 ADB 服务插件」：插件在自身进程执行 su 并启动内嵌 Stellar 服务，再把 Root/越狱模式结果回传主应用；主应用不再向 Root 管理器申请权限，也不会再把越狱/Root 误判成 ADB，主应用全部 Root 命令经插件 Root 通道执行；④ 首页激活态大卡片「Shell / Root / 越狱模式」标签行右侧新增关机图标，点击弹出「是否停止服务」，确定后停止内嵌 Stellar 服务、ADB/插件会话、插件保活服务并清空激活状态；激活成功后禁止再次打开 ADB 插件，只有停止服务后才能重新打开插件激活；⑤ 无线调试端口检测与配对修复：插件补全 USE_LOOPBACK_INTERFACE 权限，AdbMdns 严格按 Stellar 原版在主线程启动 NsdManager，系统端口/mDNS/配对/连接各层超时放宽，保留 Stellar AdbMdns + AdbPairingClient + AdbClient + 前台保活与自动重连；免调试无障碍读取的配对码会真正送入配对流程，通知输入同时兼容传入配对码与端口。",
+  "changelog": "1.1 增强版（42720）：① 修复 Root 激活一直报「pidof 未发现 stellar_server」：正确解析内嵌 Stellar 启动脚本返回的 __SF_PID__，Root 授权后等待服务进程时间延长到 4 秒，并修复 app_process 回退命令未后台运行的问题，失败时展示真实日志；② 无线调试端口检测改成 Stellar 原版逻辑：系统端口、上次成功端口或 mDNS 发现的连接端口只要存在，就标为端口可用；未确认已授权时直接进入配对步骤（不再报 2013「连接端口已失效或密钥未授权」把流程卡死在第一步），已授权则直接连接；③ 标准无线调试配对也会在用户已开启插件无障碍服务时自动读取系统配对弹窗中的 6 位配对码并提交配对（未开启无障碍仍可用 Stellar 原版通知输入框），配对成功后 AdbPairingService 搜索新的连接端口并带回激活页连接；④ 配套插件升级到 1.1.14，主应用内置插件下载地址与校验值同步更新。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-02T18:10:00+08:00",
+  "publishedAt": "2027-01-02T20:55:00+08:00",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1（42719）",
-  "versionCode": 42719,
+  "title": "Saltfish Shell 1.1（42720）",
+  "versionCode": 42720,
   "versionName": "1.1"
 }

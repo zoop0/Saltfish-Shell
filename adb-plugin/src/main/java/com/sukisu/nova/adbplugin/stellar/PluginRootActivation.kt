@@ -49,7 +49,7 @@ internal object PluginRootActivation {
             "chmod 755 ${quote(starter.absolutePath)} 2>/dev/null; ${quote(starter.absolutePath)} --apk=${quote(apk)} >$LOG_FILE 2>&1"
         } else {
             "export CLASSPATH=${quote(apk)}; nohup app_process -Djava.class.path=${quote(apk)} " +
-                "/system/bin --nice-name=saltfish_stellar_server $MAIN_SERVER_CLASS < /dev/null >$LOG_FILE 2>&1"
+                "/system/bin --nice-name=saltfish_stellar_server $MAIN_SERVER_CLASS < /dev/null >$LOG_FILE 2>&1 &"
         }
 
         val script = buildString {
@@ -70,7 +70,7 @@ internal object PluginRootActivation {
             appendLine("echo __SF_START__")
             appendLine(startCommand)
             appendLine(
-                "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do " +
+                "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40; do " +
                     "P=\$(pidof stellar_server 2>/dev/null || pidof saltfish_stellar_server 2>/dev/null); " +
                     "[ -n \"\$P\" ] && { echo \"__SF_PID__=\$P\"; exit 0; }; sleep 0.1; done"
             )
@@ -134,14 +134,20 @@ internal object PluginRootActivation {
             "检测到临时 Root，标识 越狱模式" + if (version.isNotBlank()) " · ${version.take(60)}" else ""
         }
 
-        val pid = section("__SF_PID__").lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.startsWith("__SF_PID__=") }
-            ?.substringAfter("=")
+        val pid = Regex("__SF_PID__=([0-9]+(?:\\s+[0-9]+)*)")
+            .find(output)
+            ?.groupValues
+            ?.get(1)
             ?.trim()
             .orEmpty()
         if (pid.isBlank()) {
-            val failLog = section("__SF_FAIL__").trim().takeLast(500)
+            val failLog = section("__SF_FAIL__").trim().ifBlank {
+                if (run.timedOut) {
+                    "启动超时（20 秒）。最后输出：" + output.takeLast(500)
+                } else {
+                    output.takeLast(500)
+                }
+            }
             val msg = "Root 已授权，但内嵌 Stellar 服务启动失败：" +
                 failLog.ifBlank { "pidof 未发现 stellar_server" }
             Log.w(TAG, "root granted but stellar server failed: $failLog")

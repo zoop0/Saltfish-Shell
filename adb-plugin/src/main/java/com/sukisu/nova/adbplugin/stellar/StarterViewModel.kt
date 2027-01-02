@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sukisu.nova.adbplugin.AdbPairingService
+import com.sukisu.nova.adbplugin.PairingCodeAccessibilityService
 import com.sukisu.nova.adbplugin.PluginLocalClient
 import com.sukisu.nova.adbplugin.R
 import kotlinx.coroutines.Dispatchers
@@ -226,7 +227,10 @@ internal class StarterViewModel(
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun startPairingService() {
-        val intent = AdbPairingService.startIntent(context)
+        // 若用户已开启插件无障碍服务，系统配对弹窗出现时自动读取配对码并提交；
+        // 未开启时仍走 Stellar 原版通知 RemoteInput 输入配对码，互不冲突。
+        PairingCodeAccessibilityService.setCaptureActive(context, true)
+        val intent = AdbPairingService.startIntent(context, autoCapture = true)
         try {
             ContextCompat.startForegroundService(context, intent)
             Log.i(TAG, "AdbPairingService started")
