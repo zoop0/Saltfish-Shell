@@ -1,0 +1,30 @@
+name: Sync Saltfish 42717
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-42717.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Download and apply source bundle
+        run: |
+          curl -fsSL --max-time 180 --retry 5 "https://aka.doubaocdn.com/s/s0gFp4sf5D" -o /tmp/src.tar.gz
+          echo "9aa66f102ce17e1c3f3501a13f716b440ed9cb40efbd055fff033da5f950660e  /tmp/src.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/src.tar.gz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "Saltfish Release Bot"
+          git config user.email "saltfish@users.noreply.github.com"
+          git add -A
+          git commit -m "Sync 42717 source, plugin 1.1.12 and release metadata" || exit 0
+          git push origin HEAD:master
