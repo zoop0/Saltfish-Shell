@@ -51,6 +51,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -417,6 +418,7 @@ private fun PluginActivationScreen(
     var pairingMessage by remember { mutableStateOf("点击“自动检测配对端口”，或填写系统配对弹窗中的端口与 6 位配对码") }
     var starterRequest by remember { mutableStateOf<StarterRequest?>(null) }
     var pendingActivation by remember { mutableStateOf<StarterActivation?>(null) }
+    var activationBroadcasted by remember { mutableStateOf(false) }
 
     LaunchedEffect(autoPort, autoMethod) {
         if (autoPort > 0) {
@@ -500,7 +502,8 @@ private fun PluginActivationScreen(
         status = if (backend == "adb_shell") "已连接 · Shell 工作中" else "已激活 · ${if (backend == "root") "Root 模式" else "越狱模式"}"
         busy = false
         error = null
-        broadcastActivated(backend, uid, host, port, model, method, permanent)
+        if (!activationBroadcasted) broadcastActivated(backend, uid, host, port, model, method, permanent)
+        activationBroadcasted = false
         val data = Intent().apply {
             putExtra("backend", backend)
             putExtra("uid", uid)
@@ -785,7 +788,24 @@ private fun PluginActivationScreen(
                     onBack()
                 }
             },
-            onActivated = { pendingActivation = it },
+            onActivated = { activation ->
+                pendingActivation = activation
+                if (!activationBroadcasted) {
+                    activationBroadcasted = true
+                    val backend = if (activeStarter.isRoot) {
+                        if (activation.permanent) "root" else "jailbreak"
+                    } else "adb_shell"
+                    broadcastActivated(
+                        backend,
+                        activation.uid,
+                        activation.host,
+                        activation.port,
+                        activation.model,
+                        activeStarter.method,
+                        activation.permanent,
+                    )
+                }
+            },
         )
         return
     }
@@ -814,206 +834,249 @@ private fun PluginActivationScreen(
                 )
             },
         ) { insets ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(insets)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f)),
+            Column(
+                modifier = Modifier.fillMaxSize().padding(insets)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("免 Root · 无需电脑", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("所有无线调试方式严格使用 Stellar 无线调试框架：mDNS 发现、AdbPairingClient 配对、AdbClient 连接与 uid=2000 校验。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)),
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("设备：${Build.MODEL.ifBlank { "Android 设备" }}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("连接状态", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (busy) "处理中…" else status, fontWeight = FontWeight.SemiBold, color = if (resumedConnected || status.startsWith("已")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("插件服务", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                ) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                Build.MODEL.ifBlank { "Android 设备" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (busy || resumedConnected || status.startsWith("已")) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Text(
+                                    if (busy) "处理中…" else status,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (busy || resumedConnected || status.startsWith("已")) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         Text(
-                            serviceStatus,
-                            fontWeight = FontWeight.SemiBold,
+                            "插件服务 · $serviceStatus",
+                            style = MaterialTheme.typography.bodySmall,
                             color = if (serviceStatus == "Adb插件服务启动正常") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        error?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
-            }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("可用方式", modifier = Modifier.padding(6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    ActivationMethod.entries.forEach { method ->
-                        val isSelected = selected == method
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
-                                selected = method
-                                error = null
-                            },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    when (method) {
-                                        ActivationMethod.WIRELESS -> Icons.Rounded.Settings
-                                        ActivationMethod.NO_DEBUG -> Icons.Rounded.Lock
-                                        ActivationMethod.ROOT_DEBUG -> Icons.Rounded.Settings
-                                        ActivationMethod.TCP_DIRECT -> Icons.Rounded.CheckCircle
-                                        else -> Icons.Rounded.PlayArrow
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(method.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(method.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (isSelected) Icon(Icons.Rounded.CheckCircle, contentDescription = "已选择", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            when (selected) {
-                ActivationMethod.TCP_DIRECT -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("TCP 直连激活", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(tcpHost, { tcpHost = it }, label = { Text("主机") }, singleLine = true, enabled = !busy, modifier = Modifier.weight(1.4f))
-                                OutlinedTextField(tcpPort, { tcpPort = it.filter(Char::isDigit).take(5) }, label = { Text("端口") }, singleLine = true, enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                            }
-                            Button(onClick = ::startTcpConnect, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("连接") }
-                        }
-                    }
-                }
-                ActivationMethod.ROOT_DEBUG -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Root 调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(rootProbeText ?: "点击下方按钮执行真实 su 扫描；未检测到 Root 会如实提示。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { probeRootAndActivate(false) }, enabled = !rootScanning, modifier = Modifier.weight(1f)) { Text("只扫描") }
-                                Button(onClick = { probeRootAndActivate(true) }, enabled = !rootScanning, modifier = Modifier.weight(1f)) { Text("扫描并使用 Root") }
-                            }
-                        }
-                    }
-                }
-                ActivationMethod.NO_DEBUG -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("免调试激活（Stellar 配对服务）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("1. 开启插件的无障碍服务（仅用于读取系统配对弹窗里的 6 位配对码）\n2. 点击开始后打开系统无线调试并点击“使用配对码配对设备”\n3. 无障碍抓码后交给 Stellar AdbPairingService 配对，成功后自动回到本页连接", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedButton(onClick = { openAccessibilitySettings() }, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (accessibilityEnabled) "无障碍已开启" else "开启插件无障碍服务")
-                            }
-                        }
-                    }
-                }
-                ActivationMethod.WIRELESS -> {
-                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f))) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Stellar 无线调试", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("标准 ADB 无线调试流程（底层使用 Stellar AdbMdns / AdbPairingClient / AdbClient）：\n1. 打开系统无线调试 → 点击“使用配对码配对设备”\n2. 保持弹窗打开，点下方“自动检测配对端口”\n3. 输入弹窗中的 6 位配对码 → 点“配对并连接”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = pairingPort,
-                                    onValueChange = { pairingPort = it.filter(Char::isDigit).take(5); error = null },
-                                    label = { Text("配对端口") },
-                                    singleLine = true,
-                                    enabled = !pairingBusy && !busy,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OutlinedButton(
-                                    onClick = ::detectPairingPort,
-                                    enabled = !pairingBusy && !busy,
-                                ) { Text(if (pairingBusy) "检测中…" else "自动检测") }
-                            }
-                            OutlinedTextField(
-                                value = pairingCode,
-                                onValueChange = { pairingCode = it.filter(Char::isDigit).take(6); error = null },
-                                label = { Text("6 位配对码") },
-                                singleLine = true,
-                                enabled = !pairingBusy && !busy,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(pairingMessage, style = MaterialTheme.typography.bodySmall, color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = ::pairAndConnect, enabled = !pairingBusy && !busy, modifier = Modifier.fillMaxWidth()) {
-                                if (pairingBusy) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.size(8.dp))
-                                }
-                                Text(if (pairingBusy) "配对/连接中…" else "配对并连接")
-                            }
-                            TextButton(onClick = { openWirelessSettings() }) { Text("打开系统无线调试页面") }
-                        }
-                    }
-                }
-                else -> Text(selected.desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Button(
-                onClick = ::startSelected,
-                enabled = !busy && !pairingBusy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(8.dp))
-                }
                 Text(
-                    when (selected) {
-                        ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> "打开主应用指引"
-                        ActivationMethod.ROOT_DEBUG -> "扫描并使用 Root"
-                        else -> "开始激活"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
+                    "选择激活方式",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
                 )
-            }
-            if (resumedConnected || status.startsWith("已")) {
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            client.disconnect()
-                            resumedConnected = false
-                            status = "未激活"
-                            Toast.makeText(context, "已断开连接", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    enabled = !busy,
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("断开连接") }
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.84f)),
+                ) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        ActivationMethod.entries.forEachIndexed { index, method ->
+                            val isSelected = selected == method
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .clickable(enabled = !busy) {
+                                        selected = method
+                                        error = null
+                                    },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f) else Color.Transparent,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(38.dp)
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                else MaterialTheme.colorScheme.surfaceVariant,
+                                                RoundedCornerShape(12.dp),
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            when (method) {
+                                                ActivationMethod.WIRELESS -> Icons.Rounded.Settings
+                                                ActivationMethod.NO_DEBUG -> Icons.Rounded.Lock
+                                                ActivationMethod.ROOT_DEBUG -> Icons.Rounded.Settings
+                                                ActivationMethod.TCP_DIRECT -> Icons.Rounded.CheckCircle
+                                                else -> Icons.Rounded.PlayArrow
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(method.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            method.desc,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = "已选择", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                            if (index != ActivationMethod.entries.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 18.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                when (selected) {
+                    ActivationMethod.ROOT_DEBUG -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Root 直接启动", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "检测到 Root 后直接以 root 执行 libstellar.so --apk 启动内嵌 Stellar 服务，不再经过额外扫描；永久 Root 标识 Root，临时 Root 标识越狱模式。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    ActivationMethod.WIRELESS -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Stellar 无线调试", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "先秒验系统无线调试端口；需要配对时自动发现配对端口，在通知栏输入系统弹窗的 6 位配对码即可，无需手动填写端口。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    ActivationMethod.NO_DEBUG -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("免调试激活", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "开启插件无障碍服务后自动读取系统配对弹窗的 6 位配对码，后续仍由 Stellar 完成配对与连接。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedButton(onClick = { openAccessibilitySettings() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (accessibilityEnabled) "无障碍已开启" else "开启插件无障碍服务")
+                                }
+                            }
+                        }
+                    }
+                    ActivationMethod.TCP_DIRECT -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
+                        ) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("TCP 直连", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(tcpHost, { tcpHost = it }, label = { Text("主机") }, singleLine = true, enabled = !busy, modifier = Modifier.weight(1.4f))
+                                    OutlinedTextField(
+                                        tcpPort,
+                                        { tcpPort = it.filter(Char::isDigit).take(5) },
+                                        label = { Text("端口") },
+                                        singleLine = true,
+                                        enabled = !busy,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)),
+                        ) {
+                            Text(
+                                "将打开主应用对应指引，由电脑执行 ADB 命令完成激活。",
+                                modifier = Modifier.padding(14.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    else -> {}
+                }
+
+                Button(
+                    onClick = ::startSelected,
+                    enabled = !busy && !pairingBusy,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    Text(
+                        when (selected) {
+                            ActivationMethod.PC_CODE, ActivationMethod.PC_TOOL -> "打开主应用指引"
+                            ActivationMethod.ROOT_DEBUG -> "开始 Root 激活"
+                            else -> "开始激活"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                if (resumedConnected || status.startsWith("已")) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                client.disconnect()
+                                resumedConnected = false
+                                status = "未激活"
+                                Toast.makeText(context, "已断开连接", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("断开连接") }
+                }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
-    }
     }
 }
 

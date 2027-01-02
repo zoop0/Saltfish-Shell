@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/UFCQKb3qXu",
-    "fileName": "Saltfish_Shell_1.1_42716-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/8VwMCvzQNN",
+    "fileName": "Saltfish_Shell_1.1_42717-release.apk",
     "parts": 1,
-    "sha256": "34346283b0019d66e7bfb25bb6aab81c143c839aa867246431405e840952f50e",
-    "sizeBytes": 11004137
+    "sha256": "00a11cb7effad3143e65cd00747b7956859b894992eef09d111573a151c1c4d8",
+    "sizeBytes": 11007405
   },
-  "changelog": "1.1 增强版（42716）：① 无线调试页按 Stellar v1.1 原版界面代码重写（8 步时间线、自动检测无线调试端口、开启无线调试引导、自动发现配对端口并通知栏输入配对码、配对后自动连接并校验 uid=2000）；② 修复配对 JNI 只注册旧包名 PairingContext 导致插件内无线配对必然失败的问题，现已同时注册 com.sukisu.nova.adb / com.sukisu.nova.stellaradb / com.sukisu.nova.adbplugin 三套 PairingContext；③ 内嵌 Stellar 服务改为优先使用原版 libstellar.so --apk 启动器启动并轮询 pidof stellar_server，失败再回退 app_process，激活成功/应用启动恢复/Root 激活/Shizuku 激活都会自动拉起并保持运行；④「授权应用」页保留 Stellar 式自动清单，不再要求管理所有文件/使用情况访问等额外权限；⑤ Root 激活新增主应用 Provider 通道，插件内选择 Root 激活会真正调用主应用 Root 检测与内嵌服务启动并返回真实结果；⑥ 新增 Stellar 服务 Binder 接收桥与 Shell 权限确认弹窗，其他应用请求权限时可直接允许/仅本次/拒绝并回传结果。",
+  "changelog": "1.1 增强版（42717）：① Root 激活改为真正的 Stellar 直启方式：优先复用最近一次 Root 探测缓存，否则单次 su 探测；检测成功后直接通过 root 执行 libstellar.so --apk 启动内嵌 Stellar 服务，并实时校验 stellar_server 进程，服务未起来就如实报错，不再出现「一个检测不到、另一个秒成功」的假激活；② 插件激活页删除重复的 Root 扫描/扫描并使用 Root 按钮，统一为底部单一「开始 Root 激活」入口；③ 重新整理「请选择你的激活方式」布局：紧凑设备/状态卡、单卡片方式列表、仅保留当前方式必要配置，去掉重复大卡片和手动配对输入框；④ 激活成功结果在完成瞬间就广播给主应用并更快返回，不再等完成页关闭后才生效。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-02T02:35:00+08:00",
+  "publishedAt": "2027-01-02T13:15:00+08:00",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1（42716）",
-  "versionCode": 42716,
+  "title": "Saltfish Shell 1.1（42717）",
+  "versionCode": 42717,
   "versionName": "1.1"
 }

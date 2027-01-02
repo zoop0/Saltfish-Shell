@@ -131,7 +131,7 @@ internal fun StarterScreen(
 
     LaunchedEffect(isCompleted, steps) {
         if (isCompleted && steps.none { it.status == StepStatus.ERROR } && errorMessage == null) {
-            delay(3000.milliseconds)
+            delay(900.milliseconds)
             onClose()
         }
     }

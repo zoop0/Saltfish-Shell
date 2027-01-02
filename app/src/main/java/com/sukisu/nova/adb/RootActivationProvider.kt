@@ -21,8 +21,13 @@ class RootActivationProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val ctx = context ?: return error("上下文不可用")
         if (method != "activateRoot") return error("未知方法：$method")
-        val probe = runCatching { RootAccess.probe(force = true) }.getOrElse {
-            return error("Root 检测异常：${it.message ?: "未知错误"}")
+        // Prefer a recent cached probe (zero extra su prompt); fall back to one
+        // single fresh su invocation if the cache says unavailable/expired.
+        var probe = runCatching { RootAccess.probe(force = false) }.getOrNull()
+        if (probe == null || !probe.available) {
+            probe = runCatching { RootAccess.probe(force = true) }.getOrElse {
+                return error("Root 检测异常：${it.message ?: "未知错误"}")
+            }
         }
         if (!probe.available) {
             return Bundle().apply {
@@ -34,28 +39,26 @@ class RootActivationProvider : ContentProvider() {
         val bootCount = runCatching {
             Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
         }.getOrDefault(-1)
-        if (probe.permanent) {
-            AdbSessionManager.installRoot(permanent = true)
-            prefs.edit()
-                .putBoolean("activated", true)
-                .putString("backend", "root")
-                .putString("transport", "root")
-                .putInt("shell_uid", 0)
-                .putString("last_method", "ROOT_DEBUG")
-                .putString("last_device_model", android.os.Build.MODEL)
-                .apply()
-            ShellUptime.start(prefs, bootCount)
-        } else {
-            RootSessionMarker.markJailbreakActive(ctx)
-            prefs.edit().putString("last_method", "ROOT_DEBUG").apply()
+        AdbSessionManager.installRoot(permanent = probe.permanent)
+        prefs.edit()
+            .putBoolean("activated", true)
+            .putString("backend", if (probe.permanent) "root" else "jailbreak")
+            .putString("transport", "root")
+            .putInt("shell_uid", 0)
+            .putString("last_method", "ROOT_DEBUG")
+            .putString("last_device_model", android.os.Build.MODEL)
+            .apply()
+        ShellUptime.start(prefs, bootCount)
+        val started = runCatching { StellarCompatService.startFromRoot(ctx) }.getOrDefault(false)
+        if (!started) {
+            return error("Root 已授权，但内嵌 Stellar 服务启动失败：${StellarCompatService.lastError ?: "未知原因"}")
         }
-        runCatching { StellarCompatService.syncAndRestart(ctx) }
         return Bundle().apply {
             putBoolean("ok", true)
             putBoolean("permanent", probe.permanent)
             putString("mode", probe.mode.name)
             putString("summary", probe.summary)
-            putBoolean("serviceRunning", StellarCompatService.isRunning())
+            putBoolean("serviceRunning", true)
         }
     }
 

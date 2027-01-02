@@ -57,8 +57,28 @@ object RootAccess {
     }
 
     private fun probeUncached(): RootProbeResult {
-        val uidOutput = runSuCommand("id -u", 8_000L)
-        val uid = uidOutput?.trim()?.lineSequence()?.lastOrNull()?.trim()?.toIntOrNull()
+        // One single su invocation gathers uid + root manager details. This is
+        // the same fast shape as Stellar's Shell.getShell().isRoot check while
+        // still giving us the permanent/temporary classification for the UI.
+        val details = runSuCommand(
+            "echo __SF_UID__; id -u; " +
+                "echo __SF_PATH__; command -v su 2>/dev/null || which su 2>/dev/null; " +
+                "readlink -f \$(command -v su 2>/dev/null) 2>/dev/null; " +
+                "echo __SF_VER__; su -v 2>/dev/null; su --version 2>/dev/null; " +
+                "echo __SF_IND__; " +
+                "pm list packages 2>/dev/null | grep -Ei 'magisk|kernelsu|apatch|sukisu|superuser'; " +
+                "ls -d /data/adb/magisk /data/adb/modules /data/adb/ksu /data/adb/ap /data/adb/ksud " +
+                "/sbin/.magisk /data/local/tmp/ksu* /data/local/tmp/ksud* /data/local/tmp/su* 2>/dev/null",
+            8_000L,
+        ).orEmpty()
+        fun section(name: String): String {
+            val start = details.indexOf(name)
+            if (start < 0) return ""
+            val after = details.substring(start + name.length)
+            val next = Regex("__SF_(UID|PATH|VER|IND)__").find(after)?.range?.first ?: after.length
+            return after.substring(0, next)
+        }
+        val uid = section("__SF_UID__").lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() }?.toIntOrNull()
         if (uid != 0) {
             return RootProbeResult(
                 available = false,
@@ -66,26 +86,6 @@ object RootAccess {
                 mode = ShellMode.ADB,
                 summary = "未检测到可用 Root（su 不存在或尚未授权），当前标识 ADB",
             )
-        }
-
-        // One extra su invocation gathers everything else, so a probe never
-        // spams the root manager with four separate prompts.
-        val details = runSuCommand(
-            "echo __SF_PATH__; command -v su 2>/dev/null || which su 2>/dev/null; " +
-                "readlink -f \$(command -v su 2>/dev/null) 2>/dev/null; " +
-                "echo __SF_VER__; su -v 2>/dev/null; su --version 2>/dev/null; " +
-                "echo __SF_IND__; " +
-                "pm list packages 2>/dev/null | grep -Ei 'magisk|kernelsu|apatch|sukisu|superuser'; " +
-                "ls -d /data/adb/magisk /data/adb/modules /data/adb/ksu /data/adb/ap /data/adb/ksud " +
-                "/sbin/.magisk /data/local/tmp/ksu* /data/local/tmp/ksud* /data/local/tmp/su* 2>/dev/null",
-            6_000L,
-        ).orEmpty()
-        fun section(name: String): String {
-            val start = details.indexOf(name)
-            if (start < 0) return ""
-            val after = details.substring(start + name.length)
-            val next = Regex("__SF_(PATH|VER|IND)__").find(after)?.range?.first ?: after.length
-            return after.substring(0, next)
         }
         val suPath = section("__SF_PATH__").lineSequence().map { it.trim() }.filter { it.isNotBlank() }
             .distinct().joinToString(" ")

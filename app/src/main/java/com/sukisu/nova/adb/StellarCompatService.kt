@@ -31,6 +31,71 @@ object StellarCompatService {
     var lastLog: String = ""
         private set
 
+    /**
+     * Root activation path: exactly like Stellar's Starter.internalCommand.
+     * Execute libstellar.so --apk=<apk> directly through `su -c` and wait for
+     * the forked stellar_server pid in the same root shell. No ADB session,
+     * no extra provider round-trip, no fixed sleeps.
+     */
+    fun startFromRoot(context: Context): Boolean {
+        runCatching { StellarCompatConfig.buildConfigJson(context) }
+        val apk = context.applicationInfo.sourceDir ?: return false
+        val quotedApk = shellQuote(apk)
+        val starter = File(context.applicationInfo.nativeLibraryDir, "libstellar.so")
+        val waitPid = "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do " +
+            "P=\$(pidof $NATIVE_PROCESS_NAME 2>/dev/null || pidof $PROCESS_NAME 2>/dev/null); " +
+            "[ -n \"\$P\" ] && { echo \"__SF_PID__=\$P\"; exit 0; }; sleep 0.1; done; exit 1"
+        val command = if (starter.isFile) {
+            val starterPath = shellQuote(starter.absolutePath)
+            "chmod 755 $starterPath 2>/dev/null; $starterPath --apk=$quotedApk >/data/local/tmp/saltfish_stellar_starter.log 2>&1; $waitPid"
+        } else {
+            "export CLASSPATH=$quotedApk; nohup app_process /system/bin --nice-name=$PROCESS_NAME $MAIN_CLASS >/data/local/tmp/saltfish_stellar_starter.log 2>&1 </dev/null & $waitPid"
+        }
+        val output = runSuCommand(command, 6_000L)
+        val ok = output.contains("__SF_PID__=")
+        if (ok) {
+            lastError = null
+            saveLog(context, "$ su -c '<stellar root starter>'\n$output")
+            Log.i(TAG, "embedded Stellar service started directly via root")
+        } else {
+            val detail = runRootLog()
+            lastError = "内嵌 Stellar 服务启动失败：${output.trim().ifBlank { detail.ifBlank { "pidof 未发现 stellar_server" } }.takeLast(500)}"
+            saveLog(context, "$ su -c '<stellar root starter>'\n$output\n$detail")
+            Log.w(TAG, lastError ?: "root start failed")
+        }
+        return ok
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun runSuCommand(command: String, timeoutMs: Long): String = runCatching {
+        val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+        val out = StringBuilder()
+        val reader = Thread {
+            runCatching {
+                process.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
+                    val buf = CharArray(1024)
+                    while (true) {
+                        val n = r.read(buf)
+                        if (n <= 0) break
+                        out.append(buf, 0, n)
+                    }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val finished = process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        if (!finished) runCatching { process.destroyForcibly() }
+        reader.join(250L)
+        out.toString()
+    }.getOrDefault("")
+
+    private fun runRootLog(): String = runCatching {
+        ProcessBuilder("su", "-c", "tail -n 30 /data/local/tmp/saltfish_stellar_starter.log 2>/dev/null")
+            .redirectErrorStream(true)
+            .start()
+            .inputStream.bufferedReader().use { it.readText() }
+    }.getOrDefault("")
+
     fun isRunning(): Boolean {
         if (!AdbSessionManager.isConnected()) return false
         return runCatching {

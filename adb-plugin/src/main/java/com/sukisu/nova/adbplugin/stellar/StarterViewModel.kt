@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -182,6 +183,15 @@ internal class StarterViewModel(
                 _steps.value = currentSteps
                 if (status == StepStatus.RUNNING) _currentStepIndex.value = index
             }
+        }
+    }
+
+    private fun setStepImmediate(index: Int, status: StepStatus, description: String) {
+        val currentSteps = _steps.value.toMutableList()
+        if (index in currentSteps.indices) {
+            currentSteps[index] = currentSteps[index].copy(status = status, description = description)
+            _steps.value = currentSteps
+            if (status == StepStatus.RUNNING) _currentStepIndex.value = index
         }
     }
 
@@ -511,7 +521,7 @@ internal class StarterViewModel(
 
     private fun startRoot() {
         viewModelScope.launch(Dispatchers.IO) {
-            updateStep(0, StepStatus.RUNNING, context.getString(R.string.checking_root_permission))
+            setStepImmediate(0, StepStatus.RUNNING, context.getString(R.string.checking_root_permission))
             val result = runCatching { callRootProvider() }
             val bundle = result.getOrNull()
             val ok = bundle?.getBoolean("ok", false) == true
@@ -520,29 +530,39 @@ internal class StarterViewModel(
                     ?: result.exceptionOrNull()?.message
                     ?: "未检测到可用 Root"
                 addOutputLine("错误：$msg")
-                launch(Dispatchers.Main) { setError(Exception(msg), 0) }
+                withContext(Dispatchers.Main) { setError(Exception(msg), 0) }
                 return@launch
             }
             val permanent = bundle?.getBoolean("permanent", false) == true
+            val serviceRunning = bundle?.getBoolean("serviceRunning", false) == true
+            if (!serviceRunning) {
+                val msg = bundle?.getString("message")?.takeIf { it.isNotBlank() }
+                    ?: "内嵌 Stellar 服务启动失败"
+                addOutputLine("错误：$msg")
+                withContext(Dispatchers.Main) { setError(Exception(msg), 2) }
+                return@launch
+            }
             connectedUid = 0
             connectedHost = "127.0.0.1"
             connectedModel = Build.MODEL
-            updateStep(0, StepStatus.COMPLETED, context.getString(R.string.root_permission_acquired))
-            updateStep(1, StepStatus.RUNNING, context.getString(R.string.checking_ellipsis))
-            delay(300.milliseconds)
-            updateStep(1, StepStatus.COMPLETED, context.getString(R.string.completed))
-            updateStep(2, StepStatus.RUNNING, context.getString(R.string.starting_ellipsis))
-            delay(500.milliseconds)
-            updateStep(2, StepStatus.COMPLETED, context.getString(R.string.completed))
-            updateStep(3, StepStatus.RUNNING, context.getString(R.string.waiting_response))
-            val serviceRunning = bundle?.getBoolean("serviceRunning", false) == true
-            delay(300.milliseconds)
-            updateStep(3, StepStatus.COMPLETED, if (serviceRunning) "服务运行中" else context.getString(R.string.completed))
             bundle?.getString("summary")?.takeIf { it.isNotBlank() }?.let { addOutputLine(it) }
-            activationSent.set(true)
-            launch(Dispatchers.Main) {
-                onActivated(StarterActivation(0, connectedHost, -1, connectedModel, permanent))
-                setSuccess()
+            addOutputLine("$ ${context.getString(R.string.start_service_process)} ✓")
+            withContext(Dispatchers.Main) {
+                val completed = _steps.value.mapIndexed { index, step ->
+                    val desc = when (index) {
+                        0 -> context.getString(R.string.root_permission_acquired)
+                        3 -> context.getString(R.string.completed)
+                        4 -> context.getString(R.string.service_started_successfully)
+                        else -> context.getString(R.string.completed)
+                    }
+                    step.copy(status = StepStatus.COMPLETED, description = desc, needsUserAction = false)
+                }
+                _steps.value = completed
+                _currentStepIndex.value = completed.lastIndex
+                _isCompleted.value = true
+                if (activationSent.compareAndSet(false, true)) {
+                    onActivated(StarterActivation(0, connectedHost, -1, connectedModel, permanent))
+                }
             }
         }
     }

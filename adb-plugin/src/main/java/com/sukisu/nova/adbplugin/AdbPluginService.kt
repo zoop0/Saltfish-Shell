@@ -207,7 +207,17 @@ open class AdbPluginService : Service() {
     // ---- Stellar mDNS port discovery / connect verification -------------------
 
     private fun doDetectSystemPort(callback: IAdbCallback?) {
-        // 已有通过 uid=2000 校验的活跃连接时直接返回。
+        fun reportAuthorized(port: Int, host: String, source: String, verified: Boolean) {
+            safePortFound(callback, port, source)
+            val json = JSONObject().apply {
+                put("port", port); put("host", host); put("source", source)
+                put("needsPairing", !verified); put("verified", verified); put("framework", "stellar")
+                put("ports", JSONArray(listOf(port))); put("hosts", JSONArray(listOf(host)))
+            }
+            safeSuccess(callback, json.toString())
+        }
+
+        // 1) Existing verified connection.
         synchronized(PluginRuntime.stateLock) {
             val client = PluginRuntime.activeClient
             val port = PluginRuntime.activePort
@@ -216,13 +226,7 @@ open class AdbPluginService : Service() {
                 val uid = StellarWireless.verifyUid(client)
                 if (uid == 2000 || uid == 0) {
                     promoteToForeground()
-                    safePortFound(callback, port, "ACTIVE")
-                    val json = JSONObject().apply {
-                        put("port", port); put("host", host); put("source", "ACTIVE")
-                        put("needsPairing", false); put("verified", true); put("framework", "stellar")
-                        put("ports", JSONArray(listOf(port))); put("hosts", JSONArray(listOf(host)))
-                    }
-                    safeSuccess(callback, json.toString())
+                    reportAuthorized(port, host, "ACTIVE", true)
                     return
                 }
                 runCatching { client.close() }
@@ -234,47 +238,58 @@ open class AdbPluginService : Service() {
         }
 
         val wireless = wirelessSetting()
-        safeProgress(callback, "DISCOVER", "Stellar mDNS 正在发现连接服务…", 1, 3)
-        // 1) Stellar AdbMdns 发现 _adb-tls-connect._tcp（仅本机端口）
-        val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 6000) } }.getOrDefault(-1)
-        val candidates = LinkedHashMap<Int, String>()
-        if (mdnsPort in 1..65535 && mdnsPort != HOST_ADB_PORT) candidates[mdnsPort] = "MDNS"
-        val systemPort = StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT } ?: -1
-        if (systemPort > 0) candidates.putIfAbsent(systemPort, "SYSTEM")
-        lastPort().takeIf { it > 0 }?.let { candidates.putIfAbsent(it, "CACHE") }
-
-        val verified = ArrayList<Pair<Int, String>>()
-        val unpaired = ArrayList<Pair<Int, String>>()
-        for ((port, source) in candidates) {
+        // 2) Instant path (same order as Stellar StarterViewModel): system
+        // reported port first, then the last working port. Never wait for the
+        // 6s mDNS timeout before trying a port we already know.
+        val quick = LinkedHashMap<Int, String>()
+        StellarWireless.systemAdbPort().takeIf { it in 1..65535 && it != HOST_ADB_PORT }
+            ?.let { quick.putIfAbsent(it, "SYSTEM") }
+        lastPort().takeIf { it > 0 }?.let { quick.putIfAbsent(it, "CACHE") }
+        var unpairedPort = -1
+        var unpairedSource = "SYSTEM"
+        for ((port, source) in quick) {
             when (val check = validateAdbEndpoint(port, keepAuthorized = true)) {
+                is EndpointCheck.Authorized -> {
+                    reportAuthorized(port, check.host, source, true)
+                    return
+                }
+                is EndpointCheck.Unpaired -> if (unpairedPort <= 0) {
+                    unpairedPort = port
+                    unpairedSource = source
+                }
                 null -> {}
-                is EndpointCheck.Authorized -> verified.add(port to source)
-                is EndpointCheck.Unpaired -> unpaired.add(port to source)
             }
         }
-        val all = verified + unpaired
-        if (all.isEmpty()) {
-            val msg = when {
-                wireless == 0 -> "无线调试未开启，请在开发者选项中开启后重试"
-                candidates.isNotEmpty() -> "连接端口已失效或密钥未授权：请在系统无线调试页查看当前连接端口后重新配对或手动输入"
-                else -> "未检测到可用 ADB 端口：Stellar mDNS 未发现服务，请确认无线调试已开启并连接同一 Wi-Fi"
-            }
-            safeError(callback, if (wireless == 0) 2001 else if (candidates.isNotEmpty()) 2013 else 2002, msg)
+        if (unpairedPort > 0) {
+            reportAuthorized(unpairedPort, "127.0.0.1", unpairedSource, false)
             return
         }
-        val chosen = all.first()
-        safePortFound(callback, chosen.first, chosen.second)
-        val json = JSONObject().apply {
-            put("port", chosen.first)
-            put("host", "127.0.0.1")
-            put("source", chosen.second)
-            put("needsPairing", verified.isEmpty())
-            put("verified", verified.isNotEmpty())
-            put("framework", "stellar")
-            put("ports", JSONArray(all.map { it.first }))
-            put("hosts", JSONArray(all.map { "127.0.0.1" }))
+
+        // 3) Fallback: Stellar mDNS _adb-tls-connect._tcp only when no quick
+        // system/cached port could be validated.
+        safeProgress(callback, "DISCOVER", "Stellar mDNS 正在发现连接服务…", 1, 2)
+        val mdnsPort = runCatching {
+            kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 6000) }
+        }.getOrDefault(-1)
+        if (mdnsPort in 1..65535 && mdnsPort != HOST_ADB_PORT) {
+            when (val check = validateAdbEndpoint(mdnsPort, keepAuthorized = true)) {
+                is EndpointCheck.Authorized -> {
+                    reportAuthorized(mdnsPort, check.host, "MDNS", true)
+                    return
+                }
+                is EndpointCheck.Unpaired -> {
+                    reportAuthorized(mdnsPort, "127.0.0.1", "MDNS", false)
+                    return
+                }
+                null -> {}
+            }
         }
-        safeSuccess(callback, json.toString())
+        val msg = when {
+            wireless == 0 -> "无线调试未开启，请在开发者选项中开启后重试"
+            quick.isNotEmpty() || mdnsPort > 0 -> "连接端口已失效或密钥未授权：请在系统无线调试页查看当前连接端口后重新配对或手动输入"
+            else -> "未检测到可用 ADB 端口：Stellar mDNS 未发现服务，请确认无线调试已开启并连接同一 Wi-Fi"
+        }
+        safeError(callback, if (wireless == 0) 2001 else if (quick.isNotEmpty() || mdnsPort > 0) 2013 else 2002, msg)
     }
 
     private fun doDiscoverPairingPort(callback: IAdbCallback?) {

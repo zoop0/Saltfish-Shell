@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10111,
-  "versionName": "1.1.11",
+  "versionCode": 10112,
+  "versionName": "1.1.12",
   "apiVersion": 1,
   "minAppVersionCode": 42694,
-  "title": "ADB 服务插件 1.1.11",
-  "changelog": "① 无线调试页改用 Stellar v1.1 原版 StarterScreen/StarterViewModel 四步 Root 或八步无线流程：自动检测端口、mDNS 发现配对服务、通知栏输入配对码、TLS 配对、自动连接校验 uid=2000、自动检测/启动主应用内嵌 Stellar 服务并等待 stellar_server 进程；② 修复 JNI_OnLoad 未注册插件包名 PairingContext 导致配对必然失败的致命问题；③ 激活成功后广播真实激活结果（Root/越狱或 ADB Shell、uid、host、port、型号、方式、是否永久）并自动关闭激活页；④ 新增“使用 Shizuku 激活”Shell 功能入口；⑤ 授权应用页自动识别 Stellar 应用与 Shizuku 兼容应用，按需展示允许/询问，不额外索取特殊权限。",
-  "url": "https://aka.doubaocdn.com/s/Q3AbumBVVK",
-  "sha256": "5339a26ae68f2315653986b3cc4a426a3f8dc3e0bef861c71d6034fd85f54579",
-  "sizeBytes": 42819514,
-  "publishedAt": "2027-01-02T02:35:00+08:00"
+  "title": "ADB 服务插件 1.1.12",
+  "changelog": "① Root 激活：移除插件内重复的 Root 扫描/扫描并使用 Root 假成功入口，统一走 Stellar StarterScreen；Root Provider 优先复用缓存、检测到后直接执行 libstellar.so --apk 并轮询 pidof，steps 即时完成并实时广播主应用，不再夹杂固定延时；② 无线端口检测改为 Stellar 顺序：先校验已连接会话，再秒验系统端口与上次端口，验证通过立即成功，只有无可用端口时才回退 6 秒 mDNS，不再一开始就等 mDNS 超时；③ 重排「请选择你的激活方式」页面：顶部紧凑设备/状态/插件服务卡片，激活方式改为单卡片分组列表，去除重复说明卡片、Root 双按钮和手动配对端口/配对码输入区，底部只保留一个主按钮；④ 完成页关闭延时缩短为 900ms，并在激活完成的瞬间先把结果广播给主应用。",
+  "url": "https://aka.doubaocdn.com/s/qaTU9SZh0q",
+  "sha256": "5d29e8ec13fa86fa9bf370ffd82d37d37fbdbdff2d7d1c1f8f31f4e1033f03f5",
+  "sizeBytes": 42786742,
+  "publishedAt": "2027-01-02T13:15:00+08:00"
 }
