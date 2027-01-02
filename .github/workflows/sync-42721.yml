@@ -1,0 +1,32 @@
+name: Sync 42721 source
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-42721.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify 42721 source
+        run: |
+          curl -L --fail --retry 3 -o /tmp/source_42721.tar.gz 'https://aka.doubaocdn.com/s/kCy9OwXqtT'
+          echo 'a1198e40e318676761d1bc2e781980086dcf2e72b655ec0e70e15d45cb79e099  /tmp/source_42721.tar.gz' | sha256sum -c -
+      - name: Extract source
+        run: |
+          tar -xzf /tmp/source_42721.tar.gz -C "$GITHUB_WORKSPACE"
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || git commit -m '42721: sync source snapshot'
+          git push origin HEAD:master
