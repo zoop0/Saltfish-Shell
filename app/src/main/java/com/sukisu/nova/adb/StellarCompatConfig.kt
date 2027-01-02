@@ -115,11 +115,64 @@ object StellarCompatConfig {
     fun loadConfigJson(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_CONFIG, null) ?: buildConfigJson(context)
+
+    /**
+     * Merge server-side permission changes (dialog allow/deny, auto requests)
+     * back into Saltfish's decision store so the UI and next loadConfig agree.
+     * StellarConfig stores internal flags: 0 ask, 1 granted, 2 denied.
+     */
+    fun applyServerConfig(context: Context, configJson: String) {
+        val root = runCatching { JSONObject(configJson) }.getOrNull() ?: return
+        val packages = root.optJSONObject("packages") ?: return
+        val changed = LinkedHashMap<String, Int>()
+        val keys = packages.keys()
+        while (keys.hasNext()) {
+            val uidKey = keys.next()
+            val entry = packages.optJSONObject(uidKey) ?: continue
+            val permissions = entry.optJSONObject("permissions")
+            val flags = listOfNotNull(
+                permissions?.takeIf { it.has("stellar") }?.optInt("stellar", 0),
+                permissions?.takeIf { it.has("shizuku") }?.optInt("shizuku", 0),
+            ).map { it.coerceIn(0, 2) }
+            val flag = when {
+                flags.any { it == 1 } -> 1
+                flags.any { it == 2 } -> 2
+                else -> 0
+            }
+            val names = entry.optJSONArray("packages") ?: continue
+            for (i in 0 until names.length()) {
+                val pkg = names.optString(i).trim()
+                if (pkg.isNotEmpty() && pkg != context.packageName) changed[pkg] = flag
+            }
+        }
+        for ((pkg, flag) in changed) {
+            if (ShellPermissionManager.decisionFor(context, pkg) != flag) {
+                ShellPermissionManager.setDecision(context, pkg, flag)
+            }
+        }
+    }
 }
 
 /** Authority = `${applicationId}.stellar`，供内嵌 Stellar 服务端读取配置与回传 Binder。 */
 class StellarCompatProvider : ContentProvider() {
+    private companion object {
+        const val EXTRA_BINDER = "roro.stellar.manager.intent.extra.BINDER"
+    }
+
     override fun onCreate(): Boolean = true
+
+    private fun readBinderContainer(extras: Bundle?): com.stellar.api.BinderContainer? {
+        if (extras == null) return null
+        extras.classLoader = com.stellar.api.BinderContainer::class.java.classLoader
+        return runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                extras.getParcelable(EXTRA_BINDER, com.stellar.api.BinderContainer::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                extras.getParcelable(EXTRA_BINDER)
+            }
+        }.getOrNull()
+    }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val ctx = context ?: return null
@@ -129,11 +182,32 @@ class StellarCompatProvider : ContentProvider() {
                     .getOrElse { runCatching { StellarCompatConfig.loadConfigJson(ctx) }.getOrDefault("{}") }
                 putString("configJson", json)
             }
-            // Manager decisions are the source of truth; accept and ignore server write-backs.
-            "saveConfig" -> Bundle()
+            "saveConfig" -> {
+                extras?.getString("configJson")?.let { json ->
+                    runCatching { StellarCompatConfig.applyServerConfig(ctx, json) }
+                }
+                Bundle()
+            }
             "sendBinder" -> {
                 StellarManagerBridge.onBinderReceived(extras)
                 Bundle().apply { putBoolean("ok", true) }
+            }
+            "getBinder" -> {
+                // Same contract as Stellar's manager provider: return the real
+                // IStellarService binder only while it is alive. This lets a
+                // Stellar client recover after service/app restart without
+                // relying solely on a foreground broadcast.
+                val container = StellarManagerBridge.currentBinderContainer() ?: return null
+                Bundle().apply { putParcelable(EXTRA_BINDER, container) }
+            }
+            "sendUserService" -> {
+                val container = readBinderContainer(extras)
+                if (container?.binder == null || !StellarManagerBridge.attachUserService(container.binder, extras)) {
+                    return null
+                }
+                Bundle().apply {
+                    StellarManagerBridge.currentBinderContainer()?.let { putParcelable(EXTRA_BINDER, it) }
+                }
             }
             "clearLogs" -> Bundle()
             "saveLog" -> Bundle()

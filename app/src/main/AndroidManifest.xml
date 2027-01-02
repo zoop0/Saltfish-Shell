@@ -99,7 +99,6 @@
             android:name=".adb.StellarPermissionActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:noHistory="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
             android:theme="@style/Theme.KernelSU.PermissionDialog">
             <intent-filter>

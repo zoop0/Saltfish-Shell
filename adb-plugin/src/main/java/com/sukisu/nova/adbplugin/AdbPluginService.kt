@@ -24,6 +24,10 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLException
 
 /**
@@ -300,26 +304,27 @@ open class AdbPluginService : Service() {
             return
         }
 
-        // 3) Fallback: Stellar mDNS _adb-tls-connect._tcp only when no quick
-        // system/cached port was authorized. AdMdns is started on the main
-        // looper exactly like Stellar's StarterScreen, with a 15s discovery
-        // window so NsdManager callbacks are never cut off by the old 6s cap.
-        safeProgress(callback, "DISCOVER", "Stellar mDNS 正在发现连接服务…", 1, 2)
-        val mdnsPort = runCatching {
-            kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) }
-        }.getOrDefault(-1)
-        if (mdnsPort in 1..65535 && mdnsPort != HOST_ADB_PORT) {
-            // 与 Stellar 原版 StarterScreen 一致：mDNS 发现端口就采用；
-            // 只能确认已授权时直接连接，否则（未配对/握手异常）进入配对步骤，
-            // 由 AdbPairingService 配对后带着新的连接端口回来。
-            val check = validateAdbEndpoint(mdnsPort, keepAuthorized = true)
+        // 2.5) Fast local fallback: wireless debugging adbd always listens on a
+        // loopback/LAN TCP port. /proc/net/tcp* exposes that listening port
+        // even when NsdManager/mDNS callbacks are blocked by the ROM, so probe
+        // the actual ADB TLS handshake directly instead of waiting on mDNS.
+        val procHit = runCatching { findProcNetAdbPort(quick.keys) }.getOrNull()
+        if (procHit != null) {
+            val port = procHit.first
+            val check = validateAdbEndpoint(port, keepAuthorized = true)
             if (check is EndpointCheck.Authorized) {
-                reportAuthorized(mdnsPort, check.host, "MDNS", true)
-            } else {
-                reportAuthorized(mdnsPort, "127.0.0.1", "MDNS", false)
+                reportAuthorized(port, check.host, "LOCAL_PORT", true)
+                return
             }
-            return
+            if (check is EndpointCheck.Unpaired) {
+                reportAuthorized(port, "127.0.0.1", "LOCAL_PORT", false)
+                return
+            }
         }
+
+        // 3) 服务进程内不再跑 mDNS：与 Stellar 原版 StarterScreen 一致，
+        // mDNS 必须在前台激活页进程/主线程直接运行。这里把无结果的快速检测
+        // 结果交回 UI，由 StarterViewModel 启动 AdbMdns 官方实现发现端口。
         if (fallbackPort > 0) {
             // 系统/缓存端口存在但握手没通过：像 Stellar 一样交给配对步骤，
             // 不再直接报“端口失效”把流程卡死在第一步。
@@ -328,9 +333,69 @@ open class AdbPluginService : Service() {
         }
         val msg = when {
             wireless == 0 -> "无线调试未开启，请在开发者选项中开启后重试"
-            else -> "未检测到可用 ADB 端口：Stellar mDNS 未发现服务，请确认无线调试已开启并连接同一 Wi-Fi"
+            else -> "未检测到可用 ADB 端口：交由激活页 Stellar mDNS 继续发现"
         }
         safeError(callback, if (wireless == 0) 2001 else 2002, msg)
+    }
+
+    /**
+     * Enumerates listening TCP ports from /proc/net/tcp* and probes each one
+     * with a very short Stellar ADB TLS/CNXN handshake. Returns the first
+     * endpoint that answers like adbd together with its quick result
+     * ("OK" = adb CNXN accepted, "AUTH" = adbd asked for key authorization).
+     */
+    private fun findProcNetAdbPort(skip: Set<Int>): Pair<Int, String>? {
+        val ports = runCatching { StellarWireless.procNetListeningPorts() }
+            .getOrDefault(emptyList())
+            .asSequence()
+            .filter { it in 1024..65535 && it != HOST_ADB_PORT && it !in skip }
+            .distinct()
+            .sortedByDescending { if (it >= 30000) 1 else 0 }
+            .take(80)
+            .toList()
+        if (ports.isEmpty()) return null
+
+        val pool = Executors.newFixedThreadPool(6)
+        val found = AtomicReference<Pair<Int, String>?>(null)
+        try {
+            val latch = CountDownLatch(ports.size)
+            for (port in ports) {
+                pool.execute {
+                    try {
+                        if (found.get() == null) {
+                            val result = probeLocalAdbPort(port)
+                            if (result != null) found.compareAndSet(null, port to result)
+                        }
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+            }
+            latch.await(2_800, TimeUnit.MILLISECONDS)
+        } finally {
+            pool.shutdownNow()
+        }
+        return found.get()
+    }
+
+    private fun probeLocalAdbPort(port: Int): String? {
+        if (port !in 1..65535 || port == HOST_ADB_PORT) return null
+        for (host in listOf("127.0.0.1", "::1")) {
+            if (!StellarWireless.portOpen(host, port, 120)) continue
+            val attempt = runCatching { AdbClient(host, port, PluginRuntime.adbKey, 350, 500) }.getOrNull()
+                ?: return null
+            try {
+                attempt.connect(allowAuthPrompt = false)
+                runCatching { attempt.close() }
+                return "OK"
+            } catch (e: AdbAuthRequiredException) {
+                runCatching { attempt.close() }
+                return "AUTH"
+            } catch (_: Throwable) {
+                runCatching { attempt.close() }
+            }
+        }
+        return null
     }
 
     private fun doDiscoverPairingPort(callback: IAdbCallback?) {
@@ -435,10 +500,13 @@ open class AdbPluginService : Service() {
         if (connectPort in 1..65535 && connectPort != HOST_ADB_PORT) candidates.add(connectPort)
         // 端口缺失/失效时由 Stellar mDNS 自动发现 _adb-tls-connect._tcp。
         if (candidates.isEmpty()) {
-            val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 15_000) } }.getOrDefault(-1)
-            if (mdnsPort > 0) candidates.add(mdnsPort)
             StellarWireless.systemAdbPort(applicationContext).takeIf { it in 1..65535 && it != HOST_ADB_PORT }?.let { candidates.add(it) }
             lastPort().takeIf { it > 0 }?.let { candidates.add(it) }
+            runCatching { findProcNetAdbPort(candidates) }.getOrNull()?.let { candidates.add(it.first) }
+            if (candidates.isEmpty()) {
+                val mdnsPort = runCatching { kotlinx.coroutines.runBlocking { StellarWireless.discoverPort(applicationContext, AdbMdns.TLS_CONNECT, 3_000) } }.getOrDefault(-1)
+                if (mdnsPort > 0) candidates.add(mdnsPort)
+            }
         }
         if (candidates.isEmpty()) {
             safeError(callback, 2002, "未检测到可用 ADB 连接端口，请使用 Stellar 自动发现或手动输入系统无线调试页端口")

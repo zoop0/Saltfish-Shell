@@ -74,6 +74,7 @@ import com.sukisu.nova.adb.ShellAppCategory
 import com.sukisu.nova.adb.ShellPermissionManager
 import com.sukisu.nova.adb.ShellRequestStore
 import com.sukisu.nova.adb.StellarCompatService
+import com.sukisu.nova.adb.StellarManagerBridge
 import com.sukisu.nova.ui.component.AppIconImage
 import com.sukisu.nova.ui.navigation3.Navigator
 import com.sukisu.nova.ui.theme.backgroundAwareColor
@@ -356,15 +357,12 @@ fun ShellPermissionsPager(
                             onDecision = { decision ->
                                 scope.launch {
                                     changedPackage = app.packageName
-                                    ShellPermissionManager.setDecision(context, app.packageName, decision)
+                                    applyLiveDecision(context, app, decision)
                                     // 本地立即更新状态，随后重新扫描确认。
                                     apps = apps.map {
                                         if (it.packageName == app.packageName) it.copy(decision = decision) else it
                                     }
                                     changedPackage = null
-                                    withContext(Dispatchers.IO) {
-                                        StellarCompatService.syncAndRestart(context)
-                                    }
                                     refresh()
                                 }
                             },
@@ -386,20 +384,54 @@ fun ShellPermissionsPager(
                             onDecision = { decision ->
                                 scope.launch {
                                     changedPackage = app.packageName
-                                    ShellPermissionManager.setDecision(context, app.packageName, decision)
+                                    applyLiveDecision(context, app, decision)
                                     apps = apps.map {
                                         if (it.packageName == app.packageName) it.copy(decision = decision) else it
                                     }
                                     changedPackage = null
-                                    withContext(Dispatchers.IO) {
-                                        StellarCompatService.syncAndRestart(context)
-                                    }
                                     refresh()
                                 }
                             },
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 授权页的“允许/拒绝/询问”必须实时写入正在运行的 Stellar 服务，
+ * 而不是只改 SharedPreferences 后重启服务。Stellar 权限标记 0/1/2，
+ * Shizuku 兼容权限对外标记 0/2/4，服务端内部会再转换回 0/1/2。
+ */
+private suspend fun applyLiveDecision(
+    context: Context,
+    app: ShellPermissionManager.AppItem,
+    decision: Int,
+) {
+    ShellPermissionManager.setDecision(context, app.packageName, decision)
+    val uid = withContext(Dispatchers.IO) {
+        runCatching { context.packageManager.getApplicationInfo(app.packageName, 0).uid }.getOrNull()
+    } ?: return
+    val stellarFlag = when (decision) { 1 -> 1; 2 -> 2; else -> 0 }
+    val shizukuFlag = when (decision) { 1 -> 2; 2 -> 4; else -> 0 }
+    fun applyOnce(): Boolean {
+        // 同时写入 Stellar 与 Shizuku 兼容权限，避免同时声明两类入口的应用只更新一半。
+        val a = StellarManagerBridge.updateFlagForUid(uid, "stellar", stellarFlag)
+        val b = StellarManagerBridge.updateFlagForUid(uid, "shizuku", shizukuFlag)
+        return a || b
+    }
+    withContext(Dispatchers.IO) {
+        var applied = applyOnce()
+        if (!applied) {
+            // Binder 可能因主应用进程重建/服务重启尚未送达；确保/重启服务后再写一次。
+            runCatching { StellarCompatService.syncAndRestart(context) }
+            StellarManagerBridge.awaitService(5000L)
+            applied = applyOnce()
+            if (!applied) {
+                // 最后兜底：让服务重新加载已写入 SharedPreferences 的配置。
+                runCatching { StellarCompatService.syncAndRestart(context) }
             }
         }
     }

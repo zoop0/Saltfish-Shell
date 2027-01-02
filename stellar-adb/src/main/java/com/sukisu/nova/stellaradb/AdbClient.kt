@@ -40,7 +40,13 @@ private const val TAG = "AdbClient"
 private const val CONNECT_TIMEOUT_MILLIS = 3_000
 private const val AUTH_TIMEOUT_MILLIS = 5_000
 
-class AdbClient(private val host: String, private val port: Int, private val key: AdbKey) : Closeable {
+class AdbClient(
+    private val host: String,
+    private val port: Int,
+    private val key: AdbKey,
+    private val connectTimeoutMillis: Int = CONNECT_TIMEOUT_MILLIS,
+    private val authTimeoutMillis: Int = AUTH_TIMEOUT_MILLIS,
+) : Closeable {
 
     private lateinit var socket: Socket
     private lateinit var plainInputStream: DataInputStream
@@ -62,9 +68,9 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
     fun connect(allowAuthPrompt: Boolean = true) {
         socket = Socket()
-        socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MILLIS)
+        socket.connect(InetSocketAddress(host, port), connectTimeoutMillis)
         socket.tcpNoDelay = true
-        socket.soTimeout = AUTH_TIMEOUT_MILLIS
+        socket.soTimeout = authTimeoutMillis
         plainInputStream = DataInputStream(socket.getInputStream())
         plainOutputStream = DataOutputStream(socket.getOutputStream())
 
@@ -79,7 +85,7 @@ class AdbClient(private val host: String, private val port: Int, private val key
 
             val sslContext = key.sslContext
             tlsSocket = sslContext.socketFactory.createSocket(socket, host, port, true) as SSLSocket
-            tlsSocket.soTimeout = AUTH_TIMEOUT_MILLIS
+            tlsSocket.soTimeout = authTimeoutMillis
             tlsSocket.startHandshake()
             Log.d(TAG, "握手成功")
 

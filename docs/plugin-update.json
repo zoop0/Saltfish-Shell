@@ -2,14 +2,14 @@
   "schema": 1,
   "status": "published",
   "packageName": "com.sukisu.nova.adbplugin",
-  "versionCode": 10114,
-  "versionName": "1.1.14",
+  "versionCode": 10115,
+  "versionName": "1.1.15",
   "apiVersion": 1,
-  "minAppVersionCode": 42720,
-  "title": "ADB 服务插件 1.1.14",
-  "changelog": "① 修复 Root 激活误报「pidof 未发现 stellar_server」：正确解析内嵌 Stellar 启动脚本返回的 __SF_PID__，等待进程时间延长到 4 秒，并补齐 app_process 回退后台启动；② 无线调试端口检测按 Stellar 原版改为“发现端口即采用”：系统/缓存端口或 mDNS 发现连接端口后，只要握手未确认已授权就进入配对步骤，不再用 2013 报错卡在「检测 ADB 端口」；③ 标准无线调试配对同样启用无障碍自动读取系统配对码（未开无障碍仍走通知输入框），配对成功后由 AdbPairingService 自动搜索新连接端口并带端口回到激活页。",
-  "url": "https://aka.doubaocdn.com/s/EtQD9jpCyn",
-  "sha256": "eedeb240d3165f532375bc227b125b07c1db142578df9caf74fb2e755884cd39",
-  "sizeBytes": 42819546,
-  "publishedAt": "2027-01-02T20:40:00+08:00"
+  "minAppVersionCode": 42721,
+  "title": "ADB 服务插件 1.1.15",
+  "changelog": "① 无线端口发现修复：插件各 Service 不再拆到 :adbplugin 远程进程，AdbMdns 与激活页同进程/主线程运行；新增 /proc/net/localhost 监听端口 + Stellar ADB TLS 握手快速探测兜底，服务端快速检测无结果时交由激活页原版 Stellar AdbMdns 继续发现并连接；② 激活完成后停留 3 秒展示完成状态，自动结束插件页并拉起 Saltfish Shell 主应用；③ 配合主应用权限弹窗移除 noHistory，避免系统自动弹窗被立即结束。",
+  "url": "https://aka.doubaocdn.com/s/jaQxBUzxpp",
+  "sha256": "38ebe059a46452b314d06c96ba6e2498f5e279392d8e6d898b96c1f57aaf812b",
+  "sizeBytes": 42835890,
+  "publishedAt": "2027-01-03T03:20:00+08:00"
 }

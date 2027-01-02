@@ -129,13 +129,6 @@ internal fun StarterScreen(
         }
     }
 
-    LaunchedEffect(isCompleted, steps) {
-        if (isCompleted && steps.none { it.status == StepStatus.ERROR } && errorMessage == null) {
-            delay(900.milliseconds)
-            onClose()
-        }
-    }
-
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {

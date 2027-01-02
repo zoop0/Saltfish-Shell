@@ -1,19 +1,19 @@
 {
   "apk": {
-    "downloadUrl": "https://aka.doubaocdn.com/s/eg1CjmGeBg",
-    "fileName": "Saltfish_Shell_1.1_42720-release.apk",
+    "downloadUrl": "https://aka.doubaocdn.com/s/7HxS88cO73",
+    "fileName": "Saltfish_Shell_1.1_42721-release.apk",
     "parts": 1,
-    "sha256": "d543b73f0e0197daa80989d8e270f7319f3593ac6184f74f9392b1028f48f7d4",
-    "sizeBytes": 11011413
+    "sha256": "5de913bb2fa80c72e970f167ea5b9350156b147aa474ba2010a6d2ec6f9e1d9c",
+    "sizeBytes": 11014149
   },
-  "changelog": "1.1 增强版（42720）：① 修复 Root 激活一直报「pidof 未发现 stellar_server」：正确解析内嵌 Stellar 启动脚本返回的 __SF_PID__，Root 授权后等待服务进程时间延长到 4 秒，并修复 app_process 回退命令未后台运行的问题，失败时展示真实日志；② 无线调试端口检测改成 Stellar 原版逻辑：系统端口、上次成功端口或 mDNS 发现的连接端口只要存在，就标为端口可用；未确认已授权时直接进入配对步骤（不再报 2013「连接端口已失效或密钥未授权」把流程卡死在第一步），已授权则直接连接；③ 标准无线调试配对也会在用户已开启插件无障碍服务时自动读取系统配对弹窗中的 6 位配对码并提交配对（未开启无障碍仍可用 Stellar 原版通知输入框），配对成功后 AdbPairingService 搜索新的连接端口并带回激活页连接；④ 配套插件升级到 1.1.14，主应用内置插件下载地址与校验值同步更新。",
+  "changelog": "1.1 增强版（42721）：① 无线调试找不到端口修复：插件 Service 不再拆到 :adbplugin 远程进程，Stellar AdbMdns 与激活页同进程/主线程运行；新增本地 /proc/net 监听端口 + ADB TLS 握手快速探测，服务端快速检测无结果时直接交由激活页 Stellar mDNS 继续发现并连接；② 激活成功后停留 3 秒展示完成状态，自动结束插件页并回到 Saltfish Shell 主页面，无需手动按返回；③ 授权应用页手动“允许/拒绝/询问”会实时调用运行中 Stellar 服务的 updateFlagForUid 同时写入 Stellar 与 Shizuku 兼容权限，服务端配置变更通过 saveConfig 回写主应用决策，不再只改本地偏好或假重启；④ 补全管理器 Provider 的 getBinder/sendUserService，移除权限询问 Activity 的 noHistory，修复目标应用请求权限时不自动弹出授权弹窗以及放行后仍无真实权限的问题；⑤ 配套插件升级到 1.1.15 并更新下载地址与校验值。",
   "channel": "stable",
   "forceUpdate": false,
   "packageName": "com.sukisu.nova",
-  "publishedAt": "2027-01-02T20:55:00+08:00",
+  "publishedAt": "2027-01-03T03:40:00+08:00",
   "schema": 1,
   "status": "published",
-  "title": "Saltfish Shell 1.1（42720）",
-  "versionCode": 42720,
+  "title": "Saltfish Shell 1.1（42721）",
+  "versionCode": 42721,
   "versionName": "1.1"
 }

@@ -142,7 +142,7 @@ private fun PermissionDialogContent(
                         )
                     }
                 }
-                StellarManagerBridge.dispatchPermissionResult(
+                var dispatched = StellarManagerBridge.dispatchPermissionResult(
                     uid = uid,
                     pid = pid,
                     requestCode = requestCode,
@@ -150,6 +150,21 @@ private fun PermissionDialogContent(
                     onetime = false,
                     permission = permission,
                 )
+                if (!dispatched) {
+                    // 主应用进程被系统回收后重建时，服务端 Binder 尚未送达；
+                    // 重启内嵌服务重发 Binder，并把权限标记同步进新服务配置。
+                    runCatching { StellarCompatService.syncAndRestart(context.applicationContext) }
+                    StellarManagerBridge.awaitService(5000L)
+                    dispatched = StellarManagerBridge.dispatchPermissionResult(
+                        uid = uid,
+                        pid = pid,
+                        requestCode = requestCode,
+                        allowed = allowed,
+                        onetime = false,
+                        permission = permission,
+                    )
+                }
+                dispatched
             }
             if (!ok) {
                 busy = false

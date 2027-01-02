@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.sukisu.nova.stellaradb.AdbMdns
 import com.sukisu.nova.stellaradb.StellarWireless
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -340,6 +341,18 @@ class ActivationActivity : ComponentActivity() {
                     onActivated = { data ->
                         setResult(RESULT_OK, data)
                         finish()
+                        // 自动回到 Saltfish Shell 主应用（即使主应用不在最近任务栈顶也能拉起）。
+                        runCatching {
+                            val launch = packageManager.getLaunchIntentForPackage("com.sukisu.nova")
+                            if (launch != null) {
+                                launch.addFlags(
+                                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                )
+                                startActivity(launch)
+                            }
+                        }
                     },
                 )
             }
@@ -419,6 +432,7 @@ private fun PluginActivationScreen(
     var starterRequest by remember { mutableStateOf<StarterRequest?>(null) }
     var pendingActivation by remember { mutableStateOf<StarterActivation?>(null) }
     var activationBroadcasted by remember { mutableStateOf(false) }
+    var activationFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(autoPort, autoMethod) {
         if (autoPort > 0) {
@@ -767,6 +781,26 @@ private fun PluginActivationScreen(
     }
 
     val activeStarter = starterRequest
+    // 激活成功后停留 3 秒展示完成状态，然后自动结束插件页并回到主应用。
+    LaunchedEffect(pendingActivation, activeStarter) {
+        val activation = pendingActivation ?: return@LaunchedEffect
+        val active = activeStarter ?: return@LaunchedEffect
+        delay(3000)
+        if (!activationFinished) {
+            activationFinished = true
+            finishActivated(
+                backend = if (active.isRoot) {
+                    if (activation.permanent) "root" else "jailbreak"
+                } else "adb_shell",
+                uid = activation.uid,
+                host = activation.host,
+                port = activation.port,
+                model = activation.model,
+                method = active.method,
+                permanent = activation.permanent,
+            )
+        }
+    }
     if (activeStarter != null) {
         StarterScreen(
             isRoot = activeStarter.isRoot,
@@ -776,17 +810,20 @@ private fun PluginActivationScreen(
             onClose = {
                 val activation = pendingActivation
                 if (activation != null) {
-                    finishActivated(
-                        backend = if (activeStarter.isRoot) {
-                            if (activation.permanent) "root" else "jailbreak"
-                        } else "adb_shell",
-                        uid = activation.uid,
-                        host = activation.host,
-                        port = activation.port,
-                        model = activation.model,
-                        method = activeStarter.method,
-                        permanent = activation.permanent,
-                    )
+                    if (!activationFinished) {
+                        activationFinished = true
+                        finishActivated(
+                            backend = if (activeStarter.isRoot) {
+                                if (activation.permanent) "root" else "jailbreak"
+                            } else "adb_shell",
+                            uid = activation.uid,
+                            host = activation.host,
+                            port = activation.port,
+                            model = activation.model,
+                            method = activeStarter.method,
+                            permanent = activation.permanent,
+                        )
+                    }
                 } else {
                     starterRequest = null
                     onBack()

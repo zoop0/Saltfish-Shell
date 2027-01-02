@@ -91,6 +91,51 @@ object StellarManagerBridge {
 
     fun hasService(): Boolean = awaitService(50L) != null
 
+    fun currentBinderContainer(): BinderContainer? {
+        val svc = awaitService(80L) ?: return null
+        val binder = svc.asBinder() ?: return null
+        if (!binder.isBinderAlive) return null
+        return runCatching { BinderContainer(binder) }.getOrNull()
+    }
+
+    /** External flag values: Stellar 0/1/2 = ask/grant, Shizuku 0/2/4 = ask/grant/deny. */
+    fun getFlagForUid(uid: Int, permission: String): Int? {
+        val svc = awaitService(2500L) ?: return null
+        return runCatching { svc.getFlagForUid(uid, permission) }
+            .onFailure {
+                lastError = "getFlagForUid failed: ${it.javaClass.simpleName}: ${it.message}"
+                Log.w(TAG, lastError, it)
+            }
+            .getOrNull()
+    }
+
+    fun updateFlagForUid(uid: Int, permission: String, flag: Int): Boolean {
+        val svc = awaitService(2500L) ?: run {
+            lastError = "updateFlagForUid: Stellar service binder unavailable"
+            Log.w(TAG, lastError)
+            return false
+        }
+        return runCatching {
+            svc.updateFlagForUid(uid, permission, flag)
+            true
+        }.onFailure {
+            lastError = "updateFlagForUid failed: ${it.javaClass.simpleName}: ${it.message}"
+            Log.w(TAG, lastError, it)
+        }.getOrDefault(false)
+    }
+
+    fun attachUserService(clientBinder: IBinder?, extras: Bundle?): Boolean {
+        val svc = awaitService(2500L) ?: return false
+        if (clientBinder == null) return false
+        return runCatching {
+            svc.attachUserService(clientBinder, extras ?: Bundle())
+            true
+        }.onFailure {
+            lastError = "attachUserService failed: ${it.message}"
+            Log.w(TAG, lastError, it)
+        }.getOrDefault(false)
+    }
+
     fun dispatchPermissionResult(
         uid: Int,
         pid: Int,

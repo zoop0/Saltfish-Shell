@@ -30,6 +30,8 @@ import com.sukisu.nova.adbplugin.AdbPairingService
 import com.sukisu.nova.adbplugin.PairingCodeAccessibilityService
 import com.sukisu.nova.adbplugin.PluginLocalClient
 import com.sukisu.nova.adbplugin.R
+import com.sukisu.nova.stellaradb.AdbMdns
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -366,11 +369,74 @@ internal class StarterViewModel(
                 }
             }
             addOutputLine(result.message)
+
+            // Stellar 原版 StarterScreen 在主线程/前台进程直接运行 AdbMdns。
+            // 插件服务里的 mDNS 若被 ROM 拦截，这里用同一份 AdbMdns 在激活页
+            // 进程再直接发现一次，并在发现后立刻用 Stellar AdbClient 校验。
+            if (result.code == 2002) {
+                val mdnsPort = discoverMdnsInUiProcess()
+                if (mdnsPort in 1..65535) {
+                    addOutputLine("激活页 mDNS 发现 ADB 端口：$mdnsPort")
+                    val connected = client.connectDevice("127.0.0.1", mdnsPort) { event ->
+                        if (event.message.isNotBlank()) addOutputLine(event.message)
+                    }
+                    if (connected.ok) {
+                        val json = connected.json
+                        connectedHost = json?.optString("host").orEmpty().ifBlank { "127.0.0.1" }
+                        detectedPort = json?.optInt("port", mdnsPort) ?: mdnsPort
+                        connectedUid = json?.optInt("uid", 2000) ?: 2000
+                        connectedModel = json?.optString("deviceModel").orEmpty().ifBlank { Build.MODEL }
+                        addOutputLine("connected $connectedHost:$detectedPort uid=$connectedUid")
+                        launch(Dispatchers.Main) {
+                            updateStep(0, StepStatus.COMPLETED, context.getString(R.string.port_available, detectedPort))
+                            updateStep(1, StepStatus.COMPLETED, context.getString(R.string.already_paired))
+                            val connectIndex = _steps.value.indexOfFirst { it.title == context.getString(R.string.connect_adb_service) }
+                            if (connectIndex >= 0) updateStep(connectIndex, StepStatus.COMPLETED, context.getString(R.string.connection_success))
+                            val verifyIndex = _steps.value.indexOfFirst { it.title == context.getString(R.string.verify_connection) }
+                            if (verifyIndex >= 0) updateStep(verifyIndex, StepStatus.COMPLETED, context.getString(R.string.verification_passed) + " (uid=$connectedUid)")
+                            delay(300.milliseconds)
+                            startServiceSteps()
+                        }
+                        return@launch
+                    }
+                    if (connected.code == 2010) {
+                        launch(Dispatchers.Main) {
+                            updateStep(0, StepStatus.COMPLETED, context.getString(R.string.port_available, mdnsPort))
+                            updateStep(1, StepStatus.WARNING, context.getString(R.string.need_pairing))
+                            delay(300.milliseconds)
+                            showPairingSteps()
+                        }
+                        return@launch
+                    }
+                    addOutputLine("连接 mDNS 发现的端口失败：${connected.message}")
+                }
+            }
+
             launch(Dispatchers.Main) {
                 updateStep(0, StepStatus.WARNING, result.message.ifBlank { context.getString(R.string.no_port_detected) })
                 delay(300.milliseconds)
                 showEnableWirelessAdbStep()
             }
+        }
+    }
+
+    private suspend fun discoverMdnsInUiProcess(timeoutMs: Long = 8_000L): Int {
+        val deferred = CompletableDeferred<Int>()
+        val mdns = runCatching {
+            AdbMdns(
+                context = context.applicationContext,
+                serviceType = AdbMdns.TLS_CONNECT,
+                observer = { port -> if (port > 0) deferred.complete(port) },
+                maxRefreshCount = 16,
+            )
+        }.getOrNull() ?: return -1
+        withContext(Dispatchers.Main) {
+            runCatching { mdns.start() }.onFailure { deferred.complete(-1) }
+        }
+        return try {
+            withTimeoutOrNull(timeoutMs) { deferred.await() } ?: -1
+        } finally {
+            withContext(Dispatchers.Main) { runCatching { mdns.destroy() } }
         }
     }
 
