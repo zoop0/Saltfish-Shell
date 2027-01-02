@@ -1,0 +1,31 @@
+name: Sync Saltfish 42720
+
+on:
+  push:
+    paths:
+      - .github/workflows/sync-42720.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+      - name: Download and apply source bundle
+        run: |
+          curl -fsSL --max-time 180 --retry 5 "https://aka.doubaocdn.com/s/WkBCIrziwu" -o /tmp/src.tar.gz
+          echo "0c99d8c77dbdd1ed4f0f91571a5f006ef9405b77b747f0d77ac6c9ce0ce9674c  /tmp/src.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/src.tar.gz -C .
+      - name: Commit and push
+        run: |
+          git config user.name "Saltfish Release Bot"
+          git config user.email "saltfish@users.noreply.github.com"
+          git add -A
+          git commit -m "Sync 42720 source, plugin 1.1.14 and release metadata" || exit 0
+          git push origin HEAD:master
